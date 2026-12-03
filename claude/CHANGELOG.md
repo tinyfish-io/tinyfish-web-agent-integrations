@@ -1,5 +1,11 @@
 # Changelog
 
+## 3.0.1 (2026-12-03)
+
+### Changed
+- `tinyfish-datasets` plans first: call `plan_dataset` with the request, then `create_dataset` with the returned spec. `create_dataset` on MCP no longer takes a prompt. The spec note carries the 10-column cap, and the default is 40 rows.
+- The skills name the deep research start tool `run_deep_research_async`, matching the MCP server.
+
 ## 3.0.0 (2026-11-04)
 
 ### Added
