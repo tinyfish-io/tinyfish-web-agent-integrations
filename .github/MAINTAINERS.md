@@ -42,3 +42,13 @@ For Convex, bump both version files together: `version.ts` is what the component
 ## Kiro power
 
 `kiro/tinyfish/plugin.json`'s `description` names the TinyFish MCP tools and their required arguments on purpose. Kiro cuts a power's activation output at 30,000 characters and shows the agent only the first and last 500, and the hosted server's tool list is about 38,000, so without those names the agent guesses tool names such as `fetch`. Kiro always shows the `description` in full. When a tool used there is renamed or gains a required argument on the server, update the description and bump `version` in `kiro/tinyfish/plugin.json` and `X-TF-Client-Version` in `kiro/tinyfish/mcp.json` together; CI checks that the two versions match. The power lives in `kiro/tinyfish/`, not `kiro/`, because the Kiro IDE names an imported power after its folder (`kiro` would name the server `power-kiro-tinyfish`); Kiro CLI uses `plugin.json`'s `name`.
+
+## Codex plugin
+
+The repository marketplace at `.agents/plugins/marketplace.json` installs
+`codex/`. Keep `codex/plugin.json`'s version and
+`codex/mcp.json`'s `X-TF-Client-Version` header in sync. Codex Plugin CI checks
+the package contract and installs it with a pinned Codex CLI in an isolated
+home. Browser OAuth sign-in and live tool calls need a separate manual smoke
+test. Merging this package does not submit or publish it to the public plugin
+directory.
