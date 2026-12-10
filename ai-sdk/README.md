@@ -1,9 +1,10 @@
 # @tiny-fish/ai-sdk
 
-Web search and page fetch tools for the [Vercel AI SDK](https://ai-sdk.dev), powered by [TinyFish](https://tinyfish.ai).
+Web search, page fetch and web agent tools for the [Vercel AI SDK](https://ai-sdk.dev), powered by [TinyFish](https://tinyfish.ai).
 
 - **`tinyfishSearch`** searches the live web and returns ranked results with titles, URLs, snippets and dates. It can filter by time range, country, domain, and result type (web, news or research papers).
 - **`tinyfishFetch`** reads up to 10 pages at once. Each page is rendered in a real browser, so JavaScript-heavy sites work, and comes back as clean Markdown.
+- **`tinyfishWebAgent`** runs a goal on a website with the TinyFish Web Agent: it drives a real browser to click, type, fill forms and page through results, and returns structured JSON.
 
 Works with AI SDK 5, 6 and 7. Search and Fetch are free within daily allowances.
 
@@ -110,10 +111,74 @@ Output:
 
 A page that fails is listed in `errors` and the other pages still return.
 
+## `tinyfishWebAgent(options?)`
+
+The model passes `goal` (what to do and what to return) and `url` (the page to start from). A run takes from several seconds to a few minutes. When reading a page is enough, `tinyfishFetch` is faster and cheaper.
+
+Options you set in code:
+
+| Option             | Description                                                                                  |
+| ------------------ | -------------------------------------------------------------------------------------------- |
+| `apiKey`           | TinyFish API key. Defaults to `TINYFISH_API_KEY`.                                            |
+| `client`           | An existing `TinyFish` client from `@tiny-fish/sdk` to reuse.                                |
+| `timeoutMs`        | Most time one run may take, retries included. Default 600000, since runs can take minutes.   |
+| `outputSchema`     | JSON Schema for the run's `result`.                                                          |
+| `browserProfile`   | `lite` (default) or `stealth` for sites with bot protection.                                 |
+| `proxyCountryCode` | Route the browser through a proxy in this country, such as `US` or `DE`.                     |
+| `useProfile`       | Start the run signed in with your default saved TinyFish profile.                            |
+| `profileId`        | Use this saved profile instead of the default one (turns on `useProfile`).                    |
+
+These are settings for you, not the model, because they change cost or reach signed-in accounts.
+
+A `COMPLETED` run has finished, but that does not always mean the goal was met. Ask for a `status` field in `outputSchema` so the model can tell:
+
+```ts
+import { tinyfishWebAgent } from "@tiny-fish/ai-sdk";
+import { gateway, generateText, stepCountIs } from "ai";
+
+const { text } = await generateText({
+  model: gateway("openai/gpt-5-mini"),
+  prompt:
+    "On https://www.scrapethissite.com/pages/forms/, which Boston Bruins season had the most wins, and how many losses did it have?",
+  tools: {
+    tinyfishWebAgent: tinyfishWebAgent({
+      outputSchema: {
+        type: "object",
+        properties: {
+          status: { type: "string", enum: ["found", "not_found"] },
+          year: { type: "integer" },
+          wins: { type: "integer" },
+          losses: { type: "integer" },
+        },
+        required: ["status", "year", "wins", "losses"],
+      },
+    }),
+  },
+  stopWhen: stepCountIs(3),
+});
+```
+
+`outputSchema` accepts `type`, `properties`, `required`, `items`, `minItems`, `maxItems`, `minimum`, `maximum`, `enum`, `format`, `nullable`, `anyOf` and `propertyOrdering`. Other keywords, including `description`, are rejected.
+
+Output:
+
+```ts
+{
+  runId: string | null;
+  status: "COMPLETED" | "FAILED" | "CANCELLED" | "PENDING" | "RUNNING";
+  result: Record<string, unknown> | null;
+  error: { message: string; category: string; code?: string } | null;
+  steps: number | null;
+}
+```
+
+A failed run comes back to the model with `error` set, so it can retry or explain; the tool does not throw.
+
 ## Links
 
 - [TinyFish Search docs](https://docs.tinyfish.ai/tinysearch)
 - [TinyFish Fetch docs](https://docs.tinyfish.ai/tinyfetch)
+- [TinyFish Web Agent docs](https://docs.tinyfish.ai/agent/api/agent)
 - [TinyFish TypeScript SDK](https://www.npmjs.com/package/@tiny-fish/sdk)
 - [AI SDK tools](https://ai-sdk.dev/docs/foundations/tools)
 

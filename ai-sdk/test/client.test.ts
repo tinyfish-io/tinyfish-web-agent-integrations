@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { TinyFish } from "@tiny-fish/sdk";
 
 import { DEFAULT_TIMEOUT_MS, lazyClient } from "../src/client.js";
-import { tinyfishFetch, tinyfishSearch } from "../src/index.js";
+import { tinyfishFetch, tinyfishSearch, tinyfishWebAgent } from "../src/index.js";
 import { VERSION } from "../src/version.js";
 import { run } from "./helpers.js";
 
@@ -25,6 +25,7 @@ describe("client", () => {
     vi.stubEnv("TINYFISH_API_KEY", "");
     expect(() => tinyfishSearch()).not.toThrow();
     expect(() => tinyfishFetch()).not.toThrow();
+    expect(() => tinyfishWebAgent()).not.toThrow();
   });
 
   it("tags its own client's requests without touching process.env", () => {
