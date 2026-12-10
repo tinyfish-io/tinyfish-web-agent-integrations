@@ -7,22 +7,31 @@ export interface TinyFishClientOptions {
   apiKey?: string;
   /** An existing TinyFish client to reuse instead of creating one. */
   client?: TinyFish;
+  /**
+   * Most time one request may take, in milliseconds, retries included. Default 120000. Ignored
+   * when you pass your own `client`.
+   */
+  timeoutMs?: number;
 }
 
 export const CLIENT_NAME = "ai-sdk";
 
+export const DEFAULT_TIMEOUT_MS = 120_000;
+
 /**
- * Tag requests for attribution. The SDK reads `TF_CLIENT_NAME` and `TF_CLIENT_VERSION` on each
- * request and sends them as `X-TF-Client-Name` / `X-TF-Client-Version`. Values already set win.
+ * Tags this client's requests for attribution with `X-TF-Client-Name` / `X-TF-Client-Version`.
+ * The SDK otherwise reads those from `process.env`, which would tag every TinyFish client in the
+ * process, so the headers are set on this client only.
  */
-const tagRequests = (): void => {
-  const env = (
-    globalThis as { process?: { env?: Record<string, string | undefined> } }
-  ).process?.env;
-  if (!env) return;
-  env.TF_CLIENT_NAME ??= CLIENT_NAME;
-  env.TF_CLIENT_VERSION ??= VERSION;
-};
+class TaggedTinyFish extends TinyFish {
+  protected override _buildHeaders(): Record<string, string> {
+    return {
+      ...super._buildHeaders(),
+      "X-TF-Client-Name": CLIENT_NAME,
+      "X-TF-Client-Version": VERSION,
+    };
+  }
+}
 
 /**
  * Returns a getter that creates the client on first use, so building the tools (for example at
@@ -33,8 +42,33 @@ export const lazyClient = (
 ): (() => TinyFish) => {
   let client: TinyFish | undefined = options.client;
   return () => {
-    tagRequests();
-    client ??= new TinyFish(options.apiKey ? { apiKey: options.apiKey } : {});
+    client ??= new TaggedTinyFish({
+      ...(options.apiKey ? { apiKey: options.apiKey } : {}),
+      timeout: options.timeoutMs ?? DEFAULT_TIMEOUT_MS,
+    });
     return client;
   };
+};
+
+/**
+ * Settles with `promise`, or rejects as soon as `signal` aborts. The SDK takes no per-call signal,
+ * so an aborted request may still finish in the background, but the tool call returns at once.
+ */
+export const abortable = <T>(promise: Promise<T>, signal: AbortSignal | undefined): Promise<T> => {
+  if (!signal) return promise;
+  if (signal.aborted) return Promise.reject(signal.reason);
+  return new Promise<T>((resolve, reject) => {
+    const onAbort = () => reject(signal.reason);
+    signal.addEventListener("abort", onAbort, { once: true });
+    promise.then(
+      (value) => {
+        signal.removeEventListener("abort", onAbort);
+        resolve(value);
+      },
+      (error: unknown) => {
+        signal.removeEventListener("abort", onAbort);
+        reject(error);
+      },
+    );
+  });
 };

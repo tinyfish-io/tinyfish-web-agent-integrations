@@ -36,11 +36,13 @@ const { text } = await generateText({
 });
 ```
 
+This example uses the [AI Gateway](https://ai-sdk.dev/providers/ai-sdk-providers/ai-gateway), which reads `AI_GATEWAY_API_KEY`. With another provider, set that provider's key instead.
+
 The model searches, picks the results worth reading, fetches them, and answers from the page text. The tools work the same way with `streamText`, `ToolLoopAgent`, and any model provider.
 
 ## `tinyfishSearch(options?)`
 
-The model chooses `query` and, when useful, `timeRange` (`day`, `week`, `month`, `year`), `domainType` (`web`, `news`, `research_paper`), `location` (two-letter country code), `includeDomains`, `excludeDomains` and `page`.
+The model chooses `query` and, when useful, `timeRange` (`day`, `week`, `month`, `year`), `domainType` (`web`, `news`, `research_paper`), `location` (two-letter country code), `includeDomains`, `excludeDomains` and `page`. TinyFish Search takes no date or recency filter for research papers, so `timeRange` is ignored when the result type is `research_paper`.
 
 Options you set in code:
 
@@ -48,6 +50,7 @@ Options you set in code:
 | ---------------- | -------------------------------------------------------------- |
 | `apiKey`         | TinyFish API key. Defaults to `TINYFISH_API_KEY`.              |
 | `client`         | An existing `TinyFish` client from `@tiny-fish/sdk` to reuse.  |
+| `timeoutMs`      | Most time one request may take, retries included. Default 120000. |
 | `maxResults`     | Most results returned to the model, 1 to 10. Default 10.       |
 | `domainType`     | Default result type. The model can override it.                |
 | `location`       | Default country code, such as `US`. The model can override it. |
@@ -81,11 +84,12 @@ Options you set in code:
 | ----------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
 | `apiKey`          | TinyFish API key. Defaults to `TINYFISH_API_KEY`.                                                                                            |
 | `client`          | An existing `TinyFish` client from `@tiny-fish/sdk` to reuse.                                                                                |
+| `timeoutMs`       | Most time one request may take, retries included. Default 120000.                                                                            |
 | `format`          | `markdown` (default) or `html`.                                                                                                              |
 | `maxCharacters`   | Most characters of text per page, to keep context small. Longer pages are cut and marked `truncated: true`. Default 20000. `0` for no limit. |
 | `ttl`             | Accept a cached copy up to this many seconds old. `0` asks for a live fetch.                                                                 |
 | `perUrlTimeoutMs` | Time budget per URL, up to 110000 ms. A slow page fails on its own without failing the rest.                                                 |
-| `purpose`         | Why you are reading the pages. Helps TinyFish tailor extraction.                                                                             |
+| `purpose`         | Why you are reading the pages. Sent with the request for TinyFish's analytics; it does not change the page text.                            |
 
 Output:
 

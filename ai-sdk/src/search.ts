@@ -2,7 +2,7 @@ import type { SearchQueryParams } from "@tiny-fish/sdk";
 import { tool } from "ai";
 import { z } from "zod";
 
-import { type TinyFishClientOptions, lazyClient } from "./client.js";
+import { type TinyFishClientOptions, abortable, lazyClient } from "./client.js";
 
 const RECENCY_MINUTES = { day: 1440, week: 10_080, month: 43_200, year: 525_600 } as const;
 
@@ -47,7 +47,7 @@ const inputSchema = z.object({
   timeRange: z
     .enum(["day", "week", "month", "year"])
     .optional()
-    .describe("Only return results published within this period"),
+    .describe("Only return results published within this period. Not used with 'research_paper'"),
   domainType: z
     .enum(["web", "news", "research_paper"])
     .optional()
@@ -74,17 +74,22 @@ const inputSchema = z.object({
  */
 export const tinyfishSearch = (options: TinyFishSearchOptions = {}) => {
   const getClient = lazyClient(options);
-  const maxResults = Math.min(Math.max(options.maxResults ?? 10, 1), 10);
+  const requested = options.maxResults ?? 10;
+  // NaN, Infinity or a fraction would otherwise reach slice() and return no results or a fraction
+  const maxResults = Number.isFinite(requested)
+    ? Math.min(Math.max(Math.floor(requested), 1), 10)
+    : 10;
 
   return tool({
     description:
       "Search the web for current information with TinyFish. Returns ranked results with title, URL, snippet and publish date. Use the tinyfishFetch tool to read a result in full.",
     inputSchema,
-    execute: async (input): Promise<TinyFishSearchOutput> => {
+    execute: async (input, { abortSignal }): Promise<TinyFishSearchOutput> => {
       const location = input.location ?? options.location;
+      const domainType = input.domainType ?? options.domainType;
       const params: SearchQueryParams = {
         query: input.query,
-        domain_type: input.domainType ?? options.domainType,
+        domain_type: domainType,
         exclude_domains: joinDomains([
           ...(options.excludeDomains ?? []),
           ...(input.excludeDomains ?? []),
@@ -95,14 +100,18 @@ export const tinyfishSearch = (options: TinyFishSearchOptions = {}) => {
         location: location?.toUpperCase(),
         page: input.page,
         purpose: options.purpose,
-        recency_minutes: input.timeRange ? RECENCY_MINUTES[input.timeRange] : undefined,
+        // The API rejects date and recency filters for papers (400), so the range is dropped there
+        recency_minutes:
+          input.timeRange && domainType !== "research_paper"
+            ? RECENCY_MINUTES[input.timeRange]
+            : undefined,
       };
 
       for (const key of Object.keys(params) as (keyof SearchQueryParams)[]) {
         if (params[key] === undefined) delete params[key];
       }
 
-      const response = await getClient().search.query(params);
+      const response = await abortable(getClient().search.query(params), abortSignal);
 
       return {
         query: response.query,

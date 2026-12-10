@@ -3,8 +3,9 @@ import { expect, it } from "vitest";
 import { tinyfishSearch } from "../src/index.js";
 import { run } from "./helpers.js";
 
-// Runs only with a real key: TINYFISH_API_KEY=... npx vitest run test/search.live.test.ts
-it.skipIf(!process.env.TINYFISH_API_KEY)(
+// Calls the real API, so it runs only when asked for explicitly:
+// TINYFISH_LIVE_TESTS=1 TINYFISH_API_KEY=... npx vitest run test/search.live.test.ts
+it.skipIf(process.env.TINYFISH_LIVE_TESTS !== "1" || !process.env.TINYFISH_API_KEY)(
   "searches the live web",
   async () => {
     const search = tinyfishSearch({ maxResults: 5 });

@@ -81,6 +81,14 @@ jobs:
       contents: read
 
     steps:
+      # npm trusts repo + workflow filename, not a branch, so dispatch off main
+      # could otherwise publish unmerged code.
+      - name: Refuse to run off main
+        if: github.ref != 'refs/heads/main'
+        run: |
+          echo "::error::this workflow publishes only from refs/heads/main; got ${GITHUB_REF}"
+          exit 1
+
       - uses: actions/checkout@v6
         with:
           persist-credentials: false

@@ -60,6 +60,34 @@ describe("tinyfishSearch", () => {
   });
 
   it.each([
+    [Number.NaN, 3],
+    [Number.POSITIVE_INFINITY, 3],
+    [1.7, 1],
+    [0, 1],
+  ])("treats maxResults %s as a whole number from 1 to 10", async (maxResults, expected) => {
+    const { client } = makeClient();
+    const output = await run(tinyfishSearch({ client, maxResults }), { query: "q" });
+
+    expect(output.results).toHaveLength(expected);
+  });
+
+  it("drops the time range for research papers, which the API rejects with one", async () => {
+    const { client, query } = makeClient();
+    await run(tinyfishSearch({ client, domainType: "research_paper" }), {
+      query: "q",
+      timeRange: "week",
+    });
+    expect(query).toHaveBeenCalledWith({ query: "q", domain_type: "research_paper" });
+
+    await run(tinyfishSearch({ client }), { query: "q", timeRange: "week", domainType: "news" });
+    expect(query).toHaveBeenLastCalledWith({
+      query: "q",
+      domain_type: "news",
+      recency_minutes: 10080,
+    });
+  });
+
+  it.each([
     ["day", 1440],
     ["week", 10080],
     ["month", 43200],

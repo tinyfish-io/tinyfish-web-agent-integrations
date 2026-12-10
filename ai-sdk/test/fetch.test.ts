@@ -62,6 +62,16 @@ describe("tinyfishFetch", () => {
     expect(output.pages[0]).toMatchObject({ text: "x".repeat(10), truncated: true });
   });
 
+  it("does not split a surrogate pair when truncating", async () => {
+    const { client } = makeClient({ results: [page({ text: "abc😀def" })], errors: [] });
+
+    const output = await run(tinyfishFetch({ client, maxCharacters: 4 }), {
+      urls: ["https://example.com"],
+    });
+
+    expect(output.pages[0]).toMatchObject({ text: "abc", truncated: true });
+  });
+
   it("does not truncate when maxCharacters is 0", async () => {
     const { client } = makeClient({ results: [page({ text: "x".repeat(50_000) })], errors: [] });
 
