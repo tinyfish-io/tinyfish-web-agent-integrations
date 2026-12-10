@@ -67,7 +67,7 @@ What the tools return:
 
 ## Agent specs
 
-`TinyFish` works in [agent specs](https://ai.pydantic.dev/agent-spec/); the key comes from `TINYFISH_API_KEY`:
+`TinyFish` works in [agent specs](https://ai.pydantic.dev/agent-spec/); the key comes from `TINYFISH_API_KEY`. YAML specs need `pip install "pydantic-ai-slim[spec]"`.
 
 ```yaml
 # agent.yaml
