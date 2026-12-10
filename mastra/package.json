@@ -1,0 +1,80 @@
+{
+  "name": "@tiny-fish/mastra",
+  "version": "0.1.0",
+  "description": "TinyFish for Mastra: web search, page fetch and web agent tools, plus a TinyFish remote browser for Mastra agents.",
+  "keywords": [
+    "mastra",
+    "tools",
+    "browser",
+    "cdp",
+    "tinyfish",
+    "web-search",
+    "search-api",
+    "web-fetch",
+    "web-agent",
+    "agents"
+  ],
+  "homepage": "https://docs.tinyfish.ai",
+  "bugs": {
+    "url": "https://github.com/tinyfish-io/tinyfish-web-agent-integrations/issues"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/tinyfish-io/tinyfish-web-agent-integrations.git",
+    "directory": "mastra"
+  },
+  "author": {
+    "name": "TinyFish",
+    "email": "support@tinyfish.io",
+    "url": "https://tinyfish.ai"
+  },
+  "license": "MIT",
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    "./package.json": "./package.json",
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./browser": {
+      "types": "./dist/browser/index.d.ts",
+      "default": "./dist/browser/index.js"
+    }
+  },
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "files": [
+    "dist",
+    "README.md",
+    "LICENSE"
+  ],
+  "engines": {
+    "node": ">=22.13.0"
+  },
+  "scripts": {
+    "build": "rm -rf dist && tsc -p tsconfig.build.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "vitest run",
+    "verify": "npm run build && npm run typecheck && npm run test",
+    "prepublishOnly": "npm run build"
+  },
+  "peerDependencies": {
+    "@mastra/agent-browser": ">=0.7.0 <1.0.0",
+    "@mastra/core": ">=1.58.0 <2.0.0",
+    "zod": "^3.25.0 || ^4.0.0"
+  },
+  "peerDependenciesMeta": {
+    "@mastra/agent-browser": {
+      "optional": true
+    }
+  },
+  "devDependencies": {
+    "@mastra/agent-browser": "^0.8.0",
+    "@mastra/core": "^1.89.0",
+    "@types/node": "^24.10.1",
+    "typescript": "^5.9.3",
+    "vitest": "^3.2.4",
+    "zod": "^4.1.13"
+  }
+}
