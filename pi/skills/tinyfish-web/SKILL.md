@@ -16,7 +16,7 @@ is mostly about not paying for the second when the first would do.
 | Find pages, or get current information | `search` | **free** | `tinyfish-websearch` |
 | Read pages you have URLs for (up to 10 per call) | `fetch_content` | **free** | `tinyfish-websearch` |
 | Research a topic across many sources | `search` + `fetch_content`, fanned out across subagents | **free** | `tinyfish-websearch` |
-| Write a cited report, only when the user explicitly asks: "deep research", "deep dive", "comprehensive report", "cited report", "literature review", "survey", or "landscape" | `start_deep_research`, then `get_deep_research` | billed per run | `tinyfish-websearch` |
+| Write a cited report, only when the user explicitly asks: "deep research", "deep dive", "comprehensive report", "cited report", "literature review", "survey", or "landscape" | `run_deep_research_async`, then `get_deep_research` | billed per run | `tinyfish-websearch` |
 | Click, type, submit, navigate a flow, or extract data that only appears after interaction | `run_web_automation` | $0.016/step | `tinyfish-automation` |
 | Do the above on a site the user is logged into | `run_web_automation` + `use_profile` / `use_vault` | $0.016/step | `tinyfish-authenticated` |
 | Drive a browser from Playwright, Puppeteer, or Selenium code | `create_browser_session` | $0.002/min | `tinyfish-browser` |
@@ -114,7 +114,7 @@ away. **The CLI grammar is two-level and does not match the tool names in these 
 | `list_monitors`, `get_monitor`, `run_monitor`, `pause_monitor`, `resume_monitor`, `cancel_monitor` | `tinyfish monitor list`, `monitor <get\|run\|pause\|resume\|cancel> <monitor_id>` |
 | `update_monitor` | `tinyfish monitor update <monitor_id>` with any of `--schedule`, `--name`, `--webhook-url`, `--purpose` (`""` clears name, webhook or purpose). CLI 0.57+ |
 | `plan_dataset` | `tinyfish dataset plan "<prompt>" > spec.json` — prints the spec. Edit the file only as the user asks |
-| `create_dataset` | `tinyfish dataset create "<prompt>" --rows <n> --async`, or `--from-spec spec.json` in place of the prompt, never both — prints the dataset's `id` and `run.id`. Always `--async`: without it the command blocks for minutes, and interrupting it cancels the run |
+| `create_dataset` | `tinyfish dataset create --from-spec spec.json --rows <n> --async` — prints the dataset's `id` and `run.id`. Always `--async`: without it the command blocks for minutes, and interrupting it cancels the run |
 | `get_dataset` | `tinyfish dataset get <dataset_id>` — returns at once with `status`, `row_count` and `run`. While `status` is `populating`, wait about 30 seconds between checks; don't use `dataset watch`, which blocks. There is no `output_ready`: the rows stand once `status` is `ready` |
 | `get_dataset_rows` | `tinyfish dataset rows <dataset_id> --limit <n>`, then `--after <next_cursor>`. The default page is 500 rows; use `--all` only when the user wants the whole table |
 | `list_datasets`, `populate_dataset`, `cancel_dataset_run`, `delete_dataset` | `tinyfish dataset list`, `dataset populate <dataset_id> [--rows <n>] [--reset] --async`, `dataset cancel <dataset_id> <run_id>`, `dataset delete <dataset_id>` |
