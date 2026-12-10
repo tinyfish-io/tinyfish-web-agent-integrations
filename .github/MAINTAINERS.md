@@ -19,6 +19,9 @@ Current Python package version files:
 | --- | --- | --- |
 | Google ADK | `tinyfish-adk` | `google-adk/pyproject.toml` |
 | LangChain | `langchain-tinyfish` | `langchain/pyproject.toml` |
+| LlamaIndex | `llama-index-tools-tinyfish` | `llama-index/pyproject.toml` |
+
+A new Python package publishes on its first merge to `main` if `PYPI_API_TOKEN` is an account-wide token. If the token is scoped to existing projects, publish the first version by hand (`uv build` and `uv publish` in the package folder) and then add the new project to the token.
 
 PyPI versions are immutable. If a version has already been published, bump to a new version such as a patch release before merging.
 
