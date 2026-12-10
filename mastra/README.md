@@ -30,6 +30,7 @@ import { Agent } from "@mastra/core/agent";
 import { createTinyFishTools } from "@tiny-fish/mastra";
 
 const researcher = new Agent({
+  id: "researcher",
   name: "researcher",
   instructions:
     "Use tinyfishSearch to find sources, tinyfishFetch to read them, and tinyfishAgent for tasks that need clicks or forms on a site. Cite URLs.",
@@ -61,6 +62,7 @@ const browser = new TinyFishBrowser({
 });
 
 const agent = new Agent({
+  id: "web-agent",
   name: "web-agent",
   instructions: "Use browser_snapshot to see the page, then interact with elements by their refs (e.g. @e5).",
   model: "openai/gpt-5.4",

@@ -9,6 +9,7 @@ import {
   createTinyFishTools,
 } from "../src/index.js";
 import { VERSION } from "../src/version.js";
+import { createClient } from "../src/client.js";
 
 type Call = { url: string; init: RequestInit };
 
@@ -53,7 +54,7 @@ describe("tinyfish-search", () => {
       include_domains: "github.com,arxiv.org",
       exclude_domains: "pinterest.com",
     });
-    expect((calls[0]!.init.headers as Record<string, string>)["X-API-Key"]).toBe("test-key");
+    expect(new Headers(calls[0]!.init.headers).get("X-API-Key")).toBe("test-key");
     expect(calls[0]!.url).not.toContain("test-key");
   });
 
@@ -76,7 +77,7 @@ describe("tinyfish-search", () => {
     const { fetch, calls } = fakeFetch(200, { results: [] });
     vi.stubEnv("TINYFISH_API_KEY", "env-key");
     await run(createTinyFishSearchTool({ fetch }), { query: "q" });
-    expect((calls[0]!.init.headers as Record<string, string>)["X-API-Key"]).toBe("env-key");
+    expect(new Headers(calls[0]!.init.headers).get("X-API-Key")).toBe("env-key");
 
     vi.stubEnv("TINYFISH_API_KEY", "");
     await expect(run(createTinyFishSearchTool({ fetch }), { query: "q" })).rejects.toThrow(/TINYFISH_API_KEY/);
@@ -100,7 +101,7 @@ describe("tinyfish-fetch", () => {
       links: true,
     });
     expect(out.results).toEqual([
-      { url: "https://a.dev", finalUrl: "https://a.dev/", title: "A", text: "x".repeat(10), links: ["l"] },
+      { url: "https://a.dev", finalUrl: "https://a.dev/", title: "A", text: "x".repeat(10), truncated: true, links: ["l"] },
     ]);
     expect(out.errors).toEqual([{ url: "https://b.invalid", error: "invalid_url" }]);
   });
@@ -146,7 +147,9 @@ describe("requests", () => {
     expect(VERSION).toBe(pkg.version);
     const { fetch, calls } = fakeFetch(200, { results: [] });
     await run(createTinyFishSearchTool({ apiKey: "k", fetch }), { query: "q" });
-    expect(calls[0]!.init.headers).toMatchObject({ "X-TF-Client-Name": "mastra", "X-TF-Client-Version": pkg.version });
+    const headers = new Headers(calls[0]!.init.headers);
+    expect(headers.get("X-TF-Client-Name")).toBe("mastra");
+    expect(headers.get("X-TF-Client-Version")).toBe(pkg.version);
   });
 
   it("stop when the caller's abort signal fires", async () => {
@@ -182,4 +185,21 @@ it("tinyfish-fetch passes Mastra's output validation when final_url is null", as
   const tool = createTinyFishFetchTool({ apiKey: "k", fetch });
   const out = (await tool.execute!({ urls: ["https://a.dev"] }, {} as never)) as Record<string, unknown>;
   expect(out).toEqual({ results: [{ url: "https://a.dev", finalUrl: null, title: null, text: "t" }], errors: [] });
+});
+
+it("tinyfish-fetch caps JSON content too", async () => {
+  const { fetch } = fakeFetch(200, { results: [{ url: "https://a.dev", text: { rows: "y".repeat(100) } }] });
+  const out = await run(createTinyFishFetchTool({ apiKey: "k", fetch, maxContentLength: 20 }), { urls: ["https://a.dev"] });
+  expect(out.results[0]).toMatchObject({ truncated: true });
+  expect(out.results[0].text).toHaveLength(20);
+});
+
+it("the client keeps caller headers given as a Headers object or tuples", async () => {
+  const { fetch, calls } = fakeFetch(200, {});
+  const client = createClient({ apiKey: "k", fetch });
+  await client.request("Search", "https://x.example", { headers: new Headers({ "X-Trace": "1" }) });
+  await client.request("Search", "https://x.example", { headers: [["X-Trace", "2"]] });
+  expect(new Headers(calls[0]!.init.headers).get("X-Trace")).toBe("1");
+  expect(new Headers(calls[1]!.init.headers).get("X-Trace")).toBe("2");
+  expect(new Headers(calls[1]!.init.headers).get("X-API-Key")).toBe("k");
 });

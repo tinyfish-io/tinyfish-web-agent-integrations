@@ -60,6 +60,7 @@ const fetchPage = z.object({
   finalUrl: z.string().nullable().optional(),
   title: z.string().nullable().optional(),
   text: z.unknown(),
+  truncated: z.boolean().optional(),
   links: z.array(z.string()).optional(),
 });
 
@@ -101,6 +102,17 @@ export interface TinyFishAgentToolOptions extends TinyFishClientOptions {
   maxSteps?: number;
   /** Milliseconds to wait for the run. Default 900000 (15 minutes). */
   timeoutMs?: number;
+}
+
+/**
+ * Caps a page's content at maxContentLength characters. JSON content over the cap is returned
+ * as its truncated JSON text, so one large page cannot flood the model's context.
+ */
+function limit(text: unknown, maxContentLength: number | null): { text: unknown; truncated?: boolean } {
+  if (maxContentLength === null || text == null) return { text };
+  const raw = typeof text === "string" ? text : JSON.stringify(text);
+  if (raw.length <= maxContentLength) return { text };
+  return { text: raw.slice(0, maxContentLength), truncated: true };
 }
 
 export function createTinyFishSearchTool(options: TinyFishClientOptions = {}) {
@@ -170,10 +182,7 @@ export function createTinyFishFetchTool(options: TinyFishFetchToolOptions = {}) 
           url: page.url,
           finalUrl: page.final_url,
           title: page.title,
-          text:
-            typeof page.text === "string" && maxContentLength !== null
-              ? page.text.slice(0, maxContentLength)
-              : page.text,
+          ...limit(page.text, maxContentLength),
           ...(input.links ? { links: page.links ?? [] } : {}),
         })),
         errors: data.errors ?? [],

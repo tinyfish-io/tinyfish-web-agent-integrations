@@ -7,7 +7,7 @@ import type {
 import { AgentBrowser, AgentBrowserThreadManager, BrowserManager } from "@mastra/agent-browser";
 import { DEFAULT_BROWSER_VIEWPORT, resolveViewportSize } from "@mastra/core/browser";
 
-import { BROWSER_URL, createClient } from "../client.js";
+import { BROWSER_URL, TinyFishApiError, createClient } from "../client.js";
 import type { TinyFishClient } from "../client.js";
 
 /** Options for each TinyFish browser session (`POST https://api.browser.tinyfish.ai`). */
@@ -70,6 +70,11 @@ export class TinyFishSessions {
   }
 }
 
+/** A 404 on DELETE means the session already ended (for example it timed out). */
+function isGone(error: unknown): boolean {
+  return error instanceof TinyFishApiError && error.status === 404;
+}
+
 function launchOptions(config: AgentBrowserConfig, cdpUrl: string): BrowserLaunchOptions {
   return {
     headless: config.headless ?? true,
@@ -91,26 +96,45 @@ export class TinyFishAgentBrowserThreadManager extends AgentBrowserThreadManager
    * Mastra drops that object on disconnect (clearSession) without calling doDestroySession.
    */
   private readonly remoteSessionIds = new Map<string, string>();
+  /** Sessions whose DELETE failed after their thread moved on; retried by endOrphans(). */
+  private readonly orphans = new Set<string>();
+  /** DELETEs in flight, so a clear followed at once by reuse sends one DELETE, not two. */
+  private readonly ending = new Map<string, Promise<void>>();
 
   constructor(config: ThreadManagerConfig) {
     super(config);
     this.tinyfishSessions = config.sessions;
   }
 
-  private async endQuietly(sessionId: string | undefined): Promise<void> {
-    if (!sessionId) return;
+  /** True when the session is gone (ended now, or already gone). */
+  private async endQuietly(sessionId: string | undefined): Promise<boolean> {
+    if (!sessionId) return true;
     try {
       await this.tinyfishSessions.end(sessionId);
+      return true;
     } catch (error) {
+      if (isGone(error)) return true;
       this.logger?.warn?.(`TinyFish browser session ${sessionId} did not end: ${error}`);
+      return false;
     }
   }
 
-  /** Ends the thread's TinyFish session, if it has one, and forgets it. */
-  private async endRemote(threadId: string): Promise<void> {
+  /**
+   * Ends the thread's TinyFish session, if it has one. The id is forgotten only once the
+   * session is confirmed gone, so a failed DELETE is retried on the next clear, reuse or close.
+   */
+  private endRemote(threadId: string): Promise<void> {
     const sessionId = this.remoteSessionIds.get(threadId);
-    this.remoteSessionIds.delete(threadId);
-    await this.endQuietly(sessionId);
+    if (!sessionId) return Promise.resolve();
+    let ending = this.ending.get(sessionId);
+    if (!ending) {
+      ending = this.endQuietly(sessionId).then((gone) => {
+        this.ending.delete(sessionId);
+        if (gone && this.remoteSessionIds.get(threadId) === sessionId) this.remoteSessionIds.delete(threadId);
+      });
+      this.ending.set(sessionId, ending);
+    }
+    return ending;
   }
 
   protected override async createSession(threadId: string): Promise<AgentBrowserSession> {
@@ -119,6 +143,8 @@ export class TinyFishAgentBrowserThreadManager extends AgentBrowserThreadManager
     if (this.scope !== "thread") return session;
 
     await this.endRemote(threadId);
+    const stale = this.remoteSessionIds.get(threadId);
+    if (stale) this.orphans.add(stale);
     const remote = await this.tinyfishSessions.create();
     this.remoteSessionIds.set(threadId, remote.session_id);
     const manager = new BrowserManager();
@@ -144,6 +170,13 @@ export class TinyFishAgentBrowserThreadManager extends AgentBrowserThreadManager
       this.threadManagers.delete(session.threadId);
     }
     await this.endRemote(session.threadId);
+  }
+
+  /** Retries sessions whose DELETE failed earlier. Called when the browser closes. */
+  async endOrphans(): Promise<void> {
+    for (const sessionId of [...this.orphans]) {
+      if (await this.endQuietly(sessionId)) this.orphans.delete(sessionId);
+    }
   }
 
   /** Mastra calls this when a thread's browser disconnects; the remote session must still end. */
@@ -212,16 +245,22 @@ export class TinyFishBrowser extends AgentBrowser {
     }
   }
 
-  /** Ends the shared TinyFish session, if one is open, and forgets it. */
+  /**
+   * Ends the shared TinyFish session, if one is open. The id is kept when the DELETE fails,
+   * so the next launch or close tries again.
+   */
   private async endSharedSession(): Promise<void> {
     const sessionId = this.sharedSessionId;
-    this.sharedSessionId = undefined;
     if (!sessionId) return;
     try {
       await this.sessions.end(sessionId);
     } catch (error) {
-      this.logger?.warn?.(`TinyFish browser session ${sessionId} did not end: ${error}`);
+      if (!isGone(error)) {
+        this.logger?.warn?.(`TinyFish browser session ${sessionId} did not end: ${error}`);
+        return;
+      }
     }
+    if (this.sharedSessionId === sessionId) this.sharedSessionId = undefined;
   }
 
   /**
@@ -238,6 +277,8 @@ export class TinyFishBrowser extends AgentBrowser {
       await super.doClose();
     } finally {
       await this.endSharedSession();
+      const threads = this.threadManager as unknown;
+      if (threads instanceof TinyFishAgentBrowserThreadManager) await threads.endOrphans();
     }
   }
 }

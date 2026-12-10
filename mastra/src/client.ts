@@ -47,9 +47,11 @@ export function createClient(options: TinyFishClientOptions = {}): TinyFishClien
       const signals = [rest.signal, timeoutMs ? AbortSignal.timeout(timeoutMs) : undefined].filter(
         (signal): signal is AbortSignal => signal != null,
       );
+      const headers = new Headers({ "X-API-Key": apiKey, "Content-Type": "application/json", ...CLIENT_HEADERS });
+      new Headers(rest.headers).forEach((value, key) => headers.set(key, value));
       const response = await doFetch(url, {
         ...rest,
-        headers: { "X-API-Key": apiKey, "Content-Type": "application/json", ...CLIENT_HEADERS, ...rest.headers },
+        headers,
         signal: signals.length > 1 ? AbortSignal.any(signals) : signals[0],
       });
       if (!response.ok) {

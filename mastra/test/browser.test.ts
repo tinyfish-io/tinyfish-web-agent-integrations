@@ -121,6 +121,36 @@ describe("TinyFishBrowser (thread scope)", () => {
   });
 });
 
+it("keeps a session id whose DELETE failed and retries it on close", async () => {
+  const calls: string[] = [];
+  let failDelete = true;
+  const fetch = vi.fn(async (url: string | URL | Request, init?: RequestInit) => {
+    calls.push(`${init?.method} ${String(url)}`);
+    if (init?.method === "DELETE") {
+      if (failDelete) return new Response("busy", { status: 409 });
+      return new Response(null, { status: 204 });
+    }
+    return new Response(JSON.stringify({ session_id: "tf-r", cdp_url: "wss://h/tf-r" }), { status: 201 });
+  }) as unknown as typeof globalThis.fetch;
+  vi.spyOn(BrowserManager.prototype, "launch").mockResolvedValue(undefined as never);
+  vi.spyOn(BrowserManager.prototype, "close").mockResolvedValue(undefined as never);
+  const browser = new TinyFishBrowser({ apiKey: "k", fetch, scope: "thread" });
+  const threads = (browser as unknown as { threadManager: { getManagerForThread(id: string): Promise<unknown> } })
+    .threadManager;
+
+  await browser.launch();
+  await threads.getManagerForThread("a");
+  (browser as unknown as { handleThreadBrowserDisconnected(id: string): void }).handleThreadBrowserDisconnected("a");
+  await vi.waitFor(() => expect(calls.filter((c) => c.startsWith("DELETE"))).toHaveLength(1));
+  failDelete = false;
+  await threads.getManagerForThread("a");
+  await browser.close();
+
+  expect(calls.filter((c) => c.startsWith("POST"))).toHaveLength(2);
+  expect(calls.filter((c) => c === "DELETE https://api.browser.tinyfish.ai/tf-r").length).toBeGreaterThanOrEqual(2);
+  expect(calls.at(-1)).toBe("DELETE https://api.browser.tinyfish.ai/tf-r");
+});
+
 it("needs an API key before creating a session", async () => {
   vi.stubEnv("TINYFISH_API_KEY", "");
   const browser = new TinyFishBrowser({ scope: "shared" });
