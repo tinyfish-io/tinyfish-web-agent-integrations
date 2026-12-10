@@ -3,7 +3,7 @@
 Web search and page fetch tools for the [Vercel AI SDK](https://ai-sdk.dev), powered by [TinyFish](https://tinyfish.ai).
 
 - **`tinyfishSearch`** searches the live web and returns ranked results with titles, URLs, snippets and dates. It can filter by time range, country, domain, and result type (web, news or research papers).
-- **`tinyfishFetch`** reads up to 10 pages at once. Each page is rendered in a real browser, so JavaScript-heavy sites work, and comes back as clean Markdown. Pass a question to also get the passages most relevant to it.
+- **`tinyfishFetch`** reads up to 10 pages at once. Each page is rendered in a real browser, so JavaScript-heavy sites work, and comes back as clean Markdown.
 
 Works with AI SDK 5, 6 and 7. Search and Fetch are free within daily allowances.
 
