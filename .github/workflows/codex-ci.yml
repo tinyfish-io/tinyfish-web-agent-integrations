@@ -1,0 +1,36 @@
+name: Codex Plugin CI
+
+on:
+  pull_request:
+    paths:
+      - ".github/workflows/codex-ci.yml"
+      - ".agents/plugins/**"
+      - "codex/**"
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/codex-ci.yml"
+      - ".agents/plugins/**"
+      - "codex/**"
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: "24"
+      - run: node --test codex/plugin.test.mjs
+      - name: Install Codex CLI for the package smoke test
+        run: npm install --prefix "$RUNNER_TEMP/codex-cli" --no-audit --no-fund @openai/codex@0.155.1
+      - name: Install the plugin in an isolated Codex home
+        run: |
+          export PATH="$RUNNER_TEMP/codex-cli/node_modules/.bin:$PATH"
+          node --test codex/install.test.mjs

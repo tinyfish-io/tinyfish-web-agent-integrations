@@ -15,6 +15,7 @@ Choose your platform below, or follow the [API quick start](https://docs.tinyfis
 | Integration | What it adds |
 |---|---|
 | [Claude](./claude) | Hosted MCP tools and skills for Claude Code, Claude.ai, Claude Desktop, and Cowork. Covers search, page extraction, automation, browser control, and monitoring. |
+| [Codex](./codex) | Repository-managed plugin for TinyFish hosted MCP tools, with OAuth sign-in. |
 | [Grok](./grok) | Grok Build plugin with hosted MCP tools and skills for web research, automation, authenticated sites, browser control, and monitoring. |
 | [Kiro](./kiro) | Kiro power with hosted MCP tools and six skills for web research, automation, authenticated sites, browser control, and monitoring. |
 | [Hermes](./hermes) | Search and Fetch providers, a cloud browser provider, and the `tinyfish_agent` tool for goal-based web automation. |
