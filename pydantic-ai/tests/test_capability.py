@@ -239,3 +239,37 @@ def test_from_spec(monkeypatch: pytest.MonkeyPatch) -> None:
         custom_capability_types=[TinyFish],
     )
     assert agent is not None
+
+
+def test_clients_built_once(monkeypatch: pytest.MonkeyPatch) -> None:
+    built: list[object] = []
+    import pydantic_ai_tinyfish._capability as cap
+
+    real = cap.AsyncTinyFish
+
+    def counting(*args: Any, **kwargs: Any) -> Any:
+        built.append(kwargs)
+        return real(*args, **kwargs)
+
+    monkeypatch.setattr(cap, "AsyncTinyFish", counting)
+    capability = TinyFish(api_key="k")
+    capability.get_toolset()
+    capability.get_toolset()
+    assert len(built) == 2  # one search/fetch client, one agent client
+
+
+def test_api_errors_become_model_retry() -> None:
+    import httpx
+    from tinyfish import RateLimitError
+
+    client = FakeClient()
+
+    async def rate_limited(*args: Any, **kwargs: Any) -> Any:
+        request = httpx.Request("GET", "https://api.search.tinyfish.ai")
+        response = httpx.Response(429, request=request, json={"error": "slow down"})
+        raise RateLimitError("rate limited", response=response)
+
+    client.search.query = rate_limited
+    search = TinyFish(client=client).get_toolset().tools["tinyfish_search"].function  # type: ignore[arg-type]
+    with pytest.raises(ModelRetry, match="TinyFish request failed"):
+        asyncio.run(search("q"))  # type: ignore[misc]

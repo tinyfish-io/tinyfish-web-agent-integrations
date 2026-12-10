@@ -5,6 +5,7 @@ from __future__ import annotations
 import os
 from collections.abc import Sequence
 from dataclasses import dataclass, field
+from functools import cached_property
 from importlib.metadata import PackageNotFoundError, version
 from typing import Any, Literal
 
@@ -12,7 +13,8 @@ from pydantic_ai import ModelRetry
 from pydantic_ai.capabilities import AbstractCapability
 from pydantic_ai.tools import AgentDepsT
 from pydantic_ai.toolsets import FunctionToolset
-from tinyfish import AsyncTinyFish, BrowserProfile
+from tinyfish import APIConnectionError, AsyncTinyFish, BrowserProfile
+from tinyfish import APIStatusError as _APIStatusError
 from typing_extensions import TypedDict
 
 __all__ = (
@@ -83,6 +85,13 @@ def _join(domains: Sequence[str] | None) -> str | None:
     return ",".join(cleaned) or None
 
 
+def _retry(error: Exception) -> ModelRetry:
+    """Turn a TinyFish transport or HTTP error into a retry the model can act on."""
+    return ModelRetry(
+        f"TinyFish request failed: {error}. Try again or change the input."
+    )
+
+
 def _tag_requests() -> None:
     os.environ.setdefault("TF_API_INTEGRATION", _INTEGRATION_NAME)
     os.environ.setdefault("TF_CLIENT_NAME", _INTEGRATION_NAME)
@@ -97,7 +106,7 @@ class TinyFish(AbstractCapability[AgentDepsT]):
     """Give an agent the web with [TinyFish](https://tinyfish.ai).
 
     Adds `tinyfish_search` (ranked web, news or research-paper results),
-    `tinyfish_fetch` (read up to 10 URLs as clean markdown, HTML or JSON,
+    `tinyfish_fetch` (read up to 10 URLs as clean markdown or HTML,
     including pages that need JavaScript) and `tinyfish_web_agent` (give it a
     URL and a goal; it runs a real browser and returns structured JSON).
 
@@ -148,7 +157,9 @@ class TinyFish(AbstractCapability[AgentDepsT]):
         if self.include_domains and self.exclude_domains:
             raise ValueError("Specify include_domains or exclude_domains, not both.")
 
+    @cached_property
     def _clients(self) -> tuple[AsyncTinyFish, AsyncTinyFish]:
+        """Built once, on first use, and shared by every toolset made here."""
         if self.client is not None:
             return self.client, self.client
         _tag_requests()
@@ -170,7 +181,7 @@ class TinyFish(AbstractCapability[AgentDepsT]):
         return _INSTRUCTIONS
 
     def get_toolset(self) -> FunctionToolset[AgentDepsT]:
-        client, agent_client = self._clients()
+        client, agent_client = self._clients
         include = _join(self.include_domains)
         exclude = _join(self.exclude_domains)
         max_chars = self.max_page_chars
@@ -203,9 +214,12 @@ class TinyFish(AbstractCapability[AgentDepsT]):
                 "include_domains": include,
                 "exclude_domains": exclude,
             }
-            response = await client.search.query(
-                query, **{k: v for k, v in kwargs.items() if v is not None}
-            )
+            try:
+                response = await client.search.query(
+                    query, **{k: v for k, v in kwargs.items() if v is not None}
+                )
+            except (APIConnectionError, _APIStatusError) as e:
+                raise _retry(e) from e
             return [
                 TinyFishSearchResult(
                     title=r.title,
@@ -219,13 +233,13 @@ class TinyFish(AbstractCapability[AgentDepsT]):
 
         async def tinyfish_fetch(
             urls: list[str],
-            format: Literal["markdown", "html", "json"] = "markdown",
+            format: Literal["markdown", "html"] = "markdown",
         ) -> list[TinyFishPage]:
             """Read web pages with TinyFish, including pages that need JavaScript.
 
             Args:
                 urls: Up to 10 URLs to read in one call.
-                format: "markdown" (default), "html" or "json".
+                format: "markdown" (default) or "html".
             """
             if not urls:
                 raise ModelRetry("Pass at least one URL.")
@@ -234,7 +248,10 @@ class TinyFish(AbstractCapability[AgentDepsT]):
                     f"Pass at most {MAX_FETCH_URLS} URLs per call; "
                     "split the rest into another call."
                 )
-            response = await client.fetch.get_contents(urls, format=format)
+            try:
+                response = await client.fetch.get_contents(urls, format=format)
+            except (APIConnectionError, _APIStatusError) as e:
+                raise _retry(e) from e
             pages: list[TinyFishPage] = []
             for r in response.results:
                 text = r.text or ""
@@ -259,9 +276,12 @@ class TinyFish(AbstractCapability[AgentDepsT]):
                 url: The page to start on.
                 goal: What to do and what to return, in plain language.
             """
-            response = await agent_client.agent.run(
-                url=url, goal=goal, browser_profile=profile
-            )
+            try:
+                response = await agent_client.agent.run(
+                    url=url, goal=goal, browser_profile=profile
+                )
+            except (APIConnectionError, _APIStatusError) as e:
+                raise _retry(e) from e
             status = str(getattr(response.status, "value", response.status))
             return TinyFishAgentResult(
                 status=status,
