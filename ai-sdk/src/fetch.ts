@@ -2,7 +2,7 @@ import type { FetchGetContentsParams } from "@tiny-fish/sdk";
 import { tool } from "ai";
 import { z } from "zod";
 
-import { type TinyFishClientOptions, getClient } from "./client.js";
+import { type TinyFishClientOptions, lazyClient } from "./client.js";
 
 export interface TinyFishFetchOptions extends TinyFishClientOptions {
   /** Page content format. Default `markdown`. */
@@ -53,7 +53,7 @@ const present = (value: string | null | undefined): string | undefined =>
  * sites work, and come back as clean Markdown (or HTML). Failures are reported per URL.
  */
 export const tinyfishFetch = (options: TinyFishFetchOptions = {}) => {
-  const client = getClient(options);
+  const getClient = lazyClient(options);
   const format = options.format ?? "markdown";
   const maxCharacters = options.maxCharacters ?? 20_000;
 
@@ -68,7 +68,7 @@ export const tinyfishFetch = (options: TinyFishFetchOptions = {}) => {
         params.per_url_timeout_ms = options.perUrlTimeoutMs;
       if (options.purpose !== undefined) params.purpose = options.purpose;
 
-      const response = await client.fetch.getContents(params);
+      const response = await getClient().fetch.getContents(params);
 
       const pages = (response.results ?? []).map((result): TinyFishFetchPage => {
         const fullText = typeof result.text === "string" ? result.text : undefined;

@@ -2,7 +2,7 @@ import type { SearchQueryParams } from "@tiny-fish/sdk";
 import { tool } from "ai";
 import { z } from "zod";
 
-import { type TinyFishClientOptions, getClient } from "./client.js";
+import { type TinyFishClientOptions, lazyClient } from "./client.js";
 
 const RECENCY_MINUTES = { day: 1440, week: 10_080, month: 43_200, year: 525_600 } as const;
 
@@ -14,7 +14,7 @@ export interface TinyFishSearchOptions extends TinyFishClientOptions {
   maxResults?: number;
   /** Default country code for results, such as `US` or `GB`. The model can override it. */
   location?: string;
-  /** Default language code for results, such as `en`. The model can override it. */
+  /** Language code for results, such as `en`. */
   language?: string;
   /** Default result type. The model can override it. Default `web`. */
   domainType?: TinyFishDomainType;
@@ -73,7 +73,7 @@ const inputSchema = z.object({
  * Pair it with `tinyfishFetch` to read the full pages.
  */
 export const tinyfishSearch = (options: TinyFishSearchOptions = {}) => {
-  const client = getClient(options);
+  const getClient = lazyClient(options);
   const maxResults = Math.min(Math.max(options.maxResults ?? 10, 1), 10);
 
   return tool({
@@ -102,7 +102,7 @@ export const tinyfishSearch = (options: TinyFishSearchOptions = {}) => {
         if (params[key] === undefined) delete params[key];
       }
 
-      const response = await client.search.query(params);
+      const response = await getClient().search.query(params);
 
       return {
         query: response.query,
