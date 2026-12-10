@@ -15,6 +15,42 @@ _PACKAGE_NAME = "llama-index-tools-tinyfish"
 _MAX_FETCH_URLS = 10
 FetchFormat = Literal["markdown", "html"]
 
+try:
+    _PACKAGE_VERSION: Optional[str] = version(_PACKAGE_NAME)
+except PackageNotFoundError:
+    _PACKAGE_VERSION = None
+
+
+def _tag_headers(headers: Dict[str, str]) -> Dict[str, str]:
+    headers["X-TF-Client-Name"] = _INTEGRATION_NAME
+    if _PACKAGE_VERSION:
+        headers["X-TF-Client-Version"] = _PACKAGE_VERSION
+    return headers
+
+
+def _tag_body(path: str, json: Optional[Dict[str, Any]]) -> Optional[Dict[str, Any]]:
+    if json is None or not path.startswith("/v1/automation/"):
+        return json
+    json["api_integration"] = _INTEGRATION_NAME
+    return json
+
+
+# The SDK otherwise reads TF_CLIENT_NAME, TF_CLIENT_VERSION and TF_API_INTEGRATION
+# from os.environ, which would tag every TinyFish client in the process, so the
+# tags are set on these clients only.
+class _TaggedTinyFish(TinyFish):
+    def _build_default_headers(self) -> Dict[str, str]:
+        return _tag_headers(super()._build_default_headers())
+
+    _inject_integration = staticmethod(_tag_body)
+
+
+class _TaggedAsyncTinyFish(AsyncTinyFish):
+    def _build_default_headers(self) -> Dict[str, str]:
+        return _tag_headers(super()._build_default_headers())
+
+    _inject_integration = staticmethod(_tag_body)
+
 
 def _join(domains: Optional[List[str]]) -> Optional[str]:
     """The Search API takes domain filters as one comma-separated string."""
@@ -117,12 +153,6 @@ class TinyFishToolSpec(BaseToolSpec):
             agent_timeout: Seconds to wait for a web agent run to finish.
 
         """
-        os.environ.setdefault("TF_API_INTEGRATION", _INTEGRATION_NAME)
-        os.environ.setdefault("TF_CLIENT_NAME", _INTEGRATION_NAME)
-        try:
-            os.environ.setdefault("TF_CLIENT_VERSION", version(_PACKAGE_NAME))
-        except PackageNotFoundError:
-            pass
         self.api_key = api_key or os.environ.get("TINYFISH_API_KEY")
         if not self.api_key:
             raise ValueError(
@@ -130,11 +160,15 @@ class TinyFishToolSpec(BaseToolSpec):
             )
         self.browser_profile = BrowserProfile(browser_profile)
         self.agent_timeout = agent_timeout
-        self.client = TinyFish(api_key=self.api_key)
-        self.async_client = AsyncTinyFish(api_key=self.api_key)
-        self.agent_client = TinyFish(api_key=self.api_key, timeout=agent_timeout)
-        self.async_agent_client = AsyncTinyFish(
-            api_key=self.api_key, timeout=agent_timeout
+        self.client = _TaggedTinyFish(api_key=self.api_key)
+        self.async_client = _TaggedAsyncTinyFish(api_key=self.api_key)
+        # A web agent run is one blocking POST: retrying it on a timeout or 5xx
+        # would start the same run again, so the agent clients never retry.
+        self.agent_client = _TaggedTinyFish(
+            api_key=self.api_key, timeout=agent_timeout, max_retries=0
+        )
+        self.async_agent_client = _TaggedAsyncTinyFish(
+            api_key=self.api_key, timeout=agent_timeout, max_retries=0
         )
 
     @staticmethod
@@ -280,6 +314,8 @@ class TinyFishToolSpec(BaseToolSpec):
         The agent opens the URL and works toward the goal, clicking, filling forms
         and moving through multi-step flows, then returns the result as JSON text.
         Use it when reading a page is not enough. Runs take seconds to minutes.
+        A request that fails (for example a timeout) is not sent again, since the
+        run may already have started.
 
         Args:
             url: The page to start on.

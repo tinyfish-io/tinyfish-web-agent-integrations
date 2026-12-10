@@ -113,10 +113,25 @@ def test_reads_api_key_from_env(monkeypatch: pytest.MonkeyPatch) -> None:
     assert TinyFishToolSpec().api_key == "env-key"
 
 
-def test_tags_requests_with_integration_name(tool: TinyFishToolSpec) -> None:
-    assert os.environ["TF_API_INTEGRATION"] == "llamaindex"
-    assert os.environ["TF_CLIENT_NAME"] == "llamaindex"
-    assert os.environ["TF_CLIENT_VERSION"] == "0.1.0"
+def test_tags_its_own_clients_without_touching_environ(tool: TinyFishToolSpec) -> None:
+    from importlib.metadata import version
+
+    expected = version("llama-index-tools-tinyfish")
+    for client in (tool.client, tool.async_client, tool.agent_client):
+        headers = client._build_default_headers()
+        assert headers["X-TF-Client-Name"] == "llamaindex"
+        assert headers["X-TF-Client-Version"] == expected
+    body = tool.agent_client._inject_integration("/v1/automation/run", {})
+    assert body == {"api_integration": "llamaindex"}
+    assert tool.client._inject_integration("/v1/search", {}) == {}
+    for name in ("TF_API_INTEGRATION", "TF_CLIENT_NAME", "TF_CLIENT_VERSION"):
+        assert name not in os.environ
+
+
+def test_agent_clients_never_retry(tool: TinyFishToolSpec) -> None:
+    assert tool.agent_client._max_retries == 0
+    assert tool.async_agent_client._max_retries == 0
+    assert tool.client._max_retries == 2
 
 
 def test_tool_list_names_and_descriptions(tool: TinyFishToolSpec) -> None:
@@ -302,10 +317,14 @@ async def test_function_agent_calls_search(
 ) -> None:
     """A FunctionAgent picks tinyfish_search and answers from its result."""
     types = pytest.importorskip("llama_index.core.base.llms.types")
-    if not hasattr(types, "ToolCallBlock"):
-        pytest.skip("ToolCallBlock needs a newer llama-index-core")
+    mock = pytest.importorskip("llama_index.core.llms.mock")
+    if not hasattr(types, "ToolCallBlock") or not hasattr(
+        mock, "MockFunctionCallingLLM"
+    ):
+        pytest.skip("the mock tool-calling LLM needs llama-index-core 0.14.12+")
     from llama_index.core.agent.workflow import FunctionAgent
-    from llama_index.core.llms.mock import MockFunctionCallingLLM
+
+    MockFunctionCallingLLM = mock.MockFunctionCallingLLM
 
     ChatMessage, MessageRole = types.ChatMessage, types.MessageRole
     ToolCallBlock = types.ToolCallBlock

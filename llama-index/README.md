@@ -117,7 +117,7 @@ A URL that cannot be read comes back as a document whose text says why, with `er
 | `goal` | What to do and what to return, in plain language |
 | `output_schema` | Optional JSON Schema for the result |
 
-A failed run returns `TinyFish Web Agent run FAILED: <reason>` instead of raising, so the agent can retry or try another route.
+A run that the API reports as `FAILED` comes back as the text `TinyFish Web Agent run FAILED: <reason>`, so the agent can try another route. A request the API refuses (for example HTTP 402 or 422) or a server error raises the SDK error. The request is sent once and never retried, because a retry after a timeout or server error could start the same run twice.
 
 ## Links
 

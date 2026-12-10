@@ -39,3 +39,25 @@ jobs:
       - run: make test
 
       - run: python -m build
+
+  # The oldest llama-index-core the package allows (pyproject.toml), so the floor
+  # is tested and not only the latest release.
+  test-floor:
+    runs-on: ubuntu-latest
+
+    defaults:
+      run:
+        working-directory: llama-index
+
+    steps:
+      - uses: actions/checkout@v6
+
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+
+      - run: python -m pip install --upgrade pip
+
+      - run: python -m pip install -e . -r requirements-dev.txt "llama-index-core==0.14.0"
+
+      - run: make test
