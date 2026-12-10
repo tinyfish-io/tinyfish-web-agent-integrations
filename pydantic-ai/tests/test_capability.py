@@ -220,13 +220,33 @@ def test_requires_api_key(monkeypatch: pytest.MonkeyPatch) -> None:
         TinyFish().get_toolset()
 
 
-def test_tags_requests(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_tags_its_own_clients_without_touching_environ(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from importlib.metadata import version
+
     for name in ("TF_API_INTEGRATION", "TF_CLIENT_NAME", "TF_CLIENT_VERSION"):
         monkeypatch.delenv(name, raising=False)
-    TinyFish(api_key="k").get_toolset()
-    assert os.environ["TF_API_INTEGRATION"] == "pydantic-ai"
-    assert os.environ["TF_CLIENT_NAME"] == "pydantic-ai"
-    assert os.environ["TF_CLIENT_VERSION"] == "0.1.0"
+    client, agent_client = TinyFish(api_key="k")._clients
+    headers = client._build_default_headers()
+    assert headers["X-TF-Client-Name"] == "pydantic-ai"
+    assert headers["X-TF-Client-Version"] == version("pydantic-ai-tinyfish")
+    body = agent_client._inject_integration("/v1/automation/run", {})
+    assert body == {"api_integration": "pydantic-ai"}
+    assert agent_client._inject_integration("/v1/search", {}) == {}
+    for name in ("TF_API_INTEGRATION", "TF_CLIENT_NAME", "TF_CLIENT_VERSION"):
+        assert name not in os.environ
+
+
+def test_agent_client_never_retries() -> None:
+    client, agent_client = TinyFish(api_key="k", agent_timeout=123)._clients
+    assert agent_client._max_retries == 0
+    assert agent_client._client.timeout.read == 123
+    assert client._max_retries == 2
+
+
+def test_api_key_not_in_repr() -> None:
+    assert "secret-key" not in repr(TinyFish(api_key="secret-key"))
 
 
 def test_from_spec(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -245,13 +265,13 @@ def test_clients_built_once(monkeypatch: pytest.MonkeyPatch) -> None:
     built: list[object] = []
     import pydantic_ai_tinyfish._capability as cap
 
-    real = cap.AsyncTinyFish
+    real = cap._TaggedTinyFish
 
     def counting(*args: Any, **kwargs: Any) -> Any:
         built.append(kwargs)
         return real(*args, **kwargs)
 
-    monkeypatch.setattr(cap, "AsyncTinyFish", counting)
+    monkeypatch.setattr(cap, "_TaggedTinyFish", counting)
     capability = TinyFish(api_key="k")
     capability.get_toolset()
     capability.get_toolset()
@@ -273,3 +293,63 @@ def test_api_errors_become_model_retry() -> None:
     search = TinyFish(client=client).get_toolset().tools["tinyfish_search"].function  # type: ignore[arg-type]
     with pytest.raises(ModelRetry, match="TinyFish request failed"):
         asyncio.run(search("q"))  # type: ignore[misc]
+
+
+@pytest.mark.parametrize("status", [401, 402, 403])
+def test_errors_a_retry_cannot_fix_end_the_run(status: int) -> None:
+    import httpx
+    from tinyfish import (
+        AuthenticationError,
+        PaymentRequiredError,
+        PermissionDeniedError,
+    )
+
+    error_type = {
+        401: AuthenticationError,
+        402: PaymentRequiredError,
+        403: PermissionDeniedError,
+    }[status]
+    client = FakeClient()
+
+    async def refused(*args: Any, **kwargs: Any) -> Any:
+        request = httpx.Request("GET", "https://api.search.tinyfish.ai")
+        response = httpx.Response(status, request=request, json={"error": "no"})
+        raise error_type("refused", response=response)
+
+    client.search.query = refused
+    search = TinyFish(client=client).get_toolset().tools["tinyfish_search"].function  # type: ignore[arg-type]
+    with pytest.raises(error_type):
+        asyncio.run(search("q"))  # type: ignore[misc]
+
+
+def test_sdk_input_errors_become_model_retry() -> None:
+    client = FakeClient()
+
+    async def bad_input(*args: Any, **kwargs: Any) -> Any:
+        raise ValueError("page must be between 0 and 9999")
+
+    client.search.query = bad_input
+    search = TinyFish(client=client).get_toolset().tools["tinyfish_search"].function  # type: ignore[arg-type]
+    with pytest.raises(ModelRetry, match="page must be"):
+        asyncio.run(search("q", page=11))  # type: ignore[misc]
+
+
+def test_agent_server_error_is_reported_not_retried() -> None:
+    import httpx
+    from tinyfish import InternalServerError
+
+    client = FakeClient()
+    calls: list[str] = []
+
+    async def failing(*args: Any, **kwargs: Any) -> Any:
+        calls.append("run")
+        request = httpx.Request("POST", "https://agent.tinyfish.ai/v1/automation/run")
+        response = httpx.Response(503, request=request, json={"error": "busy"})
+        raise InternalServerError("busy", response=response)
+
+    client.agent.run = failing
+    tool = TinyFish(client=client).get_toolset().tools["tinyfish_web_agent"].function  # type: ignore[arg-type]
+    result = asyncio.run(tool("https://example.com", "find the price"))  # type: ignore[misc]
+    assert result["status"] == "FAILED"
+    assert "may have started" in result["error"]
+    assert calls == ["run"]

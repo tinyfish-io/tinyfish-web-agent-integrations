@@ -65,7 +65,7 @@ What the tools return:
 - `tinyfish_fetch`: a list of `{url, title, text, error}`, one per URL. A page that can't be read has `text: None` and an `error` such as `page_not_found`, so the model can move on. Passing more than 10 URLs asks the model to split the call.
 - `tinyfish_web_agent`: `{status, result, error}`. A failed run comes back with `status: "FAILED"` and the reason instead of raising, so the model can try another route.
 
-If a TinyFish request itself fails (network error, rate limit, server error), the tool raises `ModelRetry` with the reason, so the model can try again instead of the run stopping.
+If a search or fetch request fails for a reason the model can work around (network error, rate limit, server error, or input the SDK rejects, such as `page=11`), the tool raises `ModelRetry` with the reason. A bad key, no credit or no access (HTTP 401, 402, 403) raises the SDK error and ends the run, since retrying cannot help. A web agent run is never retried on its own: a timeout or server error comes back as `status: "FAILED"` with a note that the run may have started, because sending the request again would start a second run.
 
 ## Agent specs
 

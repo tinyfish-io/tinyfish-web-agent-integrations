@@ -13,7 +13,17 @@ from pydantic_ai import ModelRetry
 from pydantic_ai.capabilities import AbstractCapability
 from pydantic_ai.tools import AgentDepsT
 from pydantic_ai.toolsets import FunctionToolset
-from tinyfish import APIConnectionError, AsyncTinyFish, BrowserProfile
+from tinyfish import (
+    APIConnectionError,
+    AsyncTinyFish,
+    AuthenticationError,
+    BadRequestError,
+    BrowserProfile,
+    PaymentRequiredError,
+    PermissionDeniedError,
+    RateLimitError,
+    UnprocessableEntityError,
+)
 from tinyfish import APIStatusError as _APIStatusError
 from typing_extensions import TypedDict
 
@@ -85,20 +95,53 @@ def _join(domains: Sequence[str] | None) -> str | None:
     return ",".join(cleaned) or None
 
 
+_FATAL_ERRORS = (AuthenticationError, PaymentRequiredError, PermissionDeniedError)
+"""Errors a retry cannot fix (bad key, no credit, no access): they end the run."""
+
+
 def _retry(error: Exception) -> ModelRetry:
-    """Turn a TinyFish transport or HTTP error into a retry the model can act on."""
+    """Turn a TinyFish error the model can act on into a retry."""
     return ModelRetry(
         f"TinyFish request failed: {error}. Try again or change the input."
     )
 
 
-def _tag_requests() -> None:
-    os.environ.setdefault("TF_API_INTEGRATION", _INTEGRATION_NAME)
-    os.environ.setdefault("TF_CLIENT_NAME", _INTEGRATION_NAME)
-    try:
-        os.environ.setdefault("TF_CLIENT_VERSION", version(_PACKAGE_NAME))
-    except PackageNotFoundError:
-        pass
+def _handle(error: Exception) -> ModelRetry:
+    """Errors the model cannot fix are raised as they are; the rest become retries."""
+    if isinstance(error, _FATAL_ERRORS):
+        raise error
+    return _retry(error)
+
+
+try:
+    _PACKAGE_VERSION: str | None = version(_PACKAGE_NAME)
+except PackageNotFoundError:
+    _PACKAGE_VERSION = None
+
+
+class _TaggedTinyFish(AsyncTinyFish):
+    """Tags this client's requests for attribution.
+
+    The SDK otherwise reads `TF_CLIENT_NAME`, `TF_CLIENT_VERSION` and
+    `TF_API_INTEGRATION` from `os.environ`, which would tag every TinyFish client
+    in the process, so the tags are set on this client only.
+    """
+
+    def _build_default_headers(self) -> dict[str, str]:
+        headers = super()._build_default_headers()
+        headers["X-TF-Client-Name"] = _INTEGRATION_NAME
+        if _PACKAGE_VERSION:
+            headers["X-TF-Client-Version"] = _PACKAGE_VERSION
+        return headers
+
+    @staticmethod
+    def _inject_integration(
+        path: str, json: dict[str, Any] | None
+    ) -> dict[str, Any] | None:
+        if json is None or not path.startswith("/v1/automation/"):
+            return json
+        json["api_integration"] = _INTEGRATION_NAME
+        return json
 
 
 @dataclass
@@ -121,7 +164,7 @@ class TinyFish(AbstractCapability[AgentDepsT]):
     given.
     """
 
-    api_key: str | None = None
+    api_key: str | None = field(default=None, repr=False)
     """TinyFish API key. Defaults to the `TINYFISH_API_KEY` environment variable."""
 
     include_web_agent: bool = True
@@ -162,15 +205,16 @@ class TinyFish(AbstractCapability[AgentDepsT]):
         """Built once, on first use, and shared by every toolset made here."""
         if self.client is not None:
             return self.client, self.client
-        _tag_requests()
         key = self.api_key or os.environ.get("TINYFISH_API_KEY")
         if not key:
             raise ValueError(
                 "A TinyFish API key is required: pass api_key or set TINYFISH_API_KEY"
             )
+        # A web agent run is one blocking POST: retrying it on a timeout or 5xx
+        # would start the same run again, so the agent client never retries.
         return (
-            AsyncTinyFish(api_key=key),
-            AsyncTinyFish(api_key=key, timeout=self.agent_timeout),
+            _TaggedTinyFish(api_key=key),
+            _TaggedTinyFish(api_key=key, timeout=self.agent_timeout, max_retries=0),
         )
 
     def get_instructions(self) -> str | None:
@@ -218,8 +262,8 @@ class TinyFish(AbstractCapability[AgentDepsT]):
                 response = await client.search.query(
                     query, **{k: v for k, v in kwargs.items() if v is not None}
                 )
-            except (APIConnectionError, _APIStatusError) as exc:
-                raise _retry(exc) from exc
+            except (APIConnectionError, _APIStatusError, ValueError) as exc:
+                raise _handle(exc) from exc
             return [
                 TinyFishSearchResult(
                     title=r.title,
@@ -250,8 +294,8 @@ class TinyFish(AbstractCapability[AgentDepsT]):
                 )
             try:
                 response = await client.fetch.get_contents(urls, format=format)
-            except (APIConnectionError, _APIStatusError) as exc:
-                raise _retry(exc) from exc
+            except (APIConnectionError, _APIStatusError, ValueError) as exc:
+                raise _handle(exc) from exc
             pages: list[TinyFishPage] = []
             for r in response.results:
                 text = r.text or ""
@@ -282,8 +326,27 @@ class TinyFish(AbstractCapability[AgentDepsT]):
                 response = await agent_client.agent.run(
                     url=url, goal=goal, browser_profile=profile
                 )
+            except (
+                BadRequestError,
+                UnprocessableEntityError,
+                RateLimitError,
+                ValueError,
+            ) as exc:
+                # The run never started, so the model may fix the input and retry
+                raise _handle(exc) from exc
             except (APIConnectionError, _APIStatusError) as exc:
-                raise _retry(exc) from exc
+                if isinstance(exc, _FATAL_ERRORS):
+                    raise
+                # A timeout or server error may come after the run started, so this
+                # is reported instead of retried, to avoid starting the same run twice
+                return TinyFishAgentResult(
+                    status="FAILED",
+                    result=None,
+                    error=(
+                        f"TinyFish Web Agent request failed: {exc}. The run may have "
+                        "started; do not repeat it unless the task is safe to do twice."
+                    ),
+                )
             status = str(getattr(response.status, "value", response.status))
             return TinyFishAgentResult(
                 status=status,
