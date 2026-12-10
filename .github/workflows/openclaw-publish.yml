@@ -68,7 +68,8 @@ jobs:
   publish:
     name: Publish to npm (@latest)
     needs: verify-package
-    if: needs.verify-package.outputs.should-publish == 'true'
+    # npm trusts repo + workflow file, not a branch, so a dispatch off main would publish unmerged code.
+    if: needs.verify-package.outputs.should-publish == 'true' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     defaults:
       run:

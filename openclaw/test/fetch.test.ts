@@ -147,6 +147,30 @@ describe("runTinyFishFetch results", () => {
     });
     expect(result.text).toBe("Title\n\nSee the docs now.");
     expect(markdownToPlainText("![alt](x.png) `code`")).toBe("alt code");
+    expect(markdownToPlainText("```js\nlet a;\n```\n> q\n* item [a](https://x.y/z_(w) \"t\")")).toBe(
+      "let a;\nq\n- item a",
+    );
+  });
+
+  it("bounds text conversion to the output limit and reports the cut", async () => {
+    queueReply({ body: okResult("[a](b) ".repeat(1_000)) });
+    const result = await runTinyFishFetch({
+      cfg,
+      url: "https://example.com/app",
+      extractMode: "text",
+      sourceMaxChars: 70,
+    });
+    expect(result.text).toBe("a ".repeat(10).trim());
+    expect(result.truncated).toBe(true);
+  });
+
+  it("converts hostile markdown in linear time", () => {
+    const floods = ["[", "![", "[x](", "[x]((", "[x](a(b", "[x](a(b)", "[[x]", "`", "**", "```x", "#", "\n", " \n", "- ", "> "];
+    for (const unit of floods) {
+      const start = performance.now();
+      markdownToPlainText(unit.repeat(Math.ceil(2_000_000 / unit.length)));
+      expect(performance.now() - start, JSON.stringify(unit)).toBeLessThan(2_000);
+    }
   });
 
   it("falls back to the requested URL when final_url is not http(s)", async () => {

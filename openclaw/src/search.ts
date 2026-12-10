@@ -480,13 +480,14 @@ export async function runTinyFishSearch(params: {
       request.params.domain_type === "research_paper" ? describePaper(entry) : undefined;
     const description = [snippet, paper].filter(Boolean).join("\n");
     const date = readString(entry, "date");
-    const siteName = readString(entry, "site_name") ?? readString(entry, "publisher");
+    // The API's site_name is page-supplied text; the validated URL's host is not.
+    const siteName = new URL(resultUrl).hostname;
     results.push({
       title: title ? wrapBounded(title) : "",
       url: resultUrl,
       description: description ? wrapBounded(description) : "",
       ...(date && PUBLISHED_RE.test(date) ? { published: date } : {}),
-      ...(siteName ? { siteName: siteName.slice(0, 200) } : {}),
+      siteName,
     });
   }
 

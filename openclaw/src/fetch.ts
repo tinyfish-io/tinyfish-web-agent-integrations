@@ -58,14 +58,15 @@ function normalizeFinalUrl(value: unknown): string | undefined {
   }
 }
 
+// Every scan stops at the next opener or line end, so hostile input stays linear.
 export function markdownToPlainText(markdown: string): string {
   return markdown
-    .replace(/```[^\n]*\n([\s\S]*?)```/gu, "$1")
-    .replace(/!\[([^\]]*)\]\([^)]*\)/gu, "$1")
-    .replace(/\[([^\]]*)\]\([^)]*\)/gu, "$1")
-    .replace(/^\s{0,3}#{1,6}\s+/gmu, "")
-    .replace(/^\s{0,3}>\s?/gmu, "")
-    .replace(/^\s*[-*+]\s+/gmu, "- ")
+    .replace(/^[ \t]{0,3}```[^\n]*\n?/gmu, "")
+    .replace(/!?\[([^[\]\n]*)\]\((?:[^()\n]|\([^()\n]*\))*\)/gu, "$1")
+    .replace(/\[([^[\]\n]*)\]\((?:[^()\n]|\([^()\n]*\))*\)/gu, "$1")
+    .replace(/^[ \t]{0,3}#{1,6}[ \t]+/gmu, "")
+    .replace(/^[ \t]{0,3}>[ \t]?/gmu, "")
+    .replace(/^[ \t]*[-*+][ \t]+/gmu, "- ")
     .replace(/(\*\*|__)(.*?)\1/gu, "$2")
     .replace(/`([^`]*)`/gu, "$1")
     .replace(/\n{3,}/gu, "\n\n")
@@ -137,7 +138,18 @@ export async function runTinyFishFetch(params: {
   if (!markdown.trim()) {
     throw new Error("TinyFish Fetch returned no content.");
   }
-  const rawText = params.extractMode === "text" ? markdownToPlainText(markdown) : markdown;
+  const capRaw = params.cfg?.tools?.web?.fetch?.maxCharsCap;
+  const maxChars = Math.floor(
+    Math.min(
+      readPositiveNumber(params.maxChars) ?? DEFAULT_FETCH_MAX_CHARS,
+      readPositiveNumber(capRaw) ?? DEFAULT_FETCH_MAX_CHARS,
+    ),
+  );
+  const limit = params.sourceMaxChars ?? maxChars;
+  // Conversion never grows text, so nothing past the output limit can be returned anyway.
+  const cut = params.extractMode === "text" && markdown.length > limit;
+  const rawText =
+    params.extractMode === "text" ? markdownToPlainText(markdown.slice(0, limit)) : markdown;
   const page = {
     url: params.url,
     finalUrl: normalizeFinalUrl(result.final_url) ?? params.url,
@@ -151,20 +163,15 @@ export async function runTinyFishFetch(params: {
     typeof result.title === "string" && result.title.trim() ? result.title.trim() : undefined;
 
   if (params.sourceMaxChars !== undefined) {
+    const source = truncateRaw(rawText, params.sourceMaxChars);
     return {
       ...page,
       ...(title ? { title: title.slice(0, METADATA_MAX_CHARS) } : {}),
-      ...truncateRaw(rawText, params.sourceMaxChars),
+      text: source.text,
+      truncated: source.truncated || cut,
     };
   }
 
-  const capRaw = params.cfg?.tools?.web?.fetch?.maxCharsCap;
-  const maxChars = Math.floor(
-    Math.min(
-      readPositiveNumber(params.maxChars) ?? DEFAULT_FETCH_MAX_CHARS,
-      readPositiveNumber(capRaw) ?? DEFAULT_FETCH_MAX_CHARS,
-    ),
-  );
   const bounded = truncateSanitizedExternalContent(rawText, maxChars);
   const text = wrapExternalContent(bounded.text, { source: "web_fetch", includeWarning: false });
   return {
@@ -181,7 +188,7 @@ export async function runTinyFishFetch(params: {
         }
       : {}),
     externalContent: { untrusted: true, source: "web_fetch", wrapped: true },
-    truncated: bounded.truncated,
+    truncated: bounded.truncated || cut,
     length: text.length,
     text,
   };
