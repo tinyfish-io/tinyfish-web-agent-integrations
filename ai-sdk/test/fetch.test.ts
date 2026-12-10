@@ -73,33 +73,7 @@ describe("tinyfishFetch", () => {
     expect(output.pages[0].truncated).toBeUndefined();
   });
 
-  it("asks for highlights when the model passes a query and returns them in rank order", async () => {
-    const { client, getContents } = makeClient({
-      results: [
-        page({
-          highlights: [
-            { text: "second", rank: 2 },
-            { text: "first", rank: 1 },
-          ],
-        }),
-      ],
-      errors: [],
-    });
-
-    const output = await run(tinyfishFetch({ client }), {
-      urls: ["https://example.com"],
-      query: "pricing",
-    });
-
-    expect(getContents).toHaveBeenCalledWith({
-      urls: ["https://example.com"],
-      format: "markdown",
-      highlights: { query: "pricing" },
-    });
-    expect(output.pages[0].highlights).toEqual(["first", "second"]);
-  });
-
-  it("passes developer options and skips highlights for HTML", async () => {
+  it("passes developer options", async () => {
     const { client, getContents } = makeClient({ results: [], errors: [] });
 
     await run(
@@ -110,7 +84,7 @@ describe("tinyfishFetch", () => {
         perUrlTimeoutMs: 20_000,
         purpose: "pricing research",
       }),
-      { urls: ["https://example.com"], query: "pricing" },
+      { urls: ["https://example.com"] },
     );
 
     expect(getContents).toHaveBeenCalledWith({

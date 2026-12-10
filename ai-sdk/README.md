@@ -73,7 +73,7 @@ Output:
 
 ## `tinyfishFetch(options?)`
 
-The model passes `urls` (1 to 10) and an optional `query`. With a `query`, each page also returns `highlights`: the passages most relevant to the question, best first.
+The model passes `urls` (1 to 10).
 
 Options you set in code:
 
@@ -99,7 +99,6 @@ Output:
     publishedDate?: string;
     text?: string;
     truncated?: boolean;
-    highlights?: string[];
   }[];
   errors: { url: string; error: string }[]; // such as "page_not_found" or "bot_blocked"
 }
