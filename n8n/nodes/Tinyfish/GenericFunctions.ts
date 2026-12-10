@@ -10,6 +10,9 @@ import { NodeApiError, NodeOperationError } from 'n8n-workflow';
 import { CLIENT_HEADERS } from './clientHeaders';
 
 const API_BASE_URL = 'https://agent.tinyfish.ai';
+export const SEARCH_URL = 'https://api.search.tinyfish.ai';
+export const FETCH_URL = 'https://api.fetch.tinyfish.ai';
+export const FETCH_MAX_URLS = 10;
 
 /**
  * Map known TinyFish API error codes to actionable user messages.
@@ -53,7 +56,8 @@ function getActionableMessage(error: unknown): string | undefined {
 }
 
 /**
- * Make an authenticated request to the TinyFish API.
+ * Make an authenticated request to the TinyFish API. `path` is either a path on
+ * the Agent API or a full https URL (Search and Fetch have their own hosts).
  * Retries on 429/5xx with exponential backoff (max 3 retries).
  */
 export async function tinyfishApiRequest(
@@ -66,7 +70,7 @@ export async function tinyfishApiRequest(
 ): Promise<IDataObject> {
 	const requestOptions: IHttpRequestOptions = {
 		method,
-		url: `${API_BASE_URL}${path}`,
+		url: /^https:\/\//.test(path) ? path : `${API_BASE_URL}${path}`,
 		qs,
 		json: true,
 		...options,
@@ -227,4 +231,93 @@ export async function consumeSseStream(
 	} catch (error) {
 		throw error;
 	}
+}
+
+/** Bare host names for the Search API domain filters, e.g. `https://www.Example.com/x` -> `example.com`. */
+export function toDomainList(value: string | undefined): string[] {
+	const hosts = (value ?? '')
+		.split(/[\s,]+/)
+		.map((d) =>
+			d
+				.trim()
+				.toLowerCase()
+				.replace(/^[a-z]+:\/\//, '')
+				.split('/')[0]
+				.replace(/^www\./, ''),
+		)
+		.filter(Boolean);
+	return [...new Set(hosts)];
+}
+
+function hostMatches(url: string, domains: string[]): boolean {
+	let host: string;
+	try {
+		host = new URL(url).hostname.toLowerCase().replace(/^www\./, '');
+	} catch {
+		return false;
+	}
+	return domains.some((d) => host === d || host.endsWith(`.${d}`));
+}
+
+/**
+ * Search the web. Returns the API's results, dropping any result from an
+ * excluded domain: the API can return a few pages from an excluded domain.
+ */
+export async function tinyfishSearch(
+	this: IExecuteFunctions,
+	itemIndex: number,
+): Promise<IDataObject[]> {
+	const query = this.getNodeParameter('query', itemIndex) as string;
+	const options = this.getNodeParameter('searchOptions', itemIndex, {}) as IDataObject;
+
+	const qs: IDataObject = { query };
+	const include = toDomainList(options.includeDomains as string | undefined);
+	const exclude = toDomainList(options.excludeDomains as string | undefined);
+	if (include.length) qs.include_domains = include.join(',');
+	if (exclude.length) qs.exclude_domains = exclude.join(',');
+	if (options.location) qs.location = options.location;
+	if (options.language) qs.language = options.language;
+	if (options.page) qs.page = options.page;
+
+	const response = await tinyfishApiRequest.call(this, 'GET', SEARCH_URL, {}, qs);
+	const results = Array.isArray(response.results) ? (response.results as IDataObject[]) : [];
+	return results.filter((r) => typeof r.url === 'string' && !hostMatches(r.url, exclude));
+}
+
+/**
+ * Read pages as clean text. Sends up to 10 URLs per request. Pages the API could
+ * not read come back with `success: false` and the reason, so one bad URL does
+ * not fail the item.
+ */
+export async function tinyfishFetch(
+	this: IExecuteFunctions,
+	itemIndex: number,
+): Promise<IDataObject[]> {
+	const rawUrls = this.getNodeParameter('urls', itemIndex) as string;
+	const options = this.getNodeParameter('fetchOptions', itemIndex, {}) as IDataObject;
+	const urls = [...new Set(rawUrls.split(/[\s,]+/).map((u) => u.trim()).filter(Boolean))];
+	if (urls.length === 0) {
+		throw new NodeOperationError(this.getNode(), 'Add at least one URL to fetch', {
+			itemIndex,
+		});
+	}
+
+	const pages: IDataObject[] = [];
+	for (let i = 0; i < urls.length; i += FETCH_MAX_URLS) {
+		const body: IDataObject = {
+			urls: urls.slice(i, i + FETCH_MAX_URLS),
+			format: (options.format as string) || 'markdown',
+		};
+		if (options.links) body.links = true;
+		if (options.imageLinks) body.image_links = true;
+
+		const response = await tinyfishApiRequest.call(this, 'POST', FETCH_URL, body);
+		for (const page of (response.results as IDataObject[] | undefined) ?? []) {
+			pages.push({ success: true, ...page });
+		}
+		for (const failure of (response.errors as IDataObject[] | undefined) ?? []) {
+			pages.push({ success: false, ...failure });
+		}
+	}
+	return pages;
 }
