@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import {
@@ -6,6 +8,7 @@ import {
   createTinyFishSearchTool,
   createTinyFishTools,
 } from "../src/index.js";
+import { VERSION } from "../src/version.js";
 
 type Call = { url: string; init: RequestInit };
 
@@ -135,4 +138,48 @@ describe("tinyfish-agent", () => {
 
 it("createTinyFishTools returns the three tools", () => {
   expect(Object.keys(createTinyFishTools({ apiKey: "k" }))).toEqual(["tinyfishSearch", "tinyfishFetch", "tinyfishAgent"]);
+});
+
+describe("requests", () => {
+  it("carry the client headers, with the version from package.json", async () => {
+    const pkg = JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8")) as { version: string };
+    expect(VERSION).toBe(pkg.version);
+    const { fetch, calls } = fakeFetch(200, { results: [] });
+    await run(createTinyFishSearchTool({ apiKey: "k", fetch }), { query: "q" });
+    expect(calls[0]!.init.headers).toMatchObject({ "X-TF-Client-Name": "mastra", "X-TF-Client-Version": pkg.version });
+  });
+
+  it("stop when the caller's abort signal fires", async () => {
+    const { fetch, calls } = fakeFetch(200, { results: [] });
+    const controller = new AbortController();
+    await (createTinyFishSearchTool({ apiKey: "k", fetch }).execute!(
+      { query: "q" },
+      { abortSignal: controller.signal } as never,
+    ) as Promise<unknown>);
+    const signal = calls[0]!.init.signal!;
+    expect(signal.aborted).toBe(false);
+    controller.abort();
+    expect(signal.aborted).toBe(true);
+  });
+});
+
+it("tinyfish-search leaves date and recency filters out for research papers", async () => {
+  const { fetch, calls } = fakeFetch(200, { results: [] });
+  await run(createTinyFishSearchTool({ apiKey: "k", fetch }), {
+    query: "q",
+    domainType: "research_paper",
+    afterDate: "2026-01-01",
+  });
+  expect(Object.fromEntries(new URL(calls[0]!.url).searchParams)).toEqual({
+    query: "q",
+    page: "0",
+    domain_type: "research_paper",
+  });
+});
+
+it("tinyfish-fetch passes Mastra's output validation when final_url is null", async () => {
+  const { fetch } = fakeFetch(200, { results: [{ url: "https://a.dev", final_url: null, title: null, text: "t" }] });
+  const tool = createTinyFishFetchTool({ apiKey: "k", fetch });
+  const out = (await tool.execute!({ urls: ["https://a.dev"] }, {} as never)) as Record<string, unknown>;
+  expect(out).toEqual({ results: [{ url: "https://a.dev", finalUrl: null, title: null, text: "t" }], errors: [] });
 });

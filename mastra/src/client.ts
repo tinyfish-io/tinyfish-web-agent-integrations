@@ -1,7 +1,15 @@
+import { VERSION } from "./version.js";
+
 export const SEARCH_URL = "https://api.search.tinyfish.ai";
 export const FETCH_URL = "https://api.fetch.tinyfish.ai";
 export const AGENT_URL = "https://agent.tinyfish.ai/v1/automation/run";
 export const BROWSER_URL = "https://api.browser.tinyfish.ai";
+
+/** Lets TinyFish tell traffic from this package apart from raw API calls. */
+export const CLIENT_HEADERS = {
+  "X-TF-Client-Name": "mastra",
+  "X-TF-Client-Version": VERSION,
+} as const;
 
 export interface TinyFishClientOptions {
   /** TinyFish API key. Defaults to the TINYFISH_API_KEY environment variable. */
@@ -36,10 +44,13 @@ export function createClient(options: TinyFishClientOptions = {}): TinyFishClien
         );
       }
       const { timeoutMs, ...rest } = init;
+      const signals = [rest.signal, timeoutMs ? AbortSignal.timeout(timeoutMs) : undefined].filter(
+        (signal): signal is AbortSignal => signal != null,
+      );
       const response = await doFetch(url, {
         ...rest,
-        headers: { "X-API-Key": apiKey, "Content-Type": "application/json", ...rest.headers },
-        signal: timeoutMs ? AbortSignal.timeout(timeoutMs) : rest.signal,
+        headers: { "X-API-Key": apiKey, "Content-Type": "application/json", ...CLIENT_HEADERS, ...rest.headers },
+        signal: signals.length > 1 ? AbortSignal.any(signals) : signals[0],
       });
       if (!response.ok) {
         throw new TinyFishApiError(service, response.status, await response.text());

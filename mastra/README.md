@@ -7,6 +7,8 @@ TinyFish for [Mastra](https://mastra.ai) agents. TinyFish gives AI agents the we
 
 ## Install
 
+Needs Node.js 22.13 or later and `@mastra/core` 1.58 or later.
+
 ```bash
 npm install @tiny-fish/mastra @mastra/core zod
 # for TinyFishBrowser
@@ -42,7 +44,7 @@ Each tool is also available on its own: `createTinyFishSearchTool()`, `createTin
 
 | Tool | Input the model fills in | Options you set |
 | --- | --- | --- |
-| `tinyfishSearch` | `query`, `domainType` (`web`, `news`, `research_paper`), `location`, `language`, `includeDomains`, `excludeDomains`, `recencyMinutes` or `afterDate`/`beforeDate`, `page` (from 0) | `apiKey` |
+| `tinyfishSearch` | `query`, `domainType` (`web`, `news`, `research_paper`), `location`, `language`, `includeDomains`, `excludeDomains`, `recencyMinutes` or `afterDate`/`beforeDate` (not for `research_paper`), `page` (from 0) | `apiKey` |
 | `tinyfishFetch` | `urls` (up to 10), `format` (`markdown`, `html`, `json`), `links` | `apiKey`, `maxContentLength` (default 20000 characters per page, `null` for all) |
 | `tinyfishAgent` | `url`, `goal`, `outputSchema` | `apiKey`, `browserProfile` (`lite` or `stealth`), `proxyCountryCode`, `useProfile` / `profileId` (run with saved sign-ins), `maxSteps`, `timeoutMs` |
 
@@ -74,11 +76,11 @@ await browser.close();
 | Option | What it does |
 | --- | --- |
 | `apiKey` | TinyFish API key (defaults to `TINYFISH_API_KEY`) |
-| `tinyfish.timeoutSeconds` | Inactivity timeout for each session (5-86400), up to your plan's maximum |
+| `tinyfish.timeoutSeconds` | Inactivity timeout for each session (5-86400, default 300), up to your plan's maximum |
 | `tinyfish.proxyCountryCode` | Proxy exit country, such as `"DE"` (default: US) |
 | `tinyfish.proxy` | `false` to connect without the TinyFish proxy |
 
-With the default `thread` scope each Mastra thread gets its own TinyFish session; with `scope: "shared"` all threads share one. Sessions end when the thread's browser closes or when you call `browser.close()`.
+With the default `thread` scope each Mastra thread gets its own TinyFish session; with `scope: "shared"` all threads share one. Sessions end when the thread's browser closes or disconnects, or when you call `browser.close()`.
 
 Each session starts with fresh cookies and storage. For sites that need a saved sign-in, use `tinyfishAgent` with `useProfile: true`.
 

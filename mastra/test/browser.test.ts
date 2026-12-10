@@ -8,12 +8,16 @@ type Call = { url: string; method: string; body?: unknown };
 
 function sessionApi(sessionId = "tf-1") {
   const calls: Call[] = [];
+  let created = 0;
   const fetch = vi.fn(async (url: string | URL | Request, init?: RequestInit) => {
     const method = init?.method ?? "GET";
     calls.push({ url: String(url), method, body: init?.body ? JSON.parse(String(init.body)) : undefined });
     if (method === "DELETE") return new Response(null, { status: 204 });
+    created += 1;
+    if (sessionId === "seq") sessionId = "tf-seq";
+    const id = sessionId === "tf-seq" ? `tf-${created}` : sessionId;
     return new Response(
-      JSON.stringify({ session_id: sessionId, cdp_url: `wss://host.example/${sessionId}`, base_url: "https://host.example" }),
+      JSON.stringify({ session_id: id, cdp_url: `wss://host.example/${id}`, base_url: "https://host.example" }),
       { status: 201, headers: { "content-type": "application/json" } },
     );
   }) as unknown as typeof globalThis.fetch;
@@ -41,10 +45,10 @@ describe("TinyFishSessions", () => {
     ]);
   });
 
-  it("can turn the proxy off", async () => {
+  it("can turn the proxy off, and sends a default inactivity timeout", async () => {
     const { fetch, calls } = sessionApi();
     await new TinyFishSessions(createClient({ apiKey: "k", fetch }), { proxy: false }).create();
-    expect(calls[0]!.body).toEqual({ proxy_config: { enabled: false } });
+    expect(calls[0]!.body).toEqual({ timeout_seconds: 300, proxy_config: { enabled: false } });
   });
 });
 
@@ -65,6 +69,23 @@ describe("TinyFishBrowser (shared scope)", () => {
     ]);
   });
 
+  it("ends the session when the browser disconnects, since close() is then a no-op", async () => {
+    const { fetch, calls } = sessionApi("seq");
+    vi.spyOn(BrowserManager.prototype, "launch").mockResolvedValue(undefined as never);
+    vi.spyOn(BrowserManager.prototype, "close").mockResolvedValue(undefined as never);
+    const browser = new TinyFishBrowser({ apiKey: "k", fetch, scope: "shared" });
+
+    await browser.launch();
+    browser.handleBrowserDisconnected();
+    await vi.waitFor(() => expect(calls.at(-1)?.method).toBe("DELETE"));
+    await browser.close();
+
+    expect(calls.map((c) => `${c.method} ${c.url}`)).toEqual([
+      "POST https://api.browser.tinyfish.ai",
+      "DELETE https://api.browser.tinyfish.ai/tf-1",
+    ]);
+  });
+
   it("ends the session when the CDP connection fails", async () => {
     const { fetch, calls } = sessionApi("tf-broken");
     vi.spyOn(BrowserManager.prototype, "launch").mockRejectedValue(new Error("connect failed"));
@@ -73,6 +94,30 @@ describe("TinyFishBrowser (shared scope)", () => {
 
     await expect(browser.launch()).rejects.toThrow(/connect failed/);
     expect(calls.at(-1)).toEqual({ url: "https://api.browser.tinyfish.ai/tf-broken", method: "DELETE", body: undefined });
+  });
+});
+
+describe("TinyFishBrowser (thread scope)", () => {
+  it("gives each thread its own session and ends one that disconnected before reuse", async () => {
+    const { fetch, calls } = sessionApi("seq");
+    vi.spyOn(BrowserManager.prototype, "launch").mockResolvedValue(undefined as never);
+    vi.spyOn(BrowserManager.prototype, "close").mockResolvedValue(undefined as never);
+    const browser = new TinyFishBrowser({ apiKey: "k", fetch, scope: "thread" });
+    const threads = (browser as unknown as { threadManager: { getManagerForThread(id: string): Promise<unknown> } })
+      .threadManager;
+
+    await browser.launch();
+    await threads.getManagerForThread("a");
+    await threads.getManagerForThread("b");
+    (browser as unknown as { handleThreadBrowserDisconnected(id: string): void }).handleThreadBrowserDisconnected("a");
+    await vi.waitFor(() => expect(calls.at(-1)?.method).toBe("DELETE"));
+    await threads.getManagerForThread("a");
+    await browser.close();
+
+    const lines = calls.map((c) => `${c.method} ${c.url.replace("https://api.browser.tinyfish.ai", "")}`);
+    expect(lines.slice(0, 4)).toEqual(["POST ", "POST ", "DELETE /tf-1", "POST "]);
+    expect(lines.slice(4).sort()).toEqual(["DELETE /tf-2", "DELETE /tf-3"]);
+    expect(lines.filter((l) => l.startsWith("POST")).length).toBe(lines.filter((l) => l.startsWith("DELETE")).length);
   });
 });
 

@@ -9,7 +9,10 @@ const searchInput = z.object({
   domainType: z
     .enum(["web", "news", "research_paper"])
     .optional()
-    .describe('"web" (default), "news" for news articles, or "research_paper" for academic papers.'),
+    .describe(
+      '"web" (default), "news" for news articles, or "research_paper" for academic papers. ' +
+        "Date and recency filters do not apply to research_paper.",
+    ),
   location: z.string().optional().describe('Country code for geo-targeted results, e.g. "US" or "DE".'),
   language: z.string().optional().describe('Language code for results, e.g. "en" or "de".'),
   includeDomains: z.array(z.string()).optional().describe("Only return results from these domains."),
@@ -54,7 +57,7 @@ const fetchInput = z.object({
 
 const fetchPage = z.object({
   url: z.string(),
-  finalUrl: z.string().optional(),
+  finalUrl: z.string().nullable().optional(),
   title: z.string().nullable().optional(),
   text: z.unknown(),
   links: z.array(z.string()).optional(),
@@ -109,24 +112,26 @@ export function createTinyFishSearchTool(options: TinyFishClientOptions = {}) {
       "Use it to find pages about a topic; use tinyfish-fetch to read the pages you found.",
     inputSchema: searchInput,
     outputSchema: z.object({ query: z.string(), results: z.array(searchResult) }),
-    execute: async (input) => {
+    execute: async (input, context) => {
       if (input.recencyMinutes !== undefined && (input.afterDate || input.beforeDate)) {
         throw new Error("Use either recencyMinutes or afterDate/beforeDate, not both.");
       }
+      // The API rejects date and recency filters for research papers with a 400, so leave them out.
+      const dateFilters = input.domainType !== "research_paper";
       const params = new URLSearchParams({ query: input.query, page: String(input.page ?? 0) });
       if (input.domainType && input.domainType !== "web") params.set("domain_type", input.domainType);
       if (input.location) params.set("location", input.location);
       if (input.language) params.set("language", input.language);
-      if (input.recencyMinutes !== undefined) params.set("recency_minutes", String(input.recencyMinutes));
-      if (input.afterDate) params.set("after_date", input.afterDate);
-      if (input.beforeDate) params.set("before_date", input.beforeDate);
+      if (dateFilters && input.recencyMinutes !== undefined) params.set("recency_minutes", String(input.recencyMinutes));
+      if (dateFilters && input.afterDate) params.set("after_date", input.afterDate);
+      if (dateFilters && input.beforeDate) params.set("before_date", input.beforeDate);
       if (input.includeDomains?.length) params.set("include_domains", input.includeDomains.join(","));
       if (input.excludeDomains?.length) params.set("exclude_domains", input.excludeDomains.join(","));
 
       const data = await client.request<{ query?: string; results?: z.infer<typeof searchResult>[] }>(
         "Search",
         `${SEARCH_URL}?${params}`,
-        { method: "GET", timeoutMs: 30_000 },
+        { method: "GET", timeoutMs: 30_000, signal: context?.abortSignal },
       );
       return { query: data.query ?? input.query, results: data.results ?? [] };
     },
@@ -147,13 +152,18 @@ export function createTinyFishFetchTool(options: TinyFishFetchToolOptions = {}) 
       results: z.array(fetchPage),
       errors: z.array(z.object({ url: z.string(), error: z.string() }).passthrough()),
     }),
-    execute: async (input) => {
+    execute: async (input, context) => {
       const body: Record<string, unknown> = { urls: input.urls, format: input.format ?? "markdown" };
       if (input.links) body.links = true;
       const data = await client.request<{
-        results?: Array<{ url: string; final_url?: string; title?: string | null; text?: unknown; links?: string[] }>;
+        results?: Array<{ url: string; final_url?: string | null; title?: string | null; text?: unknown; links?: string[] }>;
         errors?: Array<{ url: string; error: string }>;
-      }>("Fetch", FETCH_URL, { method: "POST", body: JSON.stringify(body), timeoutMs: 120_000 });
+      }>("Fetch", FETCH_URL, {
+        method: "POST",
+        body: JSON.stringify(body),
+        timeoutMs: 120_000,
+        signal: context?.abortSignal,
+      });
 
       return {
         results: (data.results ?? []).map((page) => ({
@@ -182,7 +192,7 @@ export function createTinyFishAgentTool(options: TinyFishAgentToolOptions = {}) 
       "reading cannot do: forms, filters, pagination, data behind interaction. Runs can take minutes.",
     inputSchema: agentInput,
     outputSchema: agentOutput,
-    execute: async (input) => {
+    execute: async (input, context) => {
       const body: Record<string, unknown> = { url: input.url, goal: input.goal, api_integration: "mastra" };
       if (input.outputSchema) body.output_schema = input.outputSchema;
       if (options.browserProfile) body.browser_profile = options.browserProfile;
@@ -201,7 +211,12 @@ export function createTinyFishAgentTool(options: TinyFishAgentToolOptions = {}) 
         result: unknown;
         error: unknown;
         num_of_steps: number | null;
-      }>("Agent", AGENT_URL, { method: "POST", body: JSON.stringify(body), timeoutMs: options.timeoutMs ?? 900_000 });
+      }>("Agent", AGENT_URL, {
+        method: "POST",
+        body: JSON.stringify(body),
+        timeoutMs: options.timeoutMs ?? 900_000,
+        signal: context?.abortSignal,
+      });
 
       return {
         runId: run.run_id,

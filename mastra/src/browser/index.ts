@@ -12,7 +12,10 @@ import type { TinyFishClient } from "../client.js";
 
 /** Options for each TinyFish browser session (`POST https://api.browser.tinyfish.ai`). */
 export interface TinyFishSessionOptions {
-  /** Inactivity timeout in seconds (5-86400), capped by your plan. */
+  /**
+   * Inactivity timeout in seconds (5-86400), capped by your plan. Default 300, so a session
+   * that is never ended (for example after the process dies) stops on its own.
+   */
   timeoutSeconds?: number;
   /** Proxy exit country, e.g. "DE". Defaults to the TinyFish proxy in the US. */
   proxyCountryCode?: string;
@@ -36,6 +39,9 @@ interface CreatedSession {
   base_url?: string;
 }
 
+/** Inactivity timeout sent when the caller sets none. */
+export const DEFAULT_SESSION_TIMEOUT_SECONDS = 300;
+
 /** Creates and ends TinyFish browser sessions. */
 export class TinyFishSessions {
   constructor(
@@ -44,8 +50,9 @@ export class TinyFishSessions {
   ) {}
 
   async create(): Promise<CreatedSession> {
-    const body: Record<string, unknown> = {};
-    if (this.options.timeoutSeconds !== undefined) body.timeout_seconds = this.options.timeoutSeconds;
+    const body: Record<string, unknown> = {
+      timeout_seconds: this.options.timeoutSeconds ?? DEFAULT_SESSION_TIMEOUT_SECONDS,
+    };
     if (this.options.proxy === false) body.proxy_config = { enabled: false };
     else if (this.options.proxyCountryCode) body.proxy_config = { country_code: this.options.proxyCountryCode };
     return this.client.request<CreatedSession>("Browser", BROWSER_URL, {
@@ -74,15 +81,16 @@ function launchOptions(config: AgentBrowserConfig, cdpUrl: string): BrowserLaunc
   };
 }
 
-interface TinyFishAgentBrowserSession extends AgentBrowserSession {
-  tinyfishSessionId?: string;
-}
-
 type ThreadManagerConfig = AgentBrowserThreadManagerConfig & { sessions: TinyFishSessions };
 
 /** Gives each Mastra thread its own TinyFish browser session (when the browser scope is "thread"). */
 export class TinyFishAgentBrowserThreadManager extends AgentBrowserThreadManager {
   private readonly tinyfishSessions: TinyFishSessions;
+  /**
+   * TinyFish session id per thread. Kept here rather than on the Mastra session object, because
+   * Mastra drops that object on disconnect (clearSession) without calling doDestroySession.
+   */
+  private readonly remoteSessionIds = new Map<string, string>();
 
   constructor(config: ThreadManagerConfig) {
     super(config);
@@ -98,13 +106,21 @@ export class TinyFishAgentBrowserThreadManager extends AgentBrowserThreadManager
     }
   }
 
-  protected override async createSession(threadId: string): Promise<TinyFishAgentBrowserSession> {
+  /** Ends the thread's TinyFish session, if it has one, and forgets it. */
+  private async endRemote(threadId: string): Promise<void> {
+    const sessionId = this.remoteSessionIds.get(threadId);
+    this.remoteSessionIds.delete(threadId);
+    await this.endQuietly(sessionId);
+  }
+
+  protected override async createSession(threadId: string): Promise<AgentBrowserSession> {
     const savedState = this.getSavedBrowserState(threadId);
-    const session: TinyFishAgentBrowserSession = { threadId, createdAt: Date.now(), browserState: savedState };
+    const session: AgentBrowserSession = { threadId, createdAt: Date.now(), browserState: savedState };
     if (this.scope !== "thread") return session;
 
+    await this.endRemote(threadId);
     const remote = await this.tinyfishSessions.create();
-    session.tinyfishSessionId = remote.session_id;
+    this.remoteSessionIds.set(threadId, remote.session_id);
     const manager = new BrowserManager();
     try {
       await manager.launch(launchOptions(this.browserConfig, remote.cdp_url));
@@ -116,18 +132,29 @@ export class TinyFishAgentBrowserThreadManager extends AgentBrowserThreadManager
     } catch (error) {
       this.threadManagers.delete(threadId);
       await manager.close().catch(() => undefined);
-      await this.endQuietly(remote.session_id);
+      await this.endRemote(threadId);
       throw error;
     }
     return session;
   }
 
-  protected override async doDestroySession(session: TinyFishAgentBrowserSession): Promise<void> {
+  protected override async doDestroySession(session: AgentBrowserSession): Promise<void> {
     if (this.scope === "thread" && session.manager) {
       await session.manager.close().catch(() => undefined);
       this.threadManagers.delete(session.threadId);
     }
-    await this.endQuietly(session.tinyfishSessionId);
+    await this.endRemote(session.threadId);
+  }
+
+  /** Mastra calls this when a thread's browser disconnects; the remote session must still end. */
+  override clearSession(threadId: string): void {
+    super.clearSession(threadId);
+    void this.endRemote(threadId);
+  }
+
+  override clearAllSessions(): void {
+    super.clearAllSessions();
+    for (const threadId of [...this.remoteSessionIds.keys()]) void this.endRemote(threadId);
   }
 }
 
@@ -168,6 +195,7 @@ export class TinyFishBrowser extends AgentBrowser {
       return;
     }
 
+    await this.endSharedSession();
     const remote = await this.sessions.create();
     const manager = new BrowserManager();
     try {
@@ -184,16 +212,32 @@ export class TinyFishBrowser extends AgentBrowser {
     }
   }
 
-  protected override async doClose(): Promise<void> {
+  /** Ends the shared TinyFish session, if one is open, and forgets it. */
+  private async endSharedSession(): Promise<void> {
     const sessionId = this.sharedSessionId;
     this.sharedSessionId = undefined;
-    await super.doClose();
-    if (sessionId) {
-      try {
-        await this.sessions.end(sessionId);
-      } catch (error) {
-        this.logger?.warn?.(`TinyFish browser session ${sessionId} did not end: ${error}`);
-      }
+    if (!sessionId) return;
+    try {
+      await this.sessions.end(sessionId);
+    } catch (error) {
+      this.logger?.warn?.(`TinyFish browser session ${sessionId} did not end: ${error}`);
+    }
+  }
+
+  /**
+   * After a disconnect Mastra marks the browser closed, so close() does nothing later.
+   * End the shared remote session here instead of leaving it to idle out.
+   */
+  override handleBrowserDisconnected(): void {
+    super.handleBrowserDisconnected();
+    if (this.threadManager.getScope() !== "thread") void this.endSharedSession();
+  }
+
+  protected override async doClose(): Promise<void> {
+    try {
+      await super.doClose();
+    } finally {
+      await this.endSharedSession();
     }
   }
 }
