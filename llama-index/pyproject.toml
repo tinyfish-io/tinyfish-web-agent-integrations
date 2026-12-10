@@ -52,8 +52,14 @@ line-length = 88
 [tool.ruff.lint]
 select = ["E", "F", "I", "T201", "W"]
 
+[tool.ruff.lint.isort]
+# llama_index is a namespace shared with llama-index-core; only our subpackage is local.
+known-first-party = ["llama_index.tools.tinyfish"]
+known-third-party = ["llama_index"]
+
 [tool.mypy]
-python_version = "3.11"
+# 3.12: numpy, pulled in by llama-index-core, uses 3.12-only syntax in its stubs.
+python_version = "3.12"
 disallow_untyped_defs = true
 ignore_missing_imports = true
 namespace_packages = true

@@ -7,12 +7,12 @@ import os
 from typing import Any, Dict, List
 
 import pytest
+from llama_index.core.schema import Document
+from llama_index.core.tools import FunctionTool
 from tinyfish.agent.types import AgentRunResponse
 from tinyfish.fetch.types import FetchResponse
 from tinyfish.search.types import SearchQueryResponse
 
-from llama_index.core.schema import Document
-from llama_index.core.tools import FunctionTool
 from llama_index.tools.tinyfish import TinyFishToolSpec
 
 SEARCH = SearchQueryResponse.model_validate(

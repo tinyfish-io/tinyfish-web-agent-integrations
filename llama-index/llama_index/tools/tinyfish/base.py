@@ -7,6 +7,7 @@ from typing import Any, Dict, List, Literal, Optional
 
 from llama_index.core.schema import Document
 from llama_index.core.tools.tool_spec.base import BaseToolSpec
+
 from tinyfish import AsyncTinyFish, BrowserProfile, TinyFish
 
 _INTEGRATION_NAME = "llamaindex"
