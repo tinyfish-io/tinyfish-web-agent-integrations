@@ -1,0 +1,55 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "pydantic-ai-tinyfish"
+version = "0.1.0"
+description = "Pydantic AI capability for TinyFish: web search, page fetching, and a web agent that acts on sites."
+readme = "README.md"
+license = { text = "MIT" }
+requires-python = ">=3.11,<4.0"
+authors = [{ name = "TinyFish", email = "support@tinyfish.io" }]
+keywords = ["pydantic-ai", "pydantic", "tinyfish", "web-search", "search-api", "web-fetch", "web-scraping", "web-agent", "ai-agents"]
+classifiers = [
+    "Development Status :: 4 - Beta",
+    "Intended Audience :: Developers",
+    "License :: OSI Approved :: MIT License",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Topic :: Internet :: WWW/HTTP :: Indexing/Search",
+    "Topic :: Scientific/Engineering :: Artificial Intelligence",
+]
+dependencies = [
+    "pydantic-ai-slim>=2.80.0",
+    "tinyfish>=0.11.1",
+]
+
+[project.urls]
+Homepage = "https://tinyfish.ai"
+Documentation = "https://docs.tinyfish.ai"
+Repository = "https://github.com/tinyfish-io/tinyfish-web-agent-integrations"
+
+[tool.hatch.build.targets.wheel]
+packages = ["pydantic_ai_tinyfish"]
+
+[tool.ruff]
+target-version = "py311"
+line-length = 88
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "T201", "W"]
+
+[tool.mypy]
+python_version = "3.11"
+disallow_untyped_defs = true
+ignore_missing_imports = true
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "--strict-markers --strict-config"
+markers = ["live: calls the live TinyFish API; needs TINYFISH_API_KEY"]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
