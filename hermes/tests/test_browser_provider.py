@@ -251,3 +251,67 @@ def test_browser_setup_schema_mentions_credits_without_disclaimers() -> None:
     assert "consumes TinyFish credits" in schema["tag"]
     assert "independent" not in schema["tag"].lower()
     assert schema["env_vars"][0]["key"] == "TINYFISH_API_KEY"
+
+
+def _fake_module(monkeypatch: pytest.MonkeyPatch, name: str, **attrs: Any) -> None:
+    import sys
+    import types
+
+    parts = name.split(".")
+    for i in range(1, len(parts) + 1):
+        mod_name = ".".join(parts[:i])
+        if mod_name not in sys.modules:
+            module = types.ModuleType(mod_name)
+            module.__path__ = []  # type: ignore[attr-defined]
+            monkeypatch.setitem(sys.modules, mod_name, module)
+    for key, value in attrs.items():
+        setattr(sys.modules[name], key, value)
+
+
+def test_setup_schema_uses_browser_harness_key_on_current_hermes(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    import importlib.util
+
+    monkeypatch.setattr(
+        importlib.util,
+        "find_spec",
+        lambda name: object() if name == "tools.browser_use_cli" else None,
+    )
+
+    assert TinyFishBrowserProvider().get_setup_schema()["post_setup"] == "browserbase"
+
+
+def test_setup_schema_keeps_agent_browser_key_on_older_hermes(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    import importlib.util
+
+    monkeypatch.setattr(importlib.util, "find_spec", lambda name: None)
+
+    assert TinyFishBrowserProvider().get_setup_schema()["post_setup"] == "agent_browser"
+
+
+@pytest.mark.parametrize(
+    "module_name", ["browser.session_lifecycle", "tools.browser_tool_lifecycle"]
+)
+def test_shutdown_cleanup_closes_browsers_on_both_hermes_layouts(
+    monkeypatch: pytest.MonkeyPatch, module_name: str
+) -> None:
+    import sys
+
+    from tinyfish_hermes import browser_provider
+
+    calls: list[str] = []
+    for name in ("browser.session_lifecycle", "tools.browser_tool_lifecycle"):
+        monkeypatch.delitem(sys.modules, name, raising=False)
+    _fake_module(
+        monkeypatch, module_name, cleanup_all_browsers=lambda: calls.append(module_name)
+    )
+    if module_name == "tools.browser_tool_lifecycle":
+        monkeypatch.setitem(sys.modules, "browser.session_lifecycle", None)
+    monkeypatch.setattr(browser_provider, "browser_cloud_provider", lambda: "tinyfish")
+
+    browser_provider.shutdown_cleanup(reason="shutdown")
+
+    assert calls == [module_name]

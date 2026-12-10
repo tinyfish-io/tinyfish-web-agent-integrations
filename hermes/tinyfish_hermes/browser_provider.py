@@ -22,6 +22,19 @@ from .provider import API_KEY_URL, MISSING_KEY_ERROR, _api_key
 logger = logging.getLogger(__name__)
 
 
+def _post_setup_key() -> str:
+    # Newer Hermes checks its bundled browser-harness under the "browserbase" key
+    # and no longer installs agent-browser, so "agent_browser" is a no-op there.
+    try:
+        import importlib.util
+
+        if importlib.util.find_spec("tools.browser_use_cli") is not None:
+            return "browserbase"
+    except Exception:
+        pass
+    return "agent_browser"
+
+
 class TinyFishBrowserProvider(_HermesBrowserProvider):  # type: ignore[misc]
     """TinyFish cloud browser backend for Hermes browser tools."""
 
@@ -130,7 +143,7 @@ class TinyFishBrowserProvider(_HermesBrowserProvider):  # type: ignore[misc]
                     "url": API_KEY_URL,
                 }
             ],
-            "post_setup": "agent_browser",
+            "post_setup": _post_setup_key(),
         }
 
 
@@ -141,7 +154,10 @@ def shutdown_cleanup(**kwargs: Any) -> None:
     if kwargs.get("reason") != "shutdown" or browser_cloud_provider() != "tinyfish":
         return
     try:
-        from tools.browser_tool_lifecycle import cleanup_all_browsers
+        try:
+            from browser.session_lifecycle import cleanup_all_browsers
+        except ImportError:  # Hermes before the browser/ package move
+            from tools.browser_tool_lifecycle import cleanup_all_browsers
 
         cleanup_all_browsers()
     except Exception as exc:
