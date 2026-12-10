@@ -1,0 +1,13 @@
+{
+  "$schema": "https://context7.com/schema/context7.json",
+  "projectTitle": "TinyFish integrations: web search, fetch and web agent for agent frameworks",
+  "description": "Packages that add TinyFish to AI agents and workflows: TinySearch (ranked web, news and research-paper search), TinyFetch (read up to 10 URLs as markdown, HTML or JSON) and TinyAgent (a web agent that takes a goal and a URL and works the site in a real browser). Includes langchain-tinyfish, tinyfish-adk for Google ADK, a Hermes Agent plugin, MCP setup, the TinyFish CLI, n8n and Dify.",
+  "excludeFolders": ["node_modules", "tests", "makefiles", "archive"],
+  "rules": [
+    "Authenticate with the X-API-Key header or the TINYFISH_API_KEY environment variable.",
+    "Use TinySearch to find pages, TinyFetch to read URLs you already have, and TinyAgent only when the task needs interaction such as clicking, forms or sign-in.",
+    "Pass include_domains and exclude_domains as one comma-separated string. Search pages start at 0.",
+    "TinyFetch returns HTTP 200 when some URLs fail; read errors[] for each URL.",
+    "A TinyAgent run with status COMPLETED has finished but may not have met the goal; include status and reason fields in output_schema and check result.status."
+  ]
+}
