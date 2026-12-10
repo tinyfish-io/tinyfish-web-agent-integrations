@@ -154,7 +154,11 @@ def test_search_maps_results_and_filters(
         "page": 0,
     }
     assert [type(d) for d in docs] == [Document, Document]
-    assert docs[0].text == "Dune is a 1965 novel by Frank Herbert."
+    assert docs[0].text == (
+        "Dune (novel)\nhttps://en.wikipedia.org/wiki/Dune_(novel)\n2024-01-02\n"
+        "Dune is a 1965 novel by Frank Herbert."
+    )
+    assert docs[1].text == "Second\nhttps://example.com/2\nSecond result."
     assert docs[0].metadata == {
         "url": "https://en.wikipedia.org/wiki/Dune_(novel)",
         "title": "Dune (novel)",
@@ -196,7 +200,9 @@ def test_fetch_maps_results_and_errors(
     docs = tool.tinyfish_fetch(urls)
     assert rec.calls[0]["args"] == (urls,)
     assert rec.calls[0]["kwargs"] == {"format": "markdown"}
-    assert docs[0].text.startswith("# Example Domain")
+    assert docs[0].text.startswith(
+        "URL: https://example.com\nTitle: Example Domain\n\n# Example Domain"
+    )
     assert docs[0].metadata["final_url"] == "https://example.com/"
     assert docs[0].metadata["title"] == "Example Domain"
     assert "description" not in docs[0].metadata
@@ -251,7 +257,9 @@ def test_web_agent_failed_returns_reason(
     assert out == "TinyFish Web Agent run FAILED: Site blocked the browser"
 
 
-def test_stealth_profile_and_agent_timeout() -> None:
+def test_stealth_profile_and_agent_timeout(monkeypatch: pytest.MonkeyPatch) -> None:
+    for name in ("TF_API_INTEGRATION", "TF_CLIENT_NAME", "TF_CLIENT_VERSION"):
+        monkeypatch.delenv(name, raising=False)
     tool = TinyFishToolSpec(api_key="k", browser_profile="stealth", agent_timeout=900)
     assert tool.browser_profile == "stealth"
     assert tool.agent_timeout == 900
@@ -274,6 +282,19 @@ def test_search_sync_through_function_tool(
     search_tool: FunctionTool = tool.to_tool_list()[0]
     output = search_tool.call(query="who wrote dune")
     assert "Frank Herbert" in output.content
+    # The model must see URLs to cite them or pass them to tinyfish_fetch.
+    assert "https://en.wikipedia.org/wiki/Dune_(novel)" in output.content
+    assert "https://example.com/2" in output.content
+
+
+def test_fetch_output_seen_by_model_names_each_page(
+    tool: TinyFishToolSpec, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(tool.client.fetch, "get_contents", Recorder(FETCH))
+    fetch_tool: FunctionTool = tool.to_tool_list()[1]
+    output = fetch_tool.call(urls=["https://example.com"])
+    assert "URL: https://example.com\nTitle: Example Domain" in output.content
+    assert "Could not fetch https://example.com/missing" in output.content
 
 
 async def test_function_agent_calls_search(

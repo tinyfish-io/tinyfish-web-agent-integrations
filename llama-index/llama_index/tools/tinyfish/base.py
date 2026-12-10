@@ -13,7 +13,7 @@ from tinyfish import AsyncTinyFish, BrowserProfile, TinyFish
 _INTEGRATION_NAME = "llamaindex"
 _PACKAGE_NAME = "llama-index-tools-tinyfish"
 _MAX_FETCH_URLS = 10
-FetchFormat = Literal["markdown", "html", "json"]
+FetchFormat = Literal["markdown", "html"]
 
 
 def _join(domains: Optional[List[str]]) -> Optional[str]:
@@ -34,14 +34,22 @@ def _search_documents(response: Any) -> List[Document]:
         }
         if result.date:
             metadata["date"] = result.date
-        documents.append(Document(text=result.snippet, metadata=metadata))
+        header = f"{result.title}\n{result.url}"
+        if result.date:
+            header += f"\n{result.date}"
+        documents.append(
+            Document(text=f"{header}\n{result.snippet}", metadata=metadata)
+        )
     return documents
 
 
 def _fetch_documents(response: Any) -> List[Document]:
     documents = []
     for result in response.results:
-        text = result.text or ""
+        header = f"URL: {result.url}"
+        if result.title:
+            header += f"\nTitle: {result.title}"
+        text = f"{header}\n\n{result.text or ''}"
         metadata: Dict[str, Any] = {"url": result.url, "format": result.format}
         for key in ("final_url", "title", "description", "language", "author"):
             value = getattr(result, key, None)
@@ -77,7 +85,7 @@ class TinyFishToolSpec(BaseToolSpec):
     - ``tinyfish_search``: search the web, news or research papers and get
       ranked results (title, URL, snippet).
     - ``tinyfish_fetch``: read up to 10 URLs in one call, including pages that
-      need JavaScript, as clean markdown, HTML or JSON.
+      need JavaScript, as clean markdown or HTML.
     - ``tinyfish_web_agent``: give the TinyFish Web Agent a goal and a URL; it
       runs a real browser to click, fill forms and work through multi-step
       flows, then returns structured JSON.
@@ -235,12 +243,13 @@ class TinyFishToolSpec(BaseToolSpec):
         """
         Read up to 10 web pages with TinyFish, including JavaScript-heavy pages.
 
-        Returns one document per URL with the page content as markdown, HTML or
-        JSON. A URL that cannot be read returns a document that says why.
+        Returns one document per URL, starting with its URL and title, then the
+        page as markdown or HTML. A URL that cannot be read returns a document
+        that says why.
 
         Args:
             urls: Up to 10 URLs to read.
-            format: "markdown" (default), "html" or "json".
+            format: "markdown" (default) or "html".
 
         """
         response = self.client.fetch.get_contents(

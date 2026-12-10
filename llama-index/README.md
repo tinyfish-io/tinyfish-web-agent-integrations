@@ -5,7 +5,7 @@
 | Tool | Use it for |
 | --- | --- |
 | `tinyfish_search` | Pages about a topic, news, or research papers. Returns ranked results with title, URL and snippet, with filters for country, language, domains, recency and result type. |
-| `tinyfish_fetch` | The content of URLs you already have. Reads up to 10 URLs per call, including pages that need JavaScript, as clean markdown, HTML or JSON. |
+| `tinyfish_fetch` | The content of URLs you already have. Reads up to 10 URLs per call, including pages that need JavaScript, as clean markdown or HTML. |
 | `tinyfish_web_agent` | Something done on a site: a form, a multi-step flow, or data that only appears after clicking. Give it a URL and a goal; it runs a real browser and returns JSON. |
 
 When reading a page is enough, `tinyfish_fetch` is faster and cheaper than `tinyfish_web_agent`.
@@ -54,7 +54,7 @@ from llama_index.tools.tinyfish import TinyFishToolSpec
 
 tinyfish = TinyFishToolSpec()
 
-# Search: one Document per result, snippet as text
+# Search: one Document per result (title, URL, snippet)
 results = tinyfish.tinyfish_search(
     "llama-index release notes",
     include_domains=["github.com"],
@@ -63,7 +63,7 @@ results = tinyfish.tinyfish_search(
 for doc in results:
     print(doc.metadata["title"], doc.metadata["url"])
 
-# Fetch: one Document per URL, page content as text
+# Fetch: one Document per URL (URL, title, then the page)
 pages = tinyfish.tinyfish_fetch(["https://docs.llamaindex.ai/en/stable/"])
 print(pages[0].text)
 
@@ -98,14 +98,14 @@ Every tool has an async version (`atinyfish_search`, `atinyfish_fetch`, `atinyfi
 | `domain_type` | `"web"` (default), `"news"` or `"research_paper"` |
 | `page` | Result page, starting at 0; up to 10 results per page |
 
-Each document's metadata has `url`, `title`, `site_name`, `position` and, when known, `date`.
+Each document's text starts with the title and URL, so the agent can cite and fetch them; the metadata has `url`, `title`, `site_name`, `position` and, when known, `date`.
 
 ### `tinyfish_fetch`
 
 | Argument | Description |
 | --- | --- |
 | `urls` | Up to 10 URLs |
-| `format` | `"markdown"` (default), `"html"` or `"json"` |
+| `format` | `"markdown"` (default) or `"html"` |
 
 A URL that cannot be read comes back as a document whose text says why, with `error` in its metadata, so the agent can move on.
 
