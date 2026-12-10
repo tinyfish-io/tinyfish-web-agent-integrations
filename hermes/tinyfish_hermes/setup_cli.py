@@ -12,6 +12,7 @@ import sys
 from typing import Any
 
 from . import rest_client
+from .browser_provider import hermes_bundles_browser_harness
 from .config import (
     CREDIT_FEATURES,
     CREDIT_POLICIES,
@@ -613,12 +614,7 @@ def _hermes(*args: str, capture: bool = True) -> subprocess.CompletedProcess[str
 def _hermes_bundles_browser_harness() -> bool:
     """Newer Hermes drives its browser tools through browser-harness, a Python
     dependency of Hermes itself, so no agent-browser CLI is needed there."""
-    try:
-        import importlib.util
-
-        return importlib.util.find_spec("tools.browser_use_cli") is not None
-    except Exception:
-        return False
+    return hermes_bundles_browser_harness()
 
 
 def _agent_browser_installed() -> bool:
