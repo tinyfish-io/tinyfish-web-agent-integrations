@@ -218,8 +218,8 @@ class TinyFish(AbstractCapability[AgentDepsT]):
                 response = await client.search.query(
                     query, **{k: v for k, v in kwargs.items() if v is not None}
                 )
-            except (APIConnectionError, _APIStatusError) as e:
-                raise _retry(e) from e
+            except (APIConnectionError, _APIStatusError) as exc:
+                raise _retry(exc) from exc
             return [
                 TinyFishSearchResult(
                     title=r.title,
@@ -250,8 +250,8 @@ class TinyFish(AbstractCapability[AgentDepsT]):
                 )
             try:
                 response = await client.fetch.get_contents(urls, format=format)
-            except (APIConnectionError, _APIStatusError) as e:
-                raise _retry(e) from e
+            except (APIConnectionError, _APIStatusError) as exc:
+                raise _retry(exc) from exc
             pages: list[TinyFishPage] = []
             for r in response.results:
                 text = r.text or ""
@@ -260,9 +260,11 @@ class TinyFish(AbstractCapability[AgentDepsT]):
                 pages.append(
                     TinyFishPage(url=r.url, title=r.title, text=text, error=None)
                 )
-            for e in response.errors:
+            for failed in response.errors:
                 pages.append(
-                    TinyFishPage(url=e.url, title=None, text=None, error=e.error)
+                    TinyFishPage(
+                        url=failed.url, title=None, text=None, error=failed.error
+                    )
                 )
             return pages
 
@@ -280,8 +282,8 @@ class TinyFish(AbstractCapability[AgentDepsT]):
                 response = await agent_client.agent.run(
                     url=url, goal=goal, browser_profile=profile
                 )
-            except (APIConnectionError, _APIStatusError) as e:
-                raise _retry(e) from e
+            except (APIConnectionError, _APIStatusError) as exc:
+                raise _retry(exc) from exc
             status = str(getattr(response.status, "value", response.status))
             return TinyFishAgentResult(
                 status=status,
