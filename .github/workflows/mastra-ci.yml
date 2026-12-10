@@ -1,0 +1,70 @@
+name: Mastra CI
+
+on:
+  pull_request:
+    paths:
+      - ".github/workflows/mastra-ci.yml"
+      - "mastra/**"
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/mastra-ci.yml"
+      - "mastra/**"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.head_ref || github.run_id }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    defaults:
+      run:
+        working-directory: mastra
+
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: "24"
+          cache: "npm"
+          cache-dependency-path: mastra/package-lock.json
+
+      - run: npm ci
+
+      - name: Build, test, and typecheck
+        run: npm run verify
+
+      # A dropped `files` or `exports` entry still publishes and installs; it
+      # only breaks in the consuming app. Catch it on the PR that causes it.
+      - name: Tarball carries every entry point
+        run: |
+          npm pack --dry-run --json > /tmp/pack.json
+          node -e "
+            const [pack] = require('/tmp/pack.json');
+            const paths = new Set(pack.files.map((f) => f.path));
+            const required = [
+              'README.md',
+              'LICENSE',
+              'dist/index.js',
+              'dist/index.d.ts',
+              'dist/tools.js',
+              'dist/browser/index.js',
+              'dist/browser/index.d.ts',
+              'dist/client.js',
+            ];
+            const missing = required.filter((p) => !paths.has(p));
+            if (missing.length) {
+              console.error('Missing from tarball:\n  ' + missing.join('\n  '));
+              process.exit(1);
+            }
+            console.log('Tarball OK: ' + pack.files.length + ' files');
+          "

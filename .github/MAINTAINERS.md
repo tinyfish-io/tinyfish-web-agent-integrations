@@ -36,6 +36,7 @@ npm publish workflows follow the same rule as the Python ones: no automatic vers
 | --- | --- | --- |
 | Convex | `@tiny-fish/convex` | `convex/package.json` and `convex/src/component/version.ts` |
 | Pi | `@tiny-fish/pi` | `pi/package.json` |
+| Mastra | `@tiny-fish/mastra` | `mastra/package.json` |
 
 For Convex, bump both version files together: `version.ts` is what the component sends as `X-TF-Client-Version`, and a test fails if the two differ. After changing anything under `convex/src/component`, run `npm run build:codegen` in `convex/` and commit the regenerated `_generated` files; CI builds from the committed copies and has no Convex deployment.
 
