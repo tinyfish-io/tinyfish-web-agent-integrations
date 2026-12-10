@@ -1,0 +1,121 @@
+identity:
+  name: "tinyfish_fetch"
+  author: "tinyfish"
+  label:
+    en_US: "Fetch Web Pages"
+    zh_Hans: "抓取网页"
+    pt_BR: "Buscar Páginas da Web"
+    ja_JP: "ウェブページ取得"
+description:
+  human:
+    en_US: "Fetch up to 10 URLs in parallel with TinyFish Fetch and get each page's main content as clean Markdown, HTML or JSON, including JavaScript-rendered pages. Failures are reported per URL."
+    zh_Hans: "使用 TinyFish Fetch 并行抓取最多 10 个网址，以干净的 Markdown、HTML 或 JSON 返回每个页面的主要内容，支持 JavaScript 渲染的页面。失败按网址单独报告。"
+    pt_BR: "Busque até 10 URLs em paralelo com o TinyFish Fetch e obtenha o conteúdo principal de cada página em Markdown, HTML ou JSON limpos, incluindo páginas renderizadas com JavaScript. Falhas são informadas por URL."
+    ja_JP: "TinyFish Fetch で最大 10 個の URL を並列取得し、各ページの本文をクリーンな Markdown、HTML、JSON で返します。JavaScript でレンダリングされるページにも対応し、失敗は URL ごとに報告されます。"
+  llm: "Read the full content of one or more web pages (up to 10 URLs per call) and return clean Markdown by default. Handles JavaScript-rendered pages, PDFs and documents. Use it after tinyfish_search to read the pages behind the results, or whenever the user gives a URL. It only reads public pages; for logging in, clicking or filling forms use the web agent tools instead."
+parameters:
+  - name: urls
+    type: string
+    required: true
+    label:
+      en_US: URLs
+      zh_Hans: 网址
+      pt_BR: URLs
+      ja_JP: URL
+    human_description:
+      en_US: "One to 10 http(s) URLs, separated by commas, spaces or new lines"
+      zh_Hans: "1 到 10 个 http(s) 网址，用逗号、空格或换行分隔"
+      pt_BR: "De 1 a 10 URLs http(s), separadas por vírgulas, espaços ou quebras de linha"
+      ja_JP: "1〜10 個の http(s) URL（カンマ、スペース、改行で区切る）"
+    llm_description: "The page URLs to read: 1 to 10 full http(s) URLs separated by commas or new lines."
+    placeholder:
+      en_US: "https://example.com/article"
+      zh_Hans: "https://example.com/article"
+      pt_BR: "https://example.com/article"
+      ja_JP: "https://example.com/article"
+    form: llm
+  - name: format
+    type: select
+    required: false
+    default: "markdown"
+    label:
+      en_US: Output Format
+      zh_Hans: 输出格式
+      pt_BR: Formato de saída
+      ja_JP: 出力形式
+    human_description:
+      en_US: "Markdown (default), cleaned HTML, or a structured JSON document tree"
+      zh_Hans: "Markdown（默认）、清理后的 HTML 或结构化 JSON 文档树"
+      pt_BR: "Markdown (padrão), HTML limpo ou uma árvore de documento JSON estruturada"
+      ja_JP: "Markdown（デフォルト）、整形済み HTML、または構造化 JSON ドキュメントツリー"
+    llm_description: "Output format of the page content: 'markdown' (default, best for reading), 'html', or 'json' (structured document tree)."
+    options:
+      - value: "markdown"
+        label:
+          en_US: "Markdown"
+          zh_Hans: "Markdown"
+          pt_BR: "Markdown"
+          ja_JP: "Markdown"
+      - value: "html"
+        label:
+          en_US: "HTML"
+          zh_Hans: "HTML"
+          pt_BR: "HTML"
+          ja_JP: "HTML"
+      - value: "json"
+        label:
+          en_US: "JSON"
+          zh_Hans: "JSON"
+          pt_BR: "JSON"
+          ja_JP: "JSON"
+    form: llm
+  - name: purpose
+    type: string
+    required: false
+    label:
+      en_US: Purpose
+      zh_Hans: 抓取目的
+      pt_BR: Objetivo
+      ja_JP: 取得の目的
+    human_description:
+      en_US: "Optional note on what you need from the pages, used to tailor extraction"
+      zh_Hans: "可选，说明需要从页面获取什么，用于优化提取"
+      pt_BR: "Opcional: o que você precisa das páginas, usado para ajustar a extração"
+      ja_JP: "任意。ページから必要な情報を記述すると抽出の調整に使われます"
+    llm_description: "Optional one-sentence description of what you need from the pages."
+    form: llm
+  - name: links
+    type: boolean
+    required: false
+    default: false
+    label:
+      en_US: Include Links
+      zh_Hans: 包含链接
+      pt_BR: Incluir links
+      ja_JP: リンクを含める
+    human_description:
+      en_US: "Also return the outbound links found on each page (in the JSON output)"
+      zh_Hans: "同时返回每个页面上的外部链接（在 JSON 输出中）"
+      pt_BR: "Também retornar os links de saída de cada página (na saída JSON)"
+      ja_JP: "各ページの外部リンクも返します（JSON 出力内）"
+    llm_description: "Set to true to also return outbound links found on each page."
+    form: form
+  - name: image_links
+    type: boolean
+    required: false
+    default: false
+    label:
+      en_US: Include Image Links
+      zh_Hans: 包含图片链接
+      pt_BR: Incluir links de imagens
+      ja_JP: 画像リンクを含める
+    human_description:
+      en_US: "Also return image URLs found on each page (in the JSON output)"
+      zh_Hans: "同时返回每个页面上的图片网址（在 JSON 输出中）"
+      pt_BR: "Também retornar as URLs de imagens de cada página (na saída JSON)"
+      ja_JP: "各ページの画像 URL も返します（JSON 出力内）"
+    llm_description: "Set to true to also return image URLs found on each page."
+    form: form
+extra:
+  python:
+    source: tools/fetch.py

@@ -2,16 +2,19 @@ identity:
   author: "tinyfish"
   name: "tinyfish-web-agent"
   label:
-    en_US: "TinyFish Web Agent"
-    zh_Hans: "TinyFish Web Agent"
-    pt_BR: "TinyFish Web Agent"
-    ja_JP: "TinyFish Web Agent"
+    en_US: "TinyFish: Web Search, Fetch and Web Agent"
+    zh_Hans: "TinyFish：网页搜索、网页抓取与 Web 智能体"
+    pt_BR: "TinyFish: Pesquisa na Web, Fetch e Agente Web"
+    ja_JP: "TinyFish：ウェブ検索・ページ取得・ウェブエージェント"
   description:
-    en_US: "AI-powered web automation that turns natural language into browser actions"
-    zh_Hans: "AI驱动的网络自动化将自然语言转换为浏览器操作"
-    pt_BR: "Automação web alimentada por IA que transforma linguagem natural em ações do navegador"
-    ja_JP: "自然言語をブラウザアクションに変換するAI搭載のウェブ自動化"
+    en_US: "Search the web, read any page as clean Markdown, and run browser agents that complete multi-step tasks on real websites."
+    zh_Hans: "搜索网页，以干净的 Markdown 读取任意页面，并运行在真实网站上完成多步骤任务的浏览器智能体。"
+    pt_BR: "Pesquise na web, leia qualquer página em Markdown limpo e execute agentes de navegador que concluem tarefas de várias etapas em sites reais."
+    ja_JP: "ウェブを検索し、任意のページをクリーンな Markdown で読み取り、実際のウェブサイトで複数ステップのタスクを実行するブラウザエージェントを動かします。"
   icon: "icon.svg"
+  tags:
+    - search
+    - productivity
 
 credentials_for_provider:
   api_key:
@@ -23,10 +26,10 @@ credentials_for_provider:
       pt_BR: Chave de API
       ja_JP: APIキー
     placeholder:
-      en_US: Please input your TinyFish Web Agent API key
-      zh_Hans: 请输入你的 TinyFish Web Agent API 密钥
-      pt_BR: Insira sua chave de API do TinyFish Web Agent
-      ja_JP: TinyFish Web Agent APIキーを入力してください
+      en_US: Please input your TinyFish API key
+      zh_Hans: 请输入你的 TinyFish API 密钥
+      pt_BR: Insira sua chave de API do TinyFish
+      ja_JP: TinyFish APIキーを入力してください
     help:
       en_US: Get your API key from https://agent.tinyfish.ai/api-keys
       zh_Hans: 从 https://agent.tinyfish.ai/api-keys 获取你的 API 密钥
@@ -35,6 +38,8 @@ credentials_for_provider:
     url: https://agent.tinyfish.ai/api-keys
 
 tools:
+  - tools/search.yaml
+  - tools/fetch.yaml
   - tools/run_sse.yaml
   - tools/run_sync.yaml
   - tools/run_async.yaml

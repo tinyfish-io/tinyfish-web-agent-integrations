@@ -3,6 +3,8 @@ from pathlib import Path
 import yaml
 
 API_BASE_URL = "https://agent.tinyfish.ai"
+SEARCH_API_URL = "https://api.search.tinyfish.ai"
+FETCH_API_URL = "https://api.fetch.tinyfish.ai"
 
 # Top-level `version` is the plugin; `meta.version` is the manifest format.
 _MANIFEST = Path(__file__).resolve().parents[1] / "manifest.yaml"
