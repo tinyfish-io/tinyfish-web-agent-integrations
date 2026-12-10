@@ -25,14 +25,20 @@ def _as_bool(value: Any) -> bool:
 
 
 def parse_urls(value: Any) -> list[str]:
-    """Split a comma, space or newline separated URL list, keeping order and dropping duplicates."""
+    """Split a space, newline or comma separated URL list, keeping order and dropping duplicates.
+
+    Commas inside a URL are kept; a comma separates URLs only before the next http(s)://.
+    """
     if isinstance(value, (list, tuple)):
         candidates = [str(item) for item in value]
     else:
-        candidates = re.split(r"[\s,]+", str(value or ""))
+        # Whitespace always separates URLs. A comma separates them only when the
+        # next URL starts right after it, so commas inside a URL
+        # (?ids=1,2, /wiki/Washington,_D.C.) are kept.
+        candidates = re.split(r"\s+|,\s*(?=https?://)", str(value or ""), flags=re.IGNORECASE)
     urls: list[str] = []
     for candidate in candidates:
-        url = candidate.strip().strip("<>\"'")
+        url = candidate.strip().strip("<>\"',")
         if not url:
             continue
         parts = urlsplit(url)

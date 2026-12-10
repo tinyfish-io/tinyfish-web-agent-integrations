@@ -27,7 +27,7 @@ A common pattern is to search, fetch the best results, and only start a web agen
 | **List Runs** | `list_runs` | List previous automation runs, with optional status filter and pagination. |
 | **Get Run** | `get_run` | Get the status and result of one automation run by its ID. |
 
-Every tool returns a readable text output and the full API response as JSON, so workflows can reference individual fields such as `results[0].url`.
+**Web Search** and **Fetch** return a readable text output and the full API response as JSON, so workflows can reference fields such as `results[0].url`. The Web Agent tools return their own outputs: **Run Synchronously** returns the run's `result` as JSON, **Run Asynchronously** returns `{"run_id": ...}`, and **Get Run** and **List Runs** return the run records.
 
 ## Setup
 
@@ -119,7 +119,7 @@ cp .env.example .env   # fill in REMOTE_INSTALL_URL and REMOTE_INSTALL_KEY from 
 python -m main
 ```
 
-Unit tests run with `pip install pytest && python -m pytest tests`.
+Unit tests run with `pip install pytest && python -m pytest tests` and make no network calls. The one live Search test runs only with `TINYFISH_LIVE_TEST=1` and `TINYFISH_API_KEY` set.
 
 ## Support
 

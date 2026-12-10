@@ -304,8 +304,8 @@ def test_credentials_validated_with_one_search(monkeypatch) -> None:
     assert recorder.calls[0]["headers"]["X-API-Key"] == API_KEY
 
 
-@pytest.mark.parametrize("status", [401, 403, 500])
-def test_credentials_rejected_on_auth_or_server_error(monkeypatch, status) -> None:
+@pytest.mark.parametrize("status", [401, 403])
+def test_credentials_rejected_when_the_key_is_refused(monkeypatch, status) -> None:
     monkeypatch.setattr(
         search_module.httpx,
         "get",
@@ -316,7 +316,7 @@ def test_credentials_rejected_on_auth_or_server_error(monkeypatch, status) -> No
     assert API_KEY not in str(caught.value)
 
 
-@pytest.mark.parametrize("status", [402, 429])
+@pytest.mark.parametrize("status", [402, 429, 500, 503])
 def test_credentials_accepted_when_error_is_not_about_the_key(
     monkeypatch, status
 ) -> None:
@@ -325,6 +325,18 @@ def test_credentials_accepted_when_error_is_not_about_the_key(
         "get",
         Recorder(_response(status, {"error": {"message": "later"}})),
     )
+    TinyfishWebAgentProvider().validate_credentials({"api_key": API_KEY})
+
+
+@pytest.mark.parametrize(
+    "error",
+    [httpx.ReadTimeout("slow"), httpx.ConnectError("down")],
+)
+def test_credentials_accepted_when_search_is_unreachable(monkeypatch, error) -> None:
+    def fail(*args, **kwargs):
+        raise error
+
+    monkeypatch.setattr(search_module.httpx, "get", fail)
     TinyfishWebAgentProvider().validate_credentials({"api_key": API_KEY})
 
 
@@ -346,6 +358,19 @@ def test_parse_urls_splits_and_dedupes() -> None:
         "https://a.com",
         "https://b.com",
         "http://c.com/x?y=1",
+    ]
+
+
+def test_parse_urls_keeps_commas_inside_urls() -> None:
+    assert parse_urls(
+        "https://example.com/a?ids=1,2,https://en.wikipedia.org/wiki/Washington,_D.C.\n"
+        "https://b.com,\nhttps://c.com/x,y HTTPS://D.com"
+    ) == [
+        "https://example.com/a?ids=1,2",
+        "https://en.wikipedia.org/wiki/Washington,_D.C.",
+        "https://b.com",
+        "https://c.com/x,y",
+        "HTTPS://D.com",
     ]
 
 
@@ -585,8 +610,8 @@ def test_manifest_identity_unchanged_for_update() -> None:
 
 
 @pytest.mark.skipif(
-    not os.environ.get("TINYFISH_API_KEY"),
-    reason="set TINYFISH_API_KEY for a live search",
+    os.environ.get("TINYFISH_LIVE_TEST") != "1" or not os.environ.get("TINYFISH_API_KEY"),
+    reason="live test: set TINYFISH_LIVE_TEST=1 and TINYFISH_API_KEY",
 )
 def test_live_search() -> None:
     tool = SearchTool.from_credentials({"api_key": os.environ["TINYFISH_API_KEY"]})

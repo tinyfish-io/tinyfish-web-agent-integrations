@@ -78,11 +78,11 @@ parameters:
       pt_BR: Objetivo
       ja_JP: 取得の目的
     human_description:
-      en_US: "Optional note on what you need from the pages, used to tailor extraction"
-      zh_Hans: "可选，说明需要从页面获取什么，用于优化提取"
-      pt_BR: "Opcional: o que você precisa das páginas, usado para ajustar a extração"
-      ja_JP: "任意。ページから必要な情報を記述すると抽出の調整に使われます"
-    llm_description: "Optional one-sentence description of what you need from the pages."
+      en_US: "Optional note on why you are fetching these pages. It is recorded with the request and does not change what is returned"
+      zh_Hans: "可选，说明抓取这些页面的目的。仅随请求记录，不影响返回的内容"
+      pt_BR: "Opcional: por que você está buscando estas páginas. É registrado com a solicitação e não altera o que é retornado"
+      ja_JP: "任意。ページを取得する目的。リクエストと一緒に記録されるだけで、返される内容は変わりません"
+    llm_description: "Optional one-sentence note on why the pages are fetched. It does not change the returned content."
     form: llm
   - name: links
     type: boolean
