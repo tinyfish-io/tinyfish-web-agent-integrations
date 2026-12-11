@@ -39,7 +39,7 @@ Choose your platform below, or follow the [API quick start](https://docs.tinyfis
 | Integration | What it adds |
 |---|---|
 | [Dify](./dify) | Plugin for Dify workflows and agents. Start synchronous, asynchronous, or streamed automations, then check or list runs. |
-| [n8n](./n8n) | `n8n-nodes-tinyfish`: community node for browser automation and run management. Works in workflows and as an n8n AI Agent tool. |
+| [n8n](./n8n) | `n8n-nodes-tinyfish`: community node for web search, page fetch and browser automation, plus run management. Works in workflows and as an n8n AI Agent tool. |
 
 ## What you can do
 
