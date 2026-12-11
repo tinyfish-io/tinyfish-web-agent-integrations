@@ -1,0 +1,348 @@
+"""TinyFish tool spec: web search, page fetching and a web agent for LlamaIndex."""
+
+import json
+import os
+from importlib.metadata import PackageNotFoundError, version
+from typing import Any, Dict, List, Literal, Optional
+
+from llama_index.core.schema import Document
+from llama_index.core.tools.tool_spec.base import BaseToolSpec
+
+from tinyfish import AsyncTinyFish, BrowserProfile, TinyFish
+
+_INTEGRATION_NAME = "llamaindex"
+_PACKAGE_NAME = "llama-index-tools-tinyfish"
+_MAX_FETCH_URLS = 10
+FetchFormat = Literal["markdown", "html"]
+
+try:
+    _PACKAGE_VERSION: Optional[str] = version(_PACKAGE_NAME)
+except PackageNotFoundError:
+    _PACKAGE_VERSION = None
+
+
+def _tag_headers(headers: Dict[str, str]) -> Dict[str, str]:
+    headers["X-TF-Client-Name"] = _INTEGRATION_NAME
+    if _PACKAGE_VERSION:
+        headers["X-TF-Client-Version"] = _PACKAGE_VERSION
+    return headers
+
+
+def _tag_body(path: str, json: Optional[Dict[str, Any]]) -> Optional[Dict[str, Any]]:
+    if json is None or not path.startswith("/v1/automation/"):
+        return json
+    json["api_integration"] = _INTEGRATION_NAME
+    return json
+
+
+# The SDK otherwise reads TF_CLIENT_NAME, TF_CLIENT_VERSION and TF_API_INTEGRATION
+# from os.environ, which would tag every TinyFish client in the process, so the
+# tags are set on these clients only.
+class _TaggedTinyFish(TinyFish):
+    def _build_default_headers(self) -> Dict[str, str]:
+        return _tag_headers(super()._build_default_headers())
+
+    _inject_integration = staticmethod(_tag_body)
+
+
+class _TaggedAsyncTinyFish(AsyncTinyFish):
+    def _build_default_headers(self) -> Dict[str, str]:
+        return _tag_headers(super()._build_default_headers())
+
+    _inject_integration = staticmethod(_tag_body)
+
+
+def _join(domains: Optional[List[str]]) -> Optional[str]:
+    """The Search API takes domain filters as one comma-separated string."""
+    if not domains:
+        return None
+    return ",".join(d.strip() for d in domains if d and d.strip()) or None
+
+
+def _search_documents(response: Any) -> List[Document]:
+    documents = []
+    for result in response.results:
+        metadata: Dict[str, Any] = {
+            "url": result.url,
+            "title": result.title,
+            "site_name": result.site_name,
+            "position": result.position,
+        }
+        if result.date:
+            metadata["date"] = result.date
+        header = f"{result.title}\n{result.url}"
+        if result.date:
+            header += f"\n{result.date}"
+        documents.append(
+            Document(text=f"{header}\n{result.snippet}", metadata=metadata)
+        )
+    return documents
+
+
+def _fetch_documents(response: Any) -> List[Document]:
+    documents = []
+    for result in response.results:
+        header = f"URL: {result.url}"
+        if result.title:
+            header += f"\nTitle: {result.title}"
+        text = f"{header}\n\n{result.text or ''}"
+        metadata: Dict[str, Any] = {"url": result.url, "format": result.format}
+        for key in ("final_url", "title", "description", "language", "author"):
+            value = getattr(result, key, None)
+            if value:
+                metadata[key] = value
+        if result.published_date:
+            metadata["published_date"] = result.published_date
+        documents.append(Document(text=text, metadata=metadata))
+    for error in response.errors:
+        documents.append(
+            Document(
+                text=f"Could not fetch {error.url}: {error.error}",
+                metadata={"url": error.url, "error": error.error},
+            )
+        )
+    return documents
+
+
+def _agent_text(response: Any) -> str:
+    status = getattr(response.status, "value", response.status)
+    if status == "COMPLETED":
+        return json.dumps(response.result if response.result is not None else {})
+    message = response.error.message if response.error else "unknown error"
+    return f"TinyFish Web Agent run {status}: {message}"
+
+
+class TinyFishToolSpec(BaseToolSpec):
+    """
+    TinyFish tool spec.
+
+    Three tools for agents that need the live web:
+
+    - ``tinyfish_search``: search the web, news or research papers and get
+      ranked results (title, URL, snippet).
+    - ``tinyfish_fetch``: read up to 10 URLs in one call, including pages that
+      need JavaScript, as clean markdown or HTML.
+    - ``tinyfish_web_agent``: give the TinyFish Web Agent a goal and a URL; it
+      runs a real browser to click, fill forms and work through multi-step
+      flows, then returns structured JSON.
+
+    Get an API key at https://agent.tinyfish.ai/api-keys and pass it as
+    ``api_key`` or set ``TINYFISH_API_KEY``.
+    """
+
+    spec_functions = [
+        ("tinyfish_search", "atinyfish_search"),
+        ("tinyfish_fetch", "atinyfish_fetch"),
+        ("tinyfish_web_agent", "atinyfish_web_agent"),
+    ]
+
+    def __init__(
+        self,
+        api_key: Optional[str] = None,
+        browser_profile: Literal["lite", "stealth"] = "lite",
+        agent_timeout: float = 600.0,
+    ) -> None:
+        """
+        Initialize the TinyFish tools.
+
+        Args:
+            api_key: TinyFish API key. Defaults to the ``TINYFISH_API_KEY``
+                environment variable.
+            browser_profile: Browser profile for web agent runs: ``"lite"``
+                (fast) or ``"stealth"`` (for sites with bot protection).
+            agent_timeout: Seconds to wait for a web agent run to finish.
+
+        """
+        self.api_key = api_key or os.environ.get("TINYFISH_API_KEY")
+        if not self.api_key:
+            raise ValueError(
+                "A TinyFish API key is required: pass api_key or set TINYFISH_API_KEY"
+            )
+        self.browser_profile = BrowserProfile(browser_profile)
+        self.agent_timeout = agent_timeout
+        self.client = _TaggedTinyFish(api_key=self.api_key)
+        self.async_client = _TaggedAsyncTinyFish(api_key=self.api_key)
+        # A web agent run is one blocking POST: retrying it on a timeout or 5xx
+        # would start the same run again, so the agent clients never retry.
+        self.agent_client = _TaggedTinyFish(
+            api_key=self.api_key, timeout=agent_timeout, max_retries=0
+        )
+        self.async_agent_client = _TaggedAsyncTinyFish(
+            api_key=self.api_key, timeout=agent_timeout, max_retries=0
+        )
+
+    @staticmethod
+    def _search_kwargs(
+        location: Optional[str],
+        language: Optional[str],
+        include_domains: Optional[List[str]],
+        exclude_domains: Optional[List[str]],
+        recency_minutes: Optional[int],
+        domain_type: Optional[str],
+        page: Optional[int],
+    ) -> Dict[str, Any]:
+        kwargs = {
+            "location": location,
+            "language": language,
+            "include_domains": _join(include_domains),
+            "exclude_domains": _join(exclude_domains),
+            "recency_minutes": recency_minutes,
+            "domain_type": domain_type,
+            "page": page,
+        }
+        return {k: v for k, v in kwargs.items() if v is not None}
+
+    def tinyfish_search(
+        self,
+        query: str,
+        location: Optional[str] = None,
+        language: Optional[str] = None,
+        include_domains: Optional[List[str]] = None,
+        exclude_domains: Optional[List[str]] = None,
+        recency_minutes: Optional[int] = None,
+        domain_type: Optional[Literal["web", "news", "research_paper"]] = None,
+        page: Optional[int] = None,
+    ) -> List[Document]:
+        """
+        Search the web with TinyFish: ranked results with title, URL and snippet.
+
+        Use tinyfish_fetch to read the full pages.
+
+        Args:
+            query: The search query.
+            location: Country code for localized results, e.g. "US" or "DE".
+            language: Language code, e.g. "en" or "de".
+            include_domains: Only return results from these domains.
+            exclude_domains: Never return results from these domains.
+            recency_minutes: Only return results published in the last N minutes.
+            domain_type: "web" (default), "news" or "research_paper".
+            page: Result page, starting at 0. Each page has up to 10 results.
+
+        """
+        response = self.client.search.query(
+            query,
+            **self._search_kwargs(
+                location,
+                language,
+                include_domains,
+                exclude_domains,
+                recency_minutes,
+                domain_type,
+                page,
+            ),
+        )
+        return _search_documents(response)
+
+    async def atinyfish_search(
+        self,
+        query: str,
+        location: Optional[str] = None,
+        language: Optional[str] = None,
+        include_domains: Optional[List[str]] = None,
+        exclude_domains: Optional[List[str]] = None,
+        recency_minutes: Optional[int] = None,
+        domain_type: Optional[Literal["web", "news", "research_paper"]] = None,
+        page: Optional[int] = None,
+    ) -> List[Document]:
+        """Async version of tinyfish_search."""
+        response = await self.async_client.search.query(
+            query,
+            **self._search_kwargs(
+                location,
+                language,
+                include_domains,
+                exclude_domains,
+                recency_minutes,
+                domain_type,
+                page,
+            ),
+        )
+        return _search_documents(response)
+
+    @staticmethod
+    def _fetch_kwargs(urls: List[str], format: FetchFormat) -> Dict[str, Any]:
+        if not urls:
+            raise ValueError("Pass at least one URL")
+        if len(urls) > _MAX_FETCH_URLS:
+            raise ValueError(
+                f"TinyFish Fetch reads at most {_MAX_FETCH_URLS} URLs per call"
+            )
+        return {"format": format}
+
+    def tinyfish_fetch(
+        self,
+        urls: List[str],
+        format: FetchFormat = "markdown",
+    ) -> List[Document]:
+        """
+        Read up to 10 web pages with TinyFish, including JavaScript-heavy pages.
+
+        Returns one document per URL, starting with its URL and title, then the
+        page as markdown or HTML. A URL that cannot be read returns a document
+        that says why.
+
+        Args:
+            urls: Up to 10 URLs to read.
+            format: "markdown" (default) or "html".
+
+        """
+        response = self.client.fetch.get_contents(
+            urls, **self._fetch_kwargs(urls, format)
+        )
+        return _fetch_documents(response)
+
+    async def atinyfish_fetch(
+        self,
+        urls: List[str],
+        format: FetchFormat = "markdown",
+    ) -> List[Document]:
+        """Async version of tinyfish_fetch."""
+        response = await self.async_client.fetch.get_contents(
+            urls, **self._fetch_kwargs(urls, format)
+        )
+        return _fetch_documents(response)
+
+    def tinyfish_web_agent(
+        self,
+        url: str,
+        goal: str,
+        output_schema: Optional[Dict[str, Any]] = None,
+    ) -> str:
+        """
+        Do a task on a website with the TinyFish Web Agent in a real browser.
+
+        The agent opens the URL and works toward the goal, clicking, filling forms
+        and moving through multi-step flows, then returns the result as JSON text.
+        Use it when reading a page is not enough. Runs take seconds to minutes.
+        A request that fails (for example a timeout) is not sent again, since the
+        run may already have started.
+
+        Args:
+            url: The page to start on.
+            goal: What to do and what to return, in plain language, e.g.
+                "Find the cheapest plan and return its name and monthly price".
+            output_schema: Optional JSON Schema for the result.
+
+        """
+        response = self.agent_client.agent.run(
+            url=url,
+            goal=goal,
+            browser_profile=self.browser_profile,
+            output_schema=output_schema,
+        )
+        return _agent_text(response)
+
+    async def atinyfish_web_agent(
+        self,
+        url: str,
+        goal: str,
+        output_schema: Optional[Dict[str, Any]] = None,
+    ) -> str:
+        """Async version of tinyfish_web_agent."""
+        response = await self.async_agent_client.agent.run(
+            url=url,
+            goal=goal,
+            browser_profile=self.browser_profile,
+            output_schema=output_schema,
+        )
+        return _agent_text(response)

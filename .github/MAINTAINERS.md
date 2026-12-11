@@ -19,6 +19,7 @@ Current Python package version files:
 | --- | --- | --- |
 | Google ADK | `tinyfish-adk` | `google-adk/pyproject.toml` |
 | LangChain | `langchain-tinyfish` | `langchain/pyproject.toml` |
+| LlamaIndex | `llama-index-tools-tinyfish` | `llama-index/pyproject.toml` |
 
 PyPI versions are immutable. If a version has already been published, bump to a new version such as a patch release before merging.
 
