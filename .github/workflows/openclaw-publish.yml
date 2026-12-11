@@ -1,0 +1,110 @@
+name: OpenClaw CD - Publish to npm
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/openclaw-publish.yml"
+      - "openclaw/**"
+  workflow_dispatch:
+
+# Publishing behaviour:
+#   push to main  →  publish when openclaw/package.json names a version npm does not have yet;
+#                    no-op otherwise, so content-only edits do not need a version bump
+#   workflow_dispatch  →  same check, as an escape hatch for a re-run
+#
+# Auth: npm Trusted Publisher (OIDC), same model as pi-publish.yml.
+#
+# BOOTSTRAP — a trusted publisher cannot be configured on a package that does not exist,
+# so the first release is manual and one-time. Do steps 1 and 2 BEFORE merging the PR that
+# adds this workflow; otherwise its first run on main finds no published version and fails
+# at the OIDC publish:
+#   1. cd openclaw && npm ci && npm publish --access public
+#   2. npmjs.com → @tiny-fish/openclaw-plugin → Settings → Trusted Publisher → GitHub Actions,
+#      repo tinyfish-io/tinyfish-web-agent-integrations, workflow openclaw-publish.yml
+#   3. every release after that is this workflow, on a version bump
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  verify-package:
+    name: Verify package
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    outputs:
+      version: ${{ steps.check.outputs.version }}
+      should-publish: ${{ steps.check.outputs.should-publish }}
+    defaults:
+      run:
+        working-directory: openclaw
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: "24"
+
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm test
+
+      - name: Check npm version availability
+        id: check
+        run: |
+          set -euo pipefail
+          PACKAGE=$(jq -re '.name' package.json)
+          VERSION=$(jq -re '.version' package.json)
+          echo "version=${VERSION}" >> "$GITHUB_OUTPUT"
+          STATUS=$(curl -sS -o /dev/null -w '%{http_code}' \
+            "https://registry.npmjs.org/${PACKAGE}/${VERSION}")
+          case "$STATUS" in
+            404)
+              echo "should-publish=true" >> "$GITHUB_OUTPUT"
+              echo "${PACKAGE} ${VERSION} is available; will publish."
+              ;;
+            200)
+              echo "should-publish=false" >> "$GITHUB_OUTPUT"
+              echo "${PACKAGE} ${VERSION} already published; nothing to do."
+              ;;
+            *)
+              echo "::error::npm returned HTTP ${STATUS} while checking ${PACKAGE} ${VERSION}"
+              exit 1
+              ;;
+          esac
+
+  publish:
+    name: Publish to npm (@latest)
+    needs: verify-package
+    if: needs.verify-package.outputs.should-publish == 'true'
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: openclaw
+
+    permissions:
+      id-token: write # npm Trusted Publisher (OIDC)
+      contents: read
+
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+
+      # npm >= 11.5.1 is required for trusted publishing; Node 24 ships it.
+      - uses: actions/setup-node@v5
+        with:
+          node-version: "24"
+          registry-url: "https://registry.npmjs.org"
+
+      - run: npm ci
+
+      # prepack builds dist/.
+      - name: Publish
+        run: |
+          echo "Publishing @tiny-fish/openclaw-plugin@${{ needs.verify-package.outputs.version }}..."
+          npm publish --access public --tag latest

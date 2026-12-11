@@ -1,0 +1,178 @@
+import type { OpenClawConfig } from "openclaw/plugin-sdk/config-contracts";
+import { readProviderJsonObjectResponse } from "openclaw/plugin-sdk/provider-http";
+import {
+  markdownToText,
+  resolvePositiveTimeoutSeconds,
+  truncateText,
+  withStrictWebToolsEndpoint,
+  wrapExternalContent,
+} from "openclaw/plugin-sdk/provider-web-fetch";
+import { isRecord } from "openclaw/plugin-sdk/string-coerce-runtime";
+import {
+  missingTinyFishApiKeyMessage,
+  readTinyFishScopeConfig,
+  resolveTinyFishApiKey,
+  tinyFishHeaders,
+} from "./tinyfish-config.js";
+import { tinyFishHttpError } from "./tinyfish-errors.js";
+import { assertTinyFishTargetAllowed } from "./tinyfish-target.js";
+
+const TINYFISH_FETCH_ENDPOINT = "https://api.fetch.tinyfish.ai";
+const DEFAULT_FETCH_TIMEOUT_SECONDS = 60;
+const DEFAULT_FETCH_MAX_CHARS = 50_000;
+const FETCH_RESPONSE_MAX_BYTES = 32 * 1024 * 1024;
+const FETCH_METADATA_MAX_CHARS = 2_000;
+const FETCH_FINAL_URL_MAX_CHARS = 2_048;
+const MAX_PER_URL_TIMEOUT_MS = 110_000;
+const REQUEST_OVERHEAD_SECONDS = 15;
+
+const FETCH_ERROR_HINTS: Record<string, string> = {
+  target_http_error: "the page returned an error status",
+  page_not_found: "the page was not found",
+  target_unreachable: "the site could not be reached",
+  timeout: "the page took too long to load",
+  proxy_error: "the proxy connection failed",
+  bot_blocked: "the site served a bot challenge",
+  empty_content: "the page loaded but had no readable text",
+  login_required: "the page requires a sign-in",
+  content_too_large: "the document is too large",
+  invalid_url: "the URL was rejected before fetching",
+  invalid_redirect_url: "the page redirected to a URL that was rejected",
+};
+
+const FETCH_NEXT_STEPS: Record<string, string> = {
+  bot_blocked: ' Try tinyfish_agent on this URL with browser_profile "stealth".',
+  login_required: " Try tinyfish_agent with use_profile if the user has saved a sign-in for this site.",
+  empty_content: " Try tinyfish_agent with a goal that says what to read from the page.",
+  timeout: " Try tinyfish_agent with a goal that says what to read from the page.",
+};
+
+function normalizeFinalUrl(value: unknown): string | undefined {
+  if (typeof value !== "string" || !value || value.length > FETCH_FINAL_URL_MAX_CHARS) {
+    return undefined;
+  }
+  try {
+    const parsed = new URL(value);
+    return parsed.protocol === "http:" || parsed.protocol === "https:" ? parsed.href : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+export async function runTinyFishFetch(params: {
+  cfg?: OpenClawConfig;
+  url: string;
+  extractMode: "markdown" | "text";
+  maxChars?: number;
+  sourceMaxChars?: number;
+  signal?: AbortSignal;
+}): Promise<Record<string, unknown>> {
+  params.signal?.throwIfAborted();
+  assertTinyFishTargetAllowed(params.url, "fetch");
+  const apiKey = resolveTinyFishApiKey(params.cfg, "webFetch");
+  if (!apiKey) {
+    throw new Error(missingTinyFishApiKeyMessage("web_fetch"));
+  }
+  const fetchConfig = readTinyFishScopeConfig(params.cfg, "webFetch");
+  const timeoutSeconds = resolvePositiveTimeoutSeconds(
+    fetchConfig?.timeoutSeconds,
+    DEFAULT_FETCH_TIMEOUT_SECONDS,
+  );
+  const perUrlTimeoutMs = Math.min(timeoutSeconds * 1000, MAX_PER_URL_TIMEOUT_MS);
+  const cacheTtl =
+    typeof fetchConfig?.cacheTtlSeconds === "number" && fetchConfig.cacheTtlSeconds >= 0
+      ? Math.floor(fetchConfig.cacheTtlSeconds)
+      : undefined;
+
+  const headers = { ...tinyFishHeaders(apiKey), "Content-Type": "application/json" };
+  const data = await withStrictWebToolsEndpoint(
+    {
+      url: TINYFISH_FETCH_ENDPOINT,
+      timeoutSeconds: Math.ceil(perUrlTimeoutMs / 1000) + REQUEST_OVERHEAD_SECONDS,
+      ...(params.signal ? { signal: params.signal } : {}),
+      init: {
+        method: "POST",
+        headers,
+        body: JSON.stringify({
+          urls: [params.url],
+          format: "markdown",
+          per_url_timeout_ms: perUrlTimeoutMs,
+          ...(cacheTtl !== undefined ? { ttl: cacheTtl } : {}),
+        }),
+      },
+    },
+    async ({ response }) => {
+      if (!response.ok) {
+        throw await tinyFishHttpError({
+          service: "Fetch",
+          response,
+          headers,
+          ...(params.signal ? { signal: params.signal } : {}),
+        });
+      }
+      return await readProviderJsonObjectResponse(response, "TinyFish fetch failed", {
+        maxBytes: FETCH_RESPONSE_MAX_BYTES,
+      });
+    },
+  );
+
+  const failure = (Array.isArray(data.errors) ? data.errors : []).find(isRecord);
+  const result = (Array.isArray(data.results) ? data.results : []).find(isRecord);
+  if (!result) {
+    const code = typeof failure?.error === "string" ? failure.error : "no_result";
+    const status = typeof failure?.status === "number" ? ` (HTTP ${failure.status})` : "";
+    throw new Error(
+      `TinyFish fetch failed: ${FETCH_ERROR_HINTS[code] ?? code}${status}.${FETCH_NEXT_STEPS[code] ?? ""}`,
+    );
+  }
+  const markdown = typeof result.text === "string" ? result.text : "";
+  if (!markdown.trim()) {
+    throw new Error("TinyFish fetch returned no content.");
+  }
+
+  const rawText = params.extractMode === "text" ? markdownToText(markdown) : markdown;
+  const finalUrl = normalizeFinalUrl(result.final_url) ?? params.url;
+  const page = {
+    url: params.url,
+    finalUrl,
+    extractor: "tinyfish",
+    extractMode: params.extractMode,
+    rawLength: rawText.length,
+  };
+  const title = typeof result.title === "string" && result.title ? result.title : undefined;
+  if (params.sourceMaxChars !== undefined) {
+    return { ...page, title, ...truncateText(rawText, params.sourceMaxChars) };
+  }
+
+  const cap = params.cfg?.tools?.web?.fetch?.maxCharsCap;
+  const maxChars = Math.floor(
+    Math.min(
+      params.maxChars ?? DEFAULT_FETCH_MAX_CHARS,
+      typeof cap === "number" && cap > 0 ? cap : DEFAULT_FETCH_MAX_CHARS,
+    ),
+  );
+  const bounded = truncateText(rawText, maxChars);
+  const wrappedText = wrapExternalContent(bounded.text, {
+    source: "web_fetch",
+    includeWarning: false,
+  });
+  let truncated = bounded.truncated;
+  const wrappedTitle = title
+    ? (() => {
+        const boundedTitle = truncateText(title, FETCH_METADATA_MAX_CHARS);
+        truncated ||= boundedTitle.truncated;
+        return wrapExternalContent(boundedTitle.text, {
+          source: "web_fetch",
+          includeWarning: false,
+        });
+      })()
+    : undefined;
+  return {
+    ...page,
+    ...(wrappedTitle ? { title: wrappedTitle } : {}),
+    externalContent: { untrusted: true, source: "web_fetch", wrapped: true },
+    truncated,
+    length: wrappedText.length,
+    text: wrappedText,
+  };
+}

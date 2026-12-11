@@ -18,6 +18,7 @@ Choose your platform below, or follow the [API quick start](https://docs.tinyfis
 | [Grok](./grok) | Grok Build plugin with hosted MCP tools and skills for web research, automation, authenticated sites, browser control, and monitoring. |
 | [Kiro](./kiro) | Kiro power with hosted MCP tools and six skills for web research, automation, authenticated sites, browser control, and monitoring. |
 | [Hermes](./hermes) | Search and Fetch providers, a cloud browser provider, and the `tinyfish_agent` tool for goal-based web automation. |
+| [OpenClaw](./openclaw) | `@tiny-fish/openclaw-plugin`: TinyFish as the provider behind OpenClaw's built-in `web_search` and `web_fetch`, plus a free no-key search provider and the `tinyfish_agent` tool for goal-based web automation. |
 | [Pi](./pi) | `@tiny-fish/pi`: six skills that use TinyFish through an MCP adapter or the TinyFish CLI. |
 
 ### Agent frameworks
