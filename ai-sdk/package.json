@@ -1,7 +1,7 @@
 {
   "name": "@tiny-fish/ai-sdk",
-  "version": "0.1.0",
-  "description": "TinyFish web search and page fetch tools for the Vercel AI SDK. Search the live web and read any page, including JavaScript-heavy ones, as clean Markdown.",
+  "version": "0.2.0",
+  "description": "TinyFish web search, page fetch and web agent tools for the Vercel AI SDK. Search the live web, read any page as clean Markdown, and run goals on websites in a real browser.",
   "keywords": [
     "ai",
     "ai-sdk",
@@ -11,6 +11,8 @@
     "web-search",
     "search-api",
     "web-fetch",
+    "web-agent",
+    "browser-automation",
     "scraping",
     "agents",
     "rag"
