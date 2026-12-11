@@ -1,17 +1,17 @@
-version: 0.0.5
+version: 0.1.0
 type: plugin
 author: tinyfish
 name: tinyfish-web-agent
 label:
-  en_US: TinyFish Web Agent
-  ja_JP: TinyFish Web Agent
-  zh_Hans: TinyFish Web Agent
-  pt_BR: TinyFish Web Agent
+  en_US: "TinyFish: Web Search, Fetch and Web Agent"
+  ja_JP: "TinyFish：ウェブ検索・ページ取得・ウェブエージェント"
+  zh_Hans: "TinyFish：网页搜索、网页抓取与 Web 智能体"
+  pt_BR: "TinyFish: Pesquisa na Web, Fetch e Agente Web"
 description:
-  en_US: AI-powered web automation that turns natural language into browser actions
-  ja_JP: 自然言語をブラウザアクションに変換するAI搭載のウェブ自動化
-  zh_Hans: AI驱动的网络自动化将自然语言转换为浏览器操作
-  pt_BR: Automação web alimentada por IA que transforma linguagem natural em ações do navegador
+  en_US: Search the web, read any page as clean Markdown, and run browser agents that complete multi-step tasks on real websites.
+  ja_JP: ウェブを検索し、任意のページをクリーンな Markdown で読み取り、実際のウェブサイトで複数ステップのタスクを実行するブラウザエージェントを動かします。
+  zh_Hans: 搜索网页，以干净的 Markdown 读取任意页面，并运行在真实网站上完成多步骤任务的浏览器智能体。
+  pt_BR: Pesquise na web, leia qualquer página em Markdown limpo e execute agentes de navegador que concluem tarefas de várias etapas em sites reais.
 icon: icon.svg
 icon_dark: icon.svg
 resource:
@@ -19,20 +19,19 @@ resource:
   permission:
     tool:
       enabled: true
-    endpoint:
-      enabled: true
-    app:
-      enabled: true
-    storage:
-      enabled: true
-      size: 1048576
 plugins:
   tools:
     - provider/tinyfish_web_agent.yaml
 tags:
-  - productivity
+  - search
+  - agent
+network:
+  domains:
+    - api.search.tinyfish.ai
+    - api.fetch.tinyfish.ai
+    - agent.tinyfish.ai
 meta:
-  version: 0.0.5
+  version: 0.0.1
   arch:
     - amd64
     - arm64
@@ -43,4 +42,6 @@ meta:
   minimum_dify_version: null
 created_at: 2026-02-08T22:40:58.248502-08:00
 privacy: PRIVACY.md
+repo: https://github.com/tinyfish-io/tinyfish-web-agent-integrations
+contact: support@tinyfish.ai
 verified: false

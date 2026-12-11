@@ -4,6 +4,20 @@ How we collect, use, and protect your information.
 
 Effective Date: December 14, 2025
 
+## What this Dify plugin sends and stores
+
+The TinyFish Dify plugin sends the following to TinyFish over HTTPS, and nowhere else:
+
+- **Your TinyFish API key**, in the `X-API-Key` header, to authenticate each request. Dify stores the key as an encrypted plugin credential; the plugin does not store, log or return it.
+- **Web Search** (`api.search.tinyfish.ai`): the search query and any filters you set (location, language, domains, dates, result type, page, purpose).
+- **Fetch Web Pages** (`api.fetch.tinyfish.ai`): the URLs to fetch, the output format, and the optional purpose and link options.
+- **Web Agent tools** (`agent.tinyfish.ai`): the target URL, the natural-language goal, browser profile and proxy settings, and run IDs.
+- **Client identification headers** naming the Dify plugin and its version, so TinyFish can tell plugin traffic from other API traffic.
+
+TinyFish fetches the pages and runs the browser sessions on its own servers. The content returned (search results, page text, automation results) goes back to your Dify instance. The plugin keeps no data of its own between calls and writes no logs. TinyFish processes and retains request data under the rest of this policy.
+
+## TinyFish privacy policy
+
 TinyFish Inc. ("TinyFish," "we," "us," or "our") is committed to protecting your privacy. This Privacy Policy explains how we collect, use, disclose, and safeguard your information when you use our website, products, and services (collectively, the "Services").
 
 ## Personal Information Collection
