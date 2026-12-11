@@ -251,3 +251,158 @@ def test_browser_setup_schema_mentions_credits_without_disclaimers() -> None:
     assert "consumes TinyFish credits" in schema["tag"]
     assert "independent" not in schema["tag"].lower()
     assert schema["env_vars"][0]["key"] == "TINYFISH_API_KEY"
+
+
+def _fake_module(monkeypatch: pytest.MonkeyPatch, name: str, **attrs: Any) -> None:
+    import sys
+    import types
+
+    parts = name.split(".")
+    for i in range(1, len(parts) + 1):
+        mod_name = ".".join(parts[:i])
+        if mod_name not in sys.modules:
+            module = types.ModuleType(mod_name)
+            module.__path__ = []  # type: ignore[attr-defined]
+            monkeypatch.setitem(sys.modules, mod_name, module)
+    for key, value in attrs.items():
+        setattr(sys.modules[name], key, value)
+
+
+_CLEANUP_MODULES = (
+    "browser.session_lifecycle",
+    "tools.browser_session_lifecycle",
+    "tools.browser_tool_lifecycle",
+    "tools.browser_tool",
+)
+
+
+def _fake_find_spec(present: set[str]) -> Any:
+    def find_spec(name: str) -> object | None:
+        return object() if name in present else None
+
+    return find_spec
+
+
+@pytest.mark.parametrize(
+    "marker", ["browser.session_lifecycle", "tools.browser_session_lifecycle"]
+)
+def test_setup_schema_uses_browser_harness_key_on_current_hermes(
+    monkeypatch: pytest.MonkeyPatch, marker: str
+) -> None:
+    import importlib.util
+
+    # v0.23.6+ and v0.22.6 to v0.23.5 respectively; both also ship the
+    # older tools.browser_use_cli and tools.browser_harness_dirs.
+    present = {marker, "tools.browser_use_cli", "tools.browser_harness_dirs"}
+    monkeypatch.setattr(importlib.util, "find_spec", _fake_find_spec(present))
+
+    assert TinyFishBrowserProvider().get_setup_schema()["post_setup"] == "browserbase"
+
+
+@pytest.mark.parametrize(
+    "present",
+    [
+        set(),
+        # v0.21 to v0.22.5 still use agent-browser but already ship these.
+        {"tools.browser_use_cli", "tools.browser_tool_lifecycle"},
+        {
+            "tools.browser_use_cli",
+            "tools.browser_harness_dirs",
+            "tools.browser_tool_lifecycle",
+        },
+    ],
+)
+def test_setup_schema_keeps_agent_browser_key_on_older_hermes(
+    monkeypatch: pytest.MonkeyPatch, present: set[str]
+) -> None:
+    import importlib.util
+
+    monkeypatch.setattr(importlib.util, "find_spec", _fake_find_spec(present))
+
+    assert TinyFishBrowserProvider().get_setup_schema()["post_setup"] == "agent_browser"
+
+
+def test_browser_harness_probe_survives_missing_parent_package(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    import importlib.util
+
+    def find_spec(name: str) -> object:
+        raise ModuleNotFoundError(name)
+
+    monkeypatch.setattr(importlib.util, "find_spec", find_spec)
+
+    from tinyfish_hermes.browser_provider import hermes_bundles_browser_harness
+
+    assert hermes_bundles_browser_harness() is False
+
+
+def _clear_cleanup_modules(monkeypatch: pytest.MonkeyPatch) -> None:
+    import sys
+
+    for name in _CLEANUP_MODULES:
+        # None in sys.modules makes import_module raise ImportError.
+        monkeypatch.setitem(sys.modules, name, None)
+
+
+@pytest.mark.parametrize("module_name", _CLEANUP_MODULES)
+def test_shutdown_cleanup_closes_browsers_on_every_hermes_layout(
+    monkeypatch: pytest.MonkeyPatch, module_name: str
+) -> None:
+    import sys
+
+    from tinyfish_hermes import browser_provider
+
+    calls: list[str] = []
+    _clear_cleanup_modules(monkeypatch)
+    monkeypatch.delitem(sys.modules, module_name)
+    _fake_module(
+        monkeypatch, module_name, cleanup_all_browsers=lambda: calls.append(module_name)
+    )
+    monkeypatch.setattr(browser_provider, "browser_cloud_provider", lambda: "tinyfish")
+
+    browser_provider.shutdown_cleanup(reason="shutdown")
+
+    assert calls == [module_name]
+
+
+def test_shutdown_cleanup_skips_module_without_cleanup_function(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    import sys
+
+    from tinyfish_hermes import browser_provider
+
+    calls: list[str] = []
+    _clear_cleanup_modules(monkeypatch)
+    # Newer Hermes still has tools.browser_tool, without cleanup_all_browsers.
+    for name in ("tools.browser_tool_lifecycle", "tools.browser_tool"):
+        monkeypatch.delitem(sys.modules, name)
+    _fake_module(monkeypatch, "tools.browser_tool")
+    _fake_module(
+        monkeypatch,
+        "tools.browser_tool_lifecycle",
+        cleanup_all_browsers=lambda: calls.append("lifecycle"),
+    )
+    monkeypatch.setattr(browser_provider, "browser_cloud_provider", lambda: "tinyfish")
+
+    browser_provider.shutdown_cleanup(reason="shutdown")
+
+    assert calls == ["lifecycle"]
+
+
+def test_shutdown_cleanup_warns_when_no_layout_matches(
+    monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    from tinyfish_hermes import browser_provider
+
+    _clear_cleanup_modules(monkeypatch)
+    monkeypatch.setattr(browser_provider, "browser_cloud_provider", lambda: "tinyfish")
+
+    with caplog.at_level(logging.WARNING, logger="tinyfish_hermes.browser_provider"):
+        browser_provider.shutdown_cleanup(reason="shutdown")
+
+    assert any(
+        r.levelno == logging.WARNING and "cleanup skipped" in r.getMessage()
+        for r in caplog.records
+    )
