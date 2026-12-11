@@ -121,7 +121,7 @@ Options you set in code:
 | ------------------ | -------------------------------------------------------------------------------------------- |
 | `apiKey`           | TinyFish API key. Defaults to `TINYFISH_API_KEY`.                                            |
 | `client`           | An existing `TinyFish` client from `@tiny-fish/sdk` to reuse.                                |
-| `timeoutMs`        | Most time one run may take, retries included. Default 600000, since runs can take minutes.   |
+| `timeoutMs`        | Most time one run may take, retries included. Default 600000, since runs can take minutes. Ignored when you pass your own `client`; set the timeout on that client instead. |
 | `outputSchema`     | JSON Schema for the run's `result`.                                                          |
 | `browserProfile`   | `lite` (default) or `stealth` for sites with bot protection.                                 |
 | `proxyCountryCode` | Route the browser through a proxy in this country, such as `US` or `DE`.                     |
