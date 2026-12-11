@@ -9,12 +9,16 @@ import { NodeOperationError } from 'n8n-workflow';
 
 import {
 	operationField,
+	searchFields,
+	fetchFields,
 	runFields,
 	getRunFields,
 	listRunsFields,
 } from './TinyfishDescription';
 import {
 	tinyfishApiRequest,
+	tinyfishSearch,
+	tinyfishFetch,
 	buildAutomationPayload,
 	consumeSseStream,
 } from './GenericFunctions';
@@ -23,16 +27,16 @@ const MAX_PAGINATION_ITEMS = 10_000;
 
 export class Tinyfish implements INodeType {
 	description: INodeTypeDescription = {
-		displayName: 'TinyFish Web Agent',
+		displayName: 'TinyFish',
 		name: 'tinyfish',
 		icon: 'file:tinyfish.svg',
 		group: ['output'],
 		version: 1,
 		subtitle: '={{$parameter["operation"]}}',
 		description:
-			'Extract data, fill forms, and automate multi-step browser workflows using natural language',
+			'Search the web, read any page as clean text, and run web agents that click, fill forms and extract data in a real browser',
 		defaults: {
-			name: 'TinyFish Web Agent',
+			name: 'TinyFish',
 		},
 		inputs: ['main'],
 		outputs: ['main'],
@@ -43,7 +47,14 @@ export class Tinyfish implements INodeType {
 				required: true,
 			},
 		],
-		properties: [operationField, ...runFields, ...getRunFields, ...listRunsFields],
+		properties: [
+			operationField,
+			...searchFields,
+			...fetchFields,
+			...runFields,
+			...getRunFields,
+			...listRunsFields,
+		],
 	};
 
 	async execute(this: IExecuteFunctions): Promise<INodeExecutionData[][]> {
@@ -55,7 +66,16 @@ export class Tinyfish implements INodeType {
 			try {
 				let responseData: IDataObject;
 
-				if (operation === 'runSse') {
+				if (operation === 'search' || operation === 'fetch') {
+					const rows =
+						operation === 'search'
+							? await tinyfishSearch.call(this, i)
+							: await tinyfishFetch.call(this, i);
+					for (const row of rows) {
+						returnData.push({ json: row, pairedItem: { item: i } });
+					}
+					continue;
+				} else if (operation === 'runSse') {
 					const payload = buildAutomationPayload.call(this, i);
 					responseData = await consumeSseStream.call(
 						this,

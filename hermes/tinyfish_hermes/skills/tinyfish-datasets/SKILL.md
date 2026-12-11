@@ -29,25 +29,20 @@ configured, use the `tinyfish_*` tools, not its copies.
 
 ## Creating one
 
-Two paths. **Send `prompt` or `spec`, never both** — the call is rejected otherwise.
+Plan first, then create:
 
-1. **Straight to rows.** Call `create_dataset` with `prompt` and `target_rows`. The default path.
-2. **Review the columns first**, when the user wants to see or change them: call `plan_dataset` with
-   the prompt, show the columns, apply only the edits the user asks for, then call `create_dataset`
-   with that `spec` and no `prompt`.
+1. Call `plan_dataset` with `prompt`: what the dataset should contain, in plain English, with the
+   scope the user gave (3–15,000 characters). It returns a `spec`.
+2. Show the columns only when the user asked to review them, and apply only the edits they ask for.
+3. Call `create_dataset` with that `spec` and `target_rows`.
 
 **Pass the `plan_dataset` spec through as returned.** Never write a spec by hand or rebuild one from
 memory; most rejected `create_dataset` calls are hand-built specs.
 
 | Parameter | Notes |
 |---|---|
-| `prompt` | What the dataset should contain, in plain English, with the scope the user gave. 3–15,000 characters |
-| `spec` | A spec from `plan_dataset`, optionally edited at the user's request |
-| `target_rows` | 1–250, default 100. Start with 10–20 when the user is exploring |
-
-```json
-{ "prompt": "Series A fintech startups in Europe founded since 2020, with HQ city, founders, and website", "target_rows": 20 }
-```
+| `spec` | The spec `plan_dataset` returned, edited only at the user's request. At most 10 columns, the key included; on a column refusal (`max_columns` in the error) ask the user which columns to merge or drop, then resend |
+| `target_rows` | 1–250, default 40. Start with 10–20 when the user is exploring |
 
 ```json
 { "spec": { "...": "the spec object plan_dataset returned" }, "target_rows": 20 }
