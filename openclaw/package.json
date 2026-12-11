@@ -58,6 +58,15 @@
     },
     "build": {
       "openclawVersion": "2026.12.8"
+    },
+    "install": {
+      "clawhubSpec": "clawhub:@tiny-fish/openclaw-plugin",
+      "npmSpec": "@tiny-fish/openclaw-plugin",
+      "defaultChoice": "npm",
+      "minHostVersion": ">=2026.12.8"
     }
+  },
+  "engines": {
+    "node": ">=24.16.0 <25 || >=26.1.0"
   }
 }

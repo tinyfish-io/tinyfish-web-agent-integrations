@@ -1,5 +1,4 @@
-import type { OpenClawConfig } from "openclaw/plugin-sdk/config-contracts";
-import { sha256Hex } from "openclaw/plugin-sdk/node-crypto-runtime";
+import type { OpenClawConfig } from "openclaw/plugin-sdk/plugin-entry";
 import {
   buildSearchCacheKey,
   DEFAULT_SEARCH_COUNT,
@@ -13,11 +12,12 @@ import {
   resolveSearchTimeoutSeconds,
   resolveSiteName,
   type SearchConfigRecord,
-  withTrustedWebSearchEndpoint,
+  readResponseTextWithLimit,
+  sha256Hex,
+  withTinyFishEndpoint,
   wrapWebContent,
   writeCachedSearchPayload,
-} from "openclaw/plugin-sdk/provider-web-search";
-import { readResponseWithLimit } from "openclaw/plugin-sdk/response-limit-runtime";
+} from "./tinyfish-runtime.js";
 import {
   asOptionalObjectRecord,
   isRecord,
@@ -124,10 +124,7 @@ function projectResults(payload: unknown, count: number) {
 }
 
 async function readJsonBody(res: Response, label: string): Promise<string> {
-  const bytes = await readResponseWithLimit(res, TINYFISH_SEARCH_JSON_MAX_BYTES, {
-    onOverflow: ({ maxBytes }) => new Error(`${label} response exceeds ${maxBytes} bytes`),
-  });
-  return new TextDecoder("utf-8", { fatal: true }).decode(bytes);
+  return await readResponseTextWithLimit(res, TINYFISH_SEARCH_JSON_MAX_BYTES, label);
 }
 
 async function searchTinyFishRest(params: {
@@ -138,7 +135,7 @@ async function searchTinyFishRest(params: {
   signal?: AbortSignal;
 }) {
   const headers = tinyFishHeaders(params.apiKey);
-  return await withTrustedWebSearchEndpoint(
+  return await withTinyFishEndpoint(
     {
       url: params.url.toString(),
       timeoutSeconds: params.timeoutSeconds,
@@ -204,7 +201,7 @@ async function searchTinyFishKeyless(params: {
     "X-TF-Client-Name": "openclaw",
     "X-TF-Client-Version": TINYFISH_PLUGIN_VERSION,
   };
-  const envelope = await withTrustedWebSearchEndpoint(
+  const envelope = await withTinyFishEndpoint(
     {
       url: TINYFISH_MCP_ENDPOINT,
       timeoutSeconds: params.timeoutSeconds,

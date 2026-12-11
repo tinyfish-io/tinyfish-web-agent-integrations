@@ -1,12 +1,12 @@
-import type { OpenClawConfig } from "openclaw/plugin-sdk/config-contracts";
-import { readProviderJsonObjectResponse } from "openclaw/plugin-sdk/provider-http";
+import type { OpenClawConfig } from "openclaw/plugin-sdk/plugin-entry";
 import {
   markdownToText,
   resolvePositiveTimeoutSeconds,
   truncateText,
-  withStrictWebToolsEndpoint,
+  readJsonObjectResponse,
+  withTinyFishEndpoint,
   wrapExternalContent,
-} from "openclaw/plugin-sdk/provider-web-fetch";
+} from "./tinyfish-runtime.js";
 import { isRecord } from "openclaw/plugin-sdk/string-coerce-runtime";
 import {
   missingTinyFishApiKeyMessage,
@@ -85,7 +85,7 @@ export async function runTinyFishFetch(params: {
       : undefined;
 
   const headers = { ...tinyFishHeaders(apiKey), "Content-Type": "application/json" };
-  const data = await withStrictWebToolsEndpoint(
+  const data = await withTinyFishEndpoint(
     {
       url: TINYFISH_FETCH_ENDPOINT,
       timeoutSeconds: Math.ceil(perUrlTimeoutMs / 1000) + REQUEST_OVERHEAD_SECONDS,
@@ -101,7 +101,7 @@ export async function runTinyFishFetch(params: {
         }),
       },
     },
-    async ({ response }) => {
+    async (response) => {
       if (!response.ok) {
         throw await tinyFishHttpError({
           service: "Fetch",
@@ -110,9 +110,7 @@ export async function runTinyFishFetch(params: {
           ...(params.signal ? { signal: params.signal } : {}),
         });
       }
-      return await readProviderJsonObjectResponse(response, "TinyFish fetch failed", {
-        maxBytes: FETCH_RESPONSE_MAX_BYTES,
-      });
+      return await readJsonObjectResponse(response, "TinyFish fetch failed", FETCH_RESPONSE_MAX_BYTES);
     },
   );
 

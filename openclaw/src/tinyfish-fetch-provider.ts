@@ -1,10 +1,10 @@
-import { ensureRecord } from "openclaw/plugin-sdk/collection-input-runtime";
 import { createLazyRuntimeModule } from "openclaw/plugin-sdk/lazy-runtime";
-import { readPositiveIntegerParam } from "openclaw/plugin-sdk/param-readers";
 import {
   enablePluginInConfig,
+  ensureRecord,
+  setPluginScopeApiKey,
   type WebFetchProviderPlugin,
-} from "openclaw/plugin-sdk/provider-web-fetch-contract";
+} from "./tinyfish-runtime.js";
 import {
   readConfiguredTinyFishApiKey,
   TINYFISH_API_KEY_ENV_VAR,
@@ -44,24 +44,25 @@ export function createTinyFishWebFetchProvider(): WebFetchProviderPlugin {
       const value = readConfiguredTinyFishApiKey(config, "webSearch");
       return value === undefined ? undefined : { path: TINYFISH_SEARCH_CREDENTIAL_PATH, value };
     },
-    setConfiguredCredentialValue: (configTarget, value) => {
-      const entries = ((configTarget.plugins ??= {}).entries ??= {});
-      const pluginConfig = ((entries[TINYFISH_PLUGIN_ID] ??= {}).config ??= {});
-      ensureRecord(pluginConfig, "webFetch").apiKey = value;
-    },
+    setConfiguredCredentialValue: (configTarget, value) =>
+      setPluginScopeApiKey(configTarget, TINYFISH_PLUGIN_ID, "webFetch", value),
     applySelectionConfig: (config) => enablePluginInConfig(config, TINYFISH_PLUGIN_ID).config,
     createTool: ({ config }) => ({
       description: "Fetch a page with TinyFish, rendering JavaScript when the page needs it.",
       parameters: {},
       execute: async (args, executionContext) => {
         executionContext?.signal?.throwIfAborted();
+        const sourceMaxChars = (executionContext as { sourceMaxChars?: unknown } | undefined)
+          ?.sourceMaxChars;
         const { runTinyFishFetch } = await loadFetchClient();
         return await runTinyFishFetch({
           cfg: config,
           url: typeof args.url === "string" ? args.url : "",
           extractMode: args.extractMode === "text" ? "text" : "markdown",
-          maxChars: readPositiveIntegerParam(args, "maxChars"),
-          sourceMaxChars: executionContext?.sourceMaxChars,
+          ...(typeof args.maxChars === "number" && args.maxChars > 0
+            ? { maxChars: Math.floor(args.maxChars) }
+            : {}),
+          ...(typeof sourceMaxChars === "number" && sourceMaxChars > 0 ? { sourceMaxChars } : {}),
           ...(executionContext?.signal ? { signal: executionContext.signal } : {}),
         });
       },

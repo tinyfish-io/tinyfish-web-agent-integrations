@@ -3,12 +3,12 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const calls: Array<{ url: string; init: RequestInit }> = [];
 let nextResponse: () => Response = () => new Response("{}");
 
-vi.mock("openclaw/plugin-sdk/provider-web-search", async (importOriginal) => {
-  const actual = await importOriginal<typeof import("openclaw/plugin-sdk/provider-web-search")>();
+vi.mock("./tinyfish-runtime.js", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("./tinyfish-runtime.js")>();
   return {
     ...actual,
     readCachedSearchPayload: () => undefined,
-    withTrustedWebSearchEndpoint: async (
+    withTinyFishEndpoint: async (
       params: { url: string; init: RequestInit },
       run: (response: Response) => Promise<unknown>,
     ) => {

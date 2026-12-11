@@ -1,10 +1,11 @@
 import { createLazyRuntimeModule } from "openclaw/plugin-sdk/lazy-runtime";
 import {
-  createWebSearchProviderContractFields,
   enablePluginInConfig,
+  ensureRecord,
+  setPluginScopeApiKey,
   WEB_SEARCH_QUERY_COUNT_PROPERTIES,
   type WebSearchProviderPlugin,
-} from "openclaw/plugin-sdk/provider-web-search-contract";
+} from "./tinyfish-runtime.js";
 import {
   readConfiguredTinyFishApiKey,
   TINYFISH_API_KEY_ENV_VAR,
@@ -70,6 +71,22 @@ const TinyFishSearchSchema = {
   additionalProperties: false,
 } satisfies Record<string, unknown>;
 
+function scopedCredentialFields(
+  scopeId: string,
+): Pick<WebSearchProviderPlugin, "getCredentialValue" | "setCredentialValue"> {
+  return {
+    getCredentialValue: (searchConfig) => {
+      const scoped = searchConfig?.[scopeId];
+      return scoped && typeof scoped === "object" && !Array.isArray(scoped)
+        ? (scoped as { apiKey?: unknown }).apiKey
+        : undefined;
+    },
+    setCredentialValue: (searchConfigTarget, value) => {
+      ensureRecord(searchConfigTarget, scopeId).apiKey = value;
+    },
+  };
+}
+
 export function createTinyFishWebSearchProvider(): WebSearchProviderPlugin {
   return {
     id: TINYFISH_PLUGIN_ID,
@@ -83,11 +100,11 @@ export function createTinyFishWebSearchProvider(): WebSearchProviderPlugin {
     signupUrl: TINYFISH_SIGNUP_URL,
     docsUrl: TINYFISH_DOCS_URL,
     credentialPath: TINYFISH_SEARCH_CREDENTIAL_PATH,
-    ...createWebSearchProviderContractFields({
-      credentialPath: TINYFISH_SEARCH_CREDENTIAL_PATH,
-      searchCredential: { type: "scoped", scopeId: TINYFISH_PLUGIN_ID },
-      configuredCredential: { pluginId: TINYFISH_PLUGIN_ID },
-    }),
+    inactiveSecretPaths: [TINYFISH_SEARCH_CREDENTIAL_PATH],
+    ...scopedCredentialFields(TINYFISH_PLUGIN_ID),
+    getConfiguredCredentialValue: (config) => readConfiguredTinyFishApiKey(config, "webSearch"),
+    setConfiguredCredentialValue: (configTarget, value) =>
+      setPluginScopeApiKey(configTarget, TINYFISH_PLUGIN_ID, "webSearch", value),
     applySelectionConfig: (config) => {
       const enabled = enablePluginInConfig(config, TINYFISH_PLUGIN_ID);
       if (!enabled.enabled || enabled.config.tools?.web?.fetch?.provider) {
@@ -133,11 +150,8 @@ export function createTinyFishFreeWebSearchProvider(): WebSearchProviderPlugin {
     signupUrl: TINYFISH_SIGNUP_URL,
     docsUrl: TINYFISH_DOCS_URL,
     credentialPath: "",
-    ...createWebSearchProviderContractFields({
-      credentialPath: "",
-      searchCredential: { type: "scoped", scopeId: TINYFISH_FREE_PROVIDER_ID },
-      selectionPluginId: TINYFISH_PLUGIN_ID,
-    }),
+    ...scopedCredentialFields(TINYFISH_FREE_PROVIDER_ID),
+    applySelectionConfig: (config) => enablePluginInConfig(config, TINYFISH_PLUGIN_ID).config,
     createTool: (ctx) => ({
       description:
         "Search the web with TinyFish's free tier (no API key). Returns ranked results with titles, snippets and URLs. Supports domain filters, date filters, and news or research-paper results.",

@@ -120,8 +120,13 @@ jobs:
           openclaw plugins inspect tinyfish --runtime --json > /tmp/runtime.json
           jq -e '.plugin.toolNames == ["tinyfish_agent", "tinyfish_agent_status"]' /tmp/runtime.json
           jq -e '[.typedHooks[].name] == ["before_tool_call"]' /tmp/runtime.json
-          # No deprecated SDK imports and no load diagnostics.
-          jq -e '(.compatibility | length == 0) and (.diagnostics | length == 0)' /tmp/runtime.json
+          jq -e '.diagnostics | length == 0' /tmp/runtime.json
+          # Only typed public SDK subpaths: private host-runtime modules ship without types and can change.
+          ! grep -rnE 'openclaw/plugin-sdk/(provider-|response-limit|node-crypto|collection-input)' openclaw/src openclaw/index.ts
+          mkdir -p "$RUNNER_TEMP/unpacked"
+          tar xzf "$(ls "$RUNNER_TEMP"/tiny-fish-openclaw-plugin-*.tgz)" -C "$RUNNER_TEMP/unpacked"
+          openclaw plugins lint --root "$RUNNER_TEMP/unpacked/package" | tee /tmp/lint.txt
+          grep -q ' 0 runtime compatibility warnings' /tmp/lint.txt
 
   # Real Search and Fetch calls (both free). Same key source as hermes-ci.yml; fork PRs
   # cannot assume the role, so they stop at the keyless install job above.

@@ -1,13 +1,11 @@
-import type { OpenClawConfig } from "openclaw/plugin-sdk/config-contracts";
+import type { OpenClawConfig } from "openclaw/plugin-sdk/plugin-entry";
 import {
-  ProviderHttpError,
-  readProviderJsonObjectResponse,
-} from "openclaw/plugin-sdk/provider-http";
-import {
+  readJsonObjectResponse,
+  TinyFishApiError,
   truncateText,
-  withStrictWebToolsEndpoint,
+  withTinyFishEndpoint,
   wrapExternalContent,
-} from "openclaw/plugin-sdk/provider-web-fetch";
+} from "./tinyfish-runtime.js";
 import { isRecord } from "openclaw/plugin-sdk/string-coerce-runtime";
 import {
   missingTinyFishApiKeyMessage,
@@ -60,7 +58,7 @@ async function agentRequest(params: {
     ...tinyFishHeaders(params.apiKey),
     ...(params.body ? { "Content-Type": "application/json" } : {}),
   };
-  return await withStrictWebToolsEndpoint(
+  return await withTinyFishEndpoint(
     {
       url: `${TINYFISH_AGENT_ORIGIN}${params.path}`,
       timeoutSeconds: REQUEST_TIMEOUT_SECONDS,
@@ -71,7 +69,7 @@ async function agentRequest(params: {
         ...(params.body ? { body: JSON.stringify(params.body) } : {}),
       },
     },
-    async ({ response }) => {
+    async (response) => {
       if (!response.ok) {
         throw await tinyFishHttpError({
           service: "Agent",
@@ -80,9 +78,7 @@ async function agentRequest(params: {
           ...(params.signal ? { signal: params.signal } : {}),
         });
       }
-      return await readProviderJsonObjectResponse(response, "TinyFish Agent failed", {
-        maxBytes: RESPONSE_MAX_BYTES,
-      });
+      return await readJsonObjectResponse(response, "TinyFish Agent failed", RESPONSE_MAX_BYTES);
     },
   );
 }
@@ -250,7 +246,7 @@ async function startRun(
   try {
     return await agentRequest(request);
   } catch (error) {
-    if (error instanceof ProviderHttpError) {
+    if (error instanceof TinyFishApiError) {
       throw error;
     }
     throw new Error(

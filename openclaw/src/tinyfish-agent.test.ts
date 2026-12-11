@@ -4,13 +4,13 @@ type Call = { url: string; method: string; body?: Record<string, unknown>; heade
 const calls: Call[] = [];
 let replies: Array<() => Response> = [];
 
-vi.mock("openclaw/plugin-sdk/provider-web-fetch", async (importOriginal) => {
-  const actual = await importOriginal<typeof import("openclaw/plugin-sdk/provider-web-fetch")>();
+vi.mock("./tinyfish-runtime.js", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("./tinyfish-runtime.js")>();
   return {
     ...actual,
-    withStrictWebToolsEndpoint: async (
+    withTinyFishEndpoint: async (
       params: { url: string; init: RequestInit },
-      run: (result: { response: Response; finalUrl: string }) => Promise<unknown>,
+      run: (response: Response) => Promise<unknown>,
     ) => {
       calls.push({
         url: params.url,
@@ -20,7 +20,7 @@ vi.mock("openclaw/plugin-sdk/provider-web-fetch", async (importOriginal) => {
       });
       const next = replies.shift();
       if (!next) throw new Error(`unexpected request ${params.url}`);
-      return run({ response: next(), finalUrl: params.url });
+      return run(next());
     },
   };
 });

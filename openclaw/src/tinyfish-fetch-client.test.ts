@@ -3,16 +3,16 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const calls: Array<{ url: string; init: RequestInit }> = [];
 let nextResponse: () => Response = () => new Response("{}");
 
-vi.mock("openclaw/plugin-sdk/provider-web-fetch", async (importOriginal) => {
-  const actual = await importOriginal<typeof import("openclaw/plugin-sdk/provider-web-fetch")>();
+vi.mock("./tinyfish-runtime.js", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("./tinyfish-runtime.js")>();
   return {
     ...actual,
-    withStrictWebToolsEndpoint: async (
+    withTinyFishEndpoint: async (
       params: { url: string; init: RequestInit },
-      run: (result: { response: Response; finalUrl: string }) => Promise<unknown>,
+      run: (response: Response) => Promise<unknown>,
     ) => {
       calls.push({ url: params.url, init: params.init });
-      return run({ response: nextResponse(), finalUrl: params.url });
+      return run(nextResponse());
     },
   };
 });
