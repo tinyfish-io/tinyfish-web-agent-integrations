@@ -1,0 +1,72 @@
+{
+  "name": "@tiny-fish/openclaw-plugin",
+  "version": "0.1.0",
+  "description": "TinyFish for OpenClaw: web search, page fetching and web agents. Puts TinyFish behind web_search and web_fetch, and adds a tinyfish_agent tool for tasks on live sites.",
+  "license": "MIT",
+  "type": "module",
+  "homepage": "https://docs.tinyfish.ai",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/tinyfish-io/tinyfish-web-agent-integrations.git",
+    "directory": "openclaw"
+  },
+  "author": {
+    "name": "TinyFish",
+    "email": "support@tinyfish.io",
+    "url": "https://tinyfish.ai"
+  },
+  "keywords": [
+    "openclaw",
+    "openclaw-plugin",
+    "tinyfish",
+    "web-search",
+    "web-fetch",
+    "web-agent",
+    "browser-automation",
+    "ai-agent"
+  ],
+  "files": [
+    "dist",
+    "openclaw.plugin.json",
+    "README.md",
+    "LICENSE"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "vitest run",
+    "prepack": "npm run build"
+  },
+  "peerDependencies": {
+    "openclaw": ">=2026.12.8"
+  },
+  "devDependencies": {
+    "@types/node": "^24.19.5",
+    "openclaw": "2026.12.8",
+    "typescript": "^5.9.3",
+    "vitest": "^4.0.0"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "openclaw": {
+    "extensions": [
+      "./dist/index.js"
+    ],
+    "compat": {
+      "pluginApi": ">=2026.12.8"
+    },
+    "build": {
+      "openclawVersion": "2026.12.8"
+    },
+    "install": {
+      "clawhubSpec": "clawhub:@tiny-fish/openclaw-plugin",
+      "npmSpec": "@tiny-fish/openclaw-plugin",
+      "defaultChoice": "npm",
+      "minHostVersion": ">=2026.12.8"
+    }
+  },
+  "engines": {
+    "node": ">=24.16.0 <25 || >=26.1.0"
+  }
+}

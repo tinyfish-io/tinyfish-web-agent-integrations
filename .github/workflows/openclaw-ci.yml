@@ -1,0 +1,182 @@
+name: OpenClaw CI
+
+on:
+  pull_request:
+    paths:
+      - ".github/workflows/openclaw-ci.yml"
+      - "openclaw/**"
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/openclaw-ci.yml"
+      - "openclaw/**"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.head_ref || github.run_id }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    defaults:
+      run:
+        working-directory: openclaw
+
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: "24"
+          cache: "npm"
+          cache-dependency-path: openclaw/package-lock.json
+
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm test
+
+      # Renovate bumps only the devDependency; CI installs build.openclawVersion globally.
+      - name: OpenClaw versions agree
+        run: |
+          set -euo pipefail
+          dev=$(jq -re '.devDependencies.openclaw' package.json)
+          build=$(jq -re '.openclaw.build.openclawVersion' package.json)
+          echo "devDependencies.openclaw=$dev build.openclawVersion=$build"
+          [ "$dev" = "$build" ]
+
+      # A dropped `files` entry still publishes; OpenClaw then fails to load the plugin.
+      - name: Tarball carries every entry point
+        run: |
+          npm pack --dry-run --json > /tmp/pack.json
+          node -e "
+            const [pack] = require('/tmp/pack.json');
+            const paths = new Set(pack.files.map((f) => f.path));
+            const required = [
+              'README.md',
+              'LICENSE',
+              'openclaw.plugin.json',
+              ...require('./package.json').openclaw.extensions.map((p) => p.replace(/^\.\//, '')),
+            ];
+            const missing = required.filter((p) => !paths.has(p));
+            if (missing.length) {
+              console.error('Missing from tarball:\n  ' + missing.join('\n  '));
+              process.exit(1);
+            }
+            const leaked = [...paths].filter((p) => p.endsWith('.test.js') || p.startsWith('src/'));
+            if (leaked.length) {
+              console.error('Sources or tests must not ship: ' + leaked.join(', '));
+              process.exit(1);
+            }
+            console.log('Tarball OK: ' + pack.files.length + ' files');
+          "
+
+  install:
+    name: OpenClaw loads the plugin
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: "24"
+
+      - name: Pack the plugin
+        working-directory: openclaw
+        run: |
+          npm ci
+          npm pack --pack-destination "$RUNNER_TEMP"
+
+      # Installs the tarball the way a user installs a package, into a throwaway
+      # OpenClaw home, and asserts both providers register. No key, no network calls to us.
+      - name: Install into OpenClaw and assert the providers
+        run: |
+          set -euo pipefail
+          OPENCLAW_VERSION=$(jq -re '.openclaw.build.openclawVersion' openclaw/package.json)
+          npm i -g "openclaw@${OPENCLAW_VERSION}"
+          export HOME="$RUNNER_TEMP/openclaw-home"
+          mkdir -p "$HOME"
+          openclaw plugins install "npm-pack:$(ls "$RUNNER_TEMP"/tiny-fish-openclaw-plugin-*.tgz)" \
+            --force --accept-capabilities
+          openclaw plugins inspect tinyfish | tee /tmp/inspect.txt
+          grep -q "web-search: tinyfish" /tmp/inspect.txt
+          grep -q "web-fetch: tinyfish" /tmp/inspect.txt
+          openclaw infer web providers > /tmp/providers.json
+          jq -e '[.search[], .fetch[]] | map(select(.id == "tinyfish")) | length == 2' /tmp/providers.json
+          jq -e '.search | map(select(.id == "tinyfish-free" and .configured)) | length == 1' /tmp/providers.json
+          # Free search needs no key, so it runs for fork PRs too.
+          openclaw infer web search --provider tinyfish-free --query "openclaw" --json \
+            | jq -e '.ok and (.outputs[0].result.results | length > 0)'
+          openclaw plugins inspect tinyfish --runtime --json > /tmp/runtime.json
+          jq -e '.plugin.toolNames == ["tinyfish_agent", "tinyfish_agent_status"]' /tmp/runtime.json
+          jq -e '[.typedHooks[].name] == ["before_tool_call"]' /tmp/runtime.json
+          jq -e '.diagnostics | length == 0' /tmp/runtime.json
+          # Only typed public SDK subpaths: private host-runtime modules ship without types and can change.
+          ! grep -rnE 'openclaw/plugin-sdk/(provider-|response-limit|node-crypto|collection-input)' openclaw/src openclaw/index.ts
+          mkdir -p "$RUNNER_TEMP/unpacked"
+          tar xzf "$(ls "$RUNNER_TEMP"/tiny-fish-openclaw-plugin-*.tgz)" -C "$RUNNER_TEMP/unpacked"
+          openclaw plugins lint --root "$RUNNER_TEMP/unpacked/package" | tee /tmp/lint.txt
+          grep -q ' 0 runtime compatibility warnings' /tmp/lint.txt
+
+  # Real Search and Fetch calls (both free). Same key source as hermes-ci.yml; fork PRs
+  # cannot assume the role, so they stop at the keyless install job above.
+  live:
+    name: Live search and fetch
+    if: github.event_name == 'push' || github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      id-token: write
+
+    steps:
+      # Pinned by SHA: this job reads TINYFISH_API_KEY.
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5.0.0
+        with:
+          node-version: "24"
+
+      - name: Install the packed plugin into OpenClaw
+        run: |
+          set -euo pipefail
+          (cd openclaw && npm ci && npm pack --pack-destination "$RUNNER_TEMP")
+          npm i -g "openclaw@$(jq -re '.openclaw.build.openclawVersion' openclaw/package.json)"
+          export HOME="$RUNNER_TEMP/openclaw-home"
+          mkdir -p "$HOME"
+          openclaw plugins install "npm-pack:$(ls "$RUNNER_TEMP"/tiny-fish-openclaw-plugin-*.tgz)" \
+            --force --accept-capabilities
+
+      - uses: aws-actions/configure-aws-credentials@e1253824e5c10ff9df46874f81ed3ec929e19cfd # v6.3.0
+        with:
+          role-to-assume: arn:aws:iam::722222646194:role/ih-tf-tinyfish-web-agent-integrations-github
+          aws-region: us-west-1
+
+      - name: Read TinyFish API key
+        run: |
+          set -euo pipefail
+          key=$(aws secretsmanager get-secret-value --secret-id INTEGRATIONS_TINYFISH_API_KEY --query SecretString --output text)
+          echo "::add-mask::$key"
+          echo "TINYFISH_API_KEY=$key" >> "$GITHUB_ENV"
+
+      - name: Search and fetch through OpenClaw
+        run: |
+          set -euo pipefail
+          export HOME="$RUNNER_TEMP/openclaw-home"
+          # No --provider: the key alone must make TinyFish the search provider.
+          openclaw infer web search --query "openclaw" --json \
+            | jq -e '.ok and .provider == "tinyfish" and (.outputs[0].result.results | length > 0)'
+          openclaw infer web fetch --provider tinyfish --url "https://docs.tinyfish.ai" --json \
+            | jq -e '.ok and (.outputs[0].result.text | length > 200)'

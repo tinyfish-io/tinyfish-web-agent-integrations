@@ -1,0 +1,209 @@
+{
+  "id": "tinyfish",
+  "name": "TinyFish",
+  "description": "Web search (free tier included), page fetching and web agents for OpenClaw, powered by TinyFish",
+  "categories": [
+    "web"
+  ],
+  "activation": {
+    "onStartup": false
+  },
+  "setup": {
+    "providers": [
+      {
+        "id": "tinyfish",
+        "envVars": [
+          "TINYFISH_API_KEY"
+        ]
+      }
+    ]
+  },
+  "uiHints": {
+    "webSearch.apiKey": {
+      "label": "TinyFish API Key",
+      "help": "TinyFish API key for web search (fallback: TINYFISH_API_KEY env var). Create one at https://agent.tinyfish.ai/api-keys?source=openclaw.",
+      "sensitive": true
+    },
+    "webFetch.apiKey": {
+      "label": "TinyFish API Key (fetch)",
+      "help": "TinyFish API key for web fetch. Defaults to the web search key, then the TINYFISH_API_KEY env var.",
+      "sensitive": true
+    },
+    "webFetch.timeoutSeconds": {
+      "label": "Fetch timeout (seconds)",
+      "help": "How long TinyFish may spend on one page, including browser rendering. Default 60, at most 110."
+    },
+    "webFetch.cacheTtlSeconds": {
+      "label": "Fetch cache age (seconds)",
+      "help": "Oldest cached copy TinyFish may return. 0 prefers a live fetch. Default: TinyFish's own cache policy."
+    },
+    "webAgent.apiKey": {
+      "label": "TinyFish API Key (web agent)",
+      "help": "TinyFish API key for tinyfish_agent. Defaults to the search or fetch key, then the TINYFISH_API_KEY env var.",
+      "sensitive": true
+    },
+    "webAgent.approval": {
+      "label": "Web agent approval",
+      "help": "\"signed-in\" (default) asks before runs that use a saved browser profile, since those act as you. \"ask\" asks before every run. \"allow\" never asks."
+    },
+    "webAgent.maxWaitSeconds": {
+      "label": "Web agent wait (seconds)",
+      "help": "How long tinyfish_agent waits for a run before handing back its run id. Default 300, at most 900."
+    }
+  },
+  "contracts": {
+    "webSearchProviders": [
+      "tinyfish",
+      "tinyfish-free"
+    ],
+    "webFetchProviders": [
+      "tinyfish"
+    ],
+    "tools": [
+      "tinyfish_agent",
+      "tinyfish_agent_status"
+    ]
+  },
+  "configGroups": [
+    {
+      "id": "web-search",
+      "title": "Web search",
+      "order": 10,
+      "properties": [
+        "webSearch"
+      ]
+    },
+    {
+      "id": "web-fetch",
+      "title": "Web fetch",
+      "order": 20,
+      "properties": [
+        "webFetch"
+      ]
+    },
+    {
+      "id": "web-agent",
+      "title": "Web agent",
+      "order": 30,
+      "properties": [
+        "webAgent"
+      ]
+    }
+  ],
+  "configSchema": {
+    "type": "object",
+    "additionalProperties": false,
+    "properties": {
+      "webSearch": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "apiKey": {
+            "type": [
+              "string",
+              "object"
+            ]
+          }
+        }
+      },
+      "webFetch": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "apiKey": {
+            "type": [
+              "string",
+              "object"
+            ]
+          },
+          "timeoutSeconds": {
+            "type": "number"
+          },
+          "cacheTtlSeconds": {
+            "type": "number"
+          }
+        }
+      },
+      "webAgent": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "apiKey": {
+            "type": [
+              "string",
+              "object"
+            ]
+          },
+          "approval": {
+            "type": "string",
+            "enum": [
+              "signed-in",
+              "ask",
+              "allow"
+            ]
+          },
+          "maxWaitSeconds": {
+            "type": "number"
+          }
+        }
+      }
+    }
+  },
+  "recommendedPrompts": [
+    "Search the web with TinyFish and cite the primary sources.",
+    "Read this JavaScript-heavy docs page with TinyFish and summarize it.",
+    "Use the TinyFish web agent to check this site's pricing page and return the plans as a table."
+  ],
+  "toolMetadata": {
+    "tinyfish_agent": {
+      "profiles": [
+        "coding",
+        "messaging",
+        "full"
+      ],
+      "sideEffecting": true
+    },
+    "tinyfish_agent_status": {
+      "profiles": [
+        "coding",
+        "messaging",
+        "full"
+      ]
+    }
+  },
+  "configContracts": {
+    "secretInputs": {
+      "paths": [
+        {
+          "path": "webAgent.apiKey",
+          "expected": "string",
+          "ownerKind": "capability"
+        }
+      ]
+    }
+  },
+  "mcpServers": {
+    "tinyfish": {
+      "transport": "streamable-http",
+      "url": "https://agent.tinyfish.ai/mcp",
+      "auth": "oauth",
+      "toolFilter": {
+        "include": [
+          "list_profiles",
+          "start_profile_setup_session",
+          "save_profile_setup_session",
+          "cancel_profile_setup_session",
+          "run_deep_research_async",
+          "get_deep_research",
+          "create_monitor",
+          "list_monitors",
+          "get_monitor",
+          "pause_monitor",
+          "resume_monitor",
+          "cancel_monitor",
+          "get_wallet"
+        ]
+      }
+    }
+  }
+}
