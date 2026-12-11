@@ -1,12 +1,18 @@
-# TinyFish Web Agent Node for n8n
+# TinyFish Node for n8n
 
 ## Overview
 
-[TinyFish Web Agent](https://docs.tinyfish.ai/) enables enterprises, builders, and developers to deploy AI agents that navigate real sites, complete real workflows across authenticated systems and dynamic interfaces, and return structured operational intelligence - through our visual platform or API. At scale. Reliably.
+The [TinyFish](https://docs.tinyfish.ai/) node gives n8n workflows and AI agents three ways to work with the web:
+
+- **Search:** search the web and get ranked results with title, URL and snippet.
+- **Fetch:** read up to 10 pages at once as clean markdown, HTML or JSON. Pages are rendered in a real browser, so JavaScript pages work.
+- **Web Agent:** describe a goal in plain language and an agent clicks, fills forms and extracts data on the live site.
+
+One API key covers all three.
 
 ## Configuration
 
-### 1. Install TinyFish Web Agent Node
+### 1. Install the TinyFish Node
 
 In your n8n instance, go to **Settings > Community Nodes** and install:
 
@@ -20,22 +26,28 @@ Or install via npm in a self-hosted instance:
 npm install n8n-nodes-tinyfish
 ```
 
-### 2. Create a TinyFish Web Agent API Key
+### 2. Create a TinyFish API Key
 
 Visit [TinyFish Dashboard](https://agent.tinyfish.ai/api-keys) and generate your API key.
 
-### 3. Authorize TinyFish Web Agent
+### 3. Authorize TinyFish
 
-Add the **TinyFish Web Agent** node to a workflow, click the **Credential** dropdown, and select **Create New Credential**. Paste your API key and click **Save**.
+Add the **TinyFish** node to a workflow, click the **Credential** dropdown, and select **Create New Credential**. Paste your API key and click **Save**.
 
 ![Credentials](https://raw.githubusercontent.com/tinyfish-io/tinyfish-web-agent-integrations/main/n8n/_assets/credentials.png)
 
 ## Workflow Usage
 
-Integrate TinyFish Web Agent into your pipeline by following these steps:
+### Search and Fetch
 
-1. Add the **TinyFish Web Agent** node to your workflow.
-2. Select an operation and fill in the **URL** and **Goal** fields.
+1. Add the **TinyFish** node and choose **Search**. Enter a **Query**. Under **Options** you can limit or exclude domains, and set a language, a location or a results page.
+2. The node outputs one item per result (`title`, `url`, `snippet`, `site_name`, and `date` when known).
+3. To read the pages, add a second **TinyFish** node with **Fetch** and set **URLs** to `{{ $json.url }}`. It outputs one item per page with `title` and `text`. A page that can't be read comes out with `success: false` and the reason, so one bad URL doesn't stop the workflow.
+
+### Web Agent
+
+1. Add the **TinyFish** node to your workflow.
+2. Select a **Run** operation and fill in the **URL** and **Goal** fields.
 3. Run the workflow to extract any information from a web page.
 
 <p align="center">
@@ -67,12 +79,15 @@ The structured output can be piped into downstream n8n nodes — split the resul
 
 ## Agent Usage
 
-This node is compatible with n8n's AI Agent via `usableAsTool`. Give your agent the ability to browse the live web, extract data, and act on it.
+This node is compatible with n8n's AI Agent via `usableAsTool`. Give your agent the ability to search the web, read pages, and act on live sites.
 
-1. Add the **TinyFish Web Agent** node to your workflow as a tool.
-2. Prompt the Agent to perform web automations using natural language. The Agent will fill in the URL and Goal automatically.
+1. Add the **TinyFish** node to your workflow as a tool, once per operation you want the agent to have (for example one Search tool and one Fetch tool).
+2. Prompt the Agent in natural language. The Agent fills in the query, URLs, or URL and goal.
 
 **Example prompts:**
+
+- `"Search for the latest n8n release notes and summarize what changed"`
+- `"Read https://example.com/pricing and list the plans"`
 
 - `"Extract the blog post titles and authors from https://example.com/blog"`
 - `"Go to https://example.com/pricing and extract all plan names and prices"`
@@ -82,6 +97,8 @@ This node is compatible with n8n's AI Agent via `usableAsTool`. Give your agent 
 
 | Operation | Description |
 |---|---|
+| **Search** | Search the web. One output item per result. Options: Include Domains, Exclude Domains, Language, Location, Page. |
+| **Fetch** | Read up to 10 URLs per request (more are sent in batches) as Markdown, HTML or JSON, optionally with the links and image links on each page. One output item per page. |
 | **Run (SSE Streaming)** | Execute automation with real-time streaming and return the final result. Recommended for most use cases. |
 | **Run (Sync)** | Execute automation and wait for the complete result in a single response. |
 | **Run (Async)** | Start automation and return a run ID immediately. Use with **Get Run** to poll for results. Best for batch processing multiple URLs in parallel. |
@@ -90,14 +107,13 @@ This node is compatible with n8n's AI Agent via `usableAsTool`. Give your agent 
 
 ## Options
 
-All run operations support the following optional settings under **Add Option**:
+All Run operations support the following optional settings under **Add Option**:
 
 | Option | Default | Description |
 |---|---|---|
 | **Browser Profile** | `Lite` | Choose between `Lite` (fast, for standard sites) and `Stealth` (anti-detection mode for sites protected by Cloudflare, DataDome, CAPTCHAs, etc.). Start with Lite and switch to Stealth if you get blocked or see access denied errors. |
 | **Enable Proxy** | Off | Route the browser through a geographic proxy. Recommended when using Stealth mode on geo-restricted or bot-protected sites. Available countries: US, GB, CA, DE, FR, JP, AU. |
 | **Proxy Country** | US | Select the geographic location for the proxy. Only shown when Enable Proxy is turned on. Choose the country closest to the target site's expected region for best results. |
-| **Timeout** | 300s | Maximum time to wait for the automation to complete (30–600 seconds). Most tasks complete within 60–120 seconds. Increase for complex multi-step workflows like pagination or form filling. |
 
 ## Use Cases
 
@@ -107,7 +123,7 @@ All run operations support the following optional settings under **Add Option**:
 
 ## Contributing
 
-We love getting contributions! To get started, here's how to set up development for the TinyFish Web Agent n8n Node:
+We love getting contributions! To get started, here's how to set up development for the TinyFish n8n node:
 
 ### 1. Fork this repository
 
@@ -145,7 +161,13 @@ Restart n8n to load the node.
 
 ### 6. Ensure the node works
 
-Rebuild and restart n8n after each change:
+Run the tests, which build the node first:
+
+```shell
+npm test
+```
+
+Then rebuild and restart n8n to try your change in a workflow:
 
 ```shell
 npm run build

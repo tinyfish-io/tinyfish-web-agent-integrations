@@ -4,8 +4,24 @@ export const operationField: INodeProperties = {
 	displayName: 'Operation',
 	name: 'operation',
 	type: 'options',
+	// Stays runSse: n8n does not save a parameter left at its default, so a new
+	// default would change existing workflows.
 	default: 'runSse',
 	options: [
+		{
+			name: 'Search',
+			value: 'search',
+			action: 'Search the web',
+			description:
+				'Search the web and get ranked results with title, URL and snippet. One output item per result. Free tier available.',
+		},
+		{
+			name: 'Fetch',
+			value: 'fetch',
+			action: 'Fetch page content',
+			description:
+				'Read up to 10 URLs at once, rendered in a real browser so JavaScript pages work, and get clean markdown, HTML or JSON. One output item per page.',
+		},
 		{
 			name: 'Run (SSE Streaming)',
 			value: 'runSse',
@@ -39,6 +55,135 @@ export const operationField: INodeProperties = {
 		},
 	],
 };
+
+export const searchFields: INodeProperties[] = [
+	{
+		displayName: 'Query',
+		name: 'query',
+		type: 'string',
+		default: '',
+		required: true,
+		placeholder: 'best open source vector databases 2026',
+		description: 'What to search the web for',
+		displayOptions: {
+			show: {
+				operation: ['search'],
+			},
+		},
+	},
+	{
+		displayName: 'Options',
+		name: 'searchOptions',
+		type: 'collection',
+		placeholder: 'Add Option',
+		default: {},
+		displayOptions: {
+			show: {
+				operation: ['search'],
+			},
+		},
+		options: [
+			{
+				displayName: 'Exclude Domains',
+				name: 'excludeDomains',
+				type: 'string',
+				default: '',
+				placeholder: 'reddit.com, pinterest.com',
+				description: 'Comma-separated domains to leave out of the results. Subdomains are left out too.',
+			},
+			{
+				displayName: 'Include Domains',
+				name: 'includeDomains',
+				type: 'string',
+				default: '',
+				placeholder: 'docs.python.org, github.com',
+				description: 'Comma-separated domains to search only within',
+			},
+			{
+				displayName: 'Language',
+				name: 'language',
+				type: 'string',
+				default: '',
+				placeholder: 'en',
+				description: 'Two-letter language code for the results, such as en, de or ja',
+			},
+			{
+				displayName: 'Location',
+				name: 'location',
+				type: 'string',
+				default: '',
+				placeholder: 'US',
+				description: 'Two-letter country code to search from, such as US, GB or JP',
+			},
+			{
+				displayName: 'Page',
+				name: 'page',
+				type: 'number',
+				default: 0,
+				typeOptions: { minValue: 0, maxValue: 10 },
+				description: 'Results page, starting at 0. Each page has up to 10 results.',
+			},
+		],
+	},
+];
+
+export const fetchFields: INodeProperties[] = [
+	{
+		displayName: 'URLs',
+		name: 'urls',
+		type: 'string',
+		typeOptions: { rows: 3 },
+		default: '',
+		required: true,
+		placeholder: 'https://example.com/pricing, https://example.com/docs',
+		description:
+			'One or more URLs to read, separated by commas or new lines. Up to 10 are fetched per request; more are sent in batches.',
+		displayOptions: {
+			show: {
+				operation: ['fetch'],
+			},
+		},
+	},
+	{
+		displayName: 'Options',
+		name: 'fetchOptions',
+		type: 'collection',
+		placeholder: 'Add Option',
+		default: {},
+		displayOptions: {
+			show: {
+				operation: ['fetch'],
+			},
+		},
+		options: [
+			{
+				displayName: 'Format',
+				name: 'format',
+				type: 'options',
+				default: 'markdown',
+				options: [
+					{ name: 'Markdown', value: 'markdown' },
+					{ name: 'HTML', value: 'html' },
+					{ name: 'JSON', value: 'json', description: 'A structured document tree' },
+				],
+			},
+			{
+				displayName: 'Include Links',
+				name: 'links',
+				type: 'boolean',
+				default: false,
+				description: 'Whether to also return the links found on each page',
+			},
+			{
+				displayName: 'Include Image Links',
+				name: 'imageLinks',
+				type: 'boolean',
+				default: false,
+				description: 'Whether to also return the image URLs found on each page',
+			},
+		],
+	},
+];
 
 export const runFields: INodeProperties[] = [
 	{

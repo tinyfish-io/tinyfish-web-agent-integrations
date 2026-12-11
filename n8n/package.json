@@ -1,13 +1,16 @@
 {
 	"name": "n8n-nodes-tinyfish",
-	"version": "0.1.8",
-	"description": "n8n community node for TinyFish Web Agent - AI-powered web automation using natural language",
+	"version": "0.2.0",
+	"description": "n8n community node for TinyFish: web search, page fetch in a real browser, and web agents that act on live sites",
 	"license": "MIT",
 	"homepage": "https://docs.tinyfish.ai",
 	"keywords": [
 		"n8n-community-node-package",
 		"n8n",
 		"tinyfish",
+		"web-search",
+		"search",
+		"fetch",
 		"web-automation",
 		"browser-automation",
 		"web-scraping",
@@ -26,6 +29,7 @@
 		"build": "tsc && cp nodes/Tinyfish/tinyfish.svg dist/nodes/Tinyfish/tinyfish.svg && cp credentials/tinyfish.svg dist/credentials/tinyfish.svg",
 		"build:watch": "tsc --watch",
 		"lint": "tsc --noEmit",
+		"test": "npm run build && node --test test/*.test.js",
 		"prepublishOnly": "npm run build"
 	},
 	"files": [

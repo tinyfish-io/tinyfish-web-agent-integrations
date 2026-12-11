@@ -1,0 +1,16 @@
+export { tinyfishFetch } from "./fetch.js";
+export type {
+  TinyFishFetchFailure,
+  TinyFishFetchOptions,
+  TinyFishFetchOutput,
+  TinyFishFetchPage,
+} from "./fetch.js";
+export { tinyfishSearch } from "./search.js";
+export type {
+  TinyFishDomainType,
+  TinyFishSearchOptions,
+  TinyFishSearchOutput,
+  TinyFishSearchResultItem,
+  TinyFishTimeRange,
+} from "./search.js";
+export type { TinyFishClientOptions } from "./client.js";
