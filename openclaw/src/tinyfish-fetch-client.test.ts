@@ -116,6 +116,25 @@ describe("TinyFish web_fetch", () => {
     );
   });
 
+  it("treats a JavaScript placeholder as a failure and points to the agent", async () => {
+    nextResponse = () =>
+      json({
+        results: [
+          { ...page, text: "Please turn on JavaScript in your browser and refresh the page to view its content." },
+        ],
+      });
+    await expect(runTinyFishFetch({ cfg, url: page.url, extractMode: "markdown" })).rejects.toThrow(
+      /JavaScript placeholder\. Try tinyfish_agent/,
+    );
+  });
+
+  it("keeps a long article that merely mentions enabling JavaScript", async () => {
+    nextResponse = () =>
+      json({ results: [{ ...page, text: `${"Real content. ".repeat(80)} To use the demo, enable JavaScript.` }] });
+    const result = await runTinyFishFetch({ cfg, url: page.url, extractMode: "markdown" });
+    expect(String(result.text)).toContain("Real content.");
+  });
+
   it.each(["http://127.0.0.1/admin", "http://localhost:3000", "file:///etc/passwd", "not a url"])(
     "blocks %s before calling TinyFish",
     async (url) => {

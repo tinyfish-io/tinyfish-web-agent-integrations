@@ -40,6 +40,10 @@ const FETCH_ERROR_HINTS: Record<string, string> = {
   invalid_redirect_url: "the page redirected to a URL that was rejected",
 };
 
+const JS_PLACEHOLDER_MAX_CHARS = 600;
+const JS_PLACEHOLDER =
+  /\b(?:please\s+)?(?:turn\s+on|enable)\s+javascript\b|\bjavascript\s+is\s+(?:required|disabled|not\s+enabled)\b|\byou\s+need\s+to\s+enable\s+javascript\b/i;
+
 const FETCH_NEXT_STEPS: Record<string, string> = {
   bot_blocked: ' Try tinyfish_agent on this URL with browser_profile "stealth".',
   login_required: " Try tinyfish_agent with use_profile if the user has saved a sign-in for this site.",
@@ -126,6 +130,11 @@ export async function runTinyFishFetch(params: {
   const markdown = typeof result.text === "string" ? result.text : "";
   if (!markdown.trim()) {
     throw new Error("TinyFish fetch returned no content.");
+  }
+  if (markdown.length <= JS_PLACEHOLDER_MAX_CHARS && JS_PLACEHOLDER.test(markdown)) {
+    throw new Error(
+      `TinyFish fetch failed: the page only returned a JavaScript placeholder.${FETCH_NEXT_STEPS.empty_content}`,
+    );
   }
 
   const rawText = params.extractMode === "text" ? markdownToText(markdown) : markdown;
