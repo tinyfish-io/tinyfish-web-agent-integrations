@@ -1,0 +1,73 @@
+{
+  "name": "@tiny-fish/ai-sdk",
+  "version": "0.1.0",
+  "description": "TinyFish web search and page fetch tools for the Vercel AI SDK. Search the live web and read any page, including JavaScript-heavy ones, as clean Markdown.",
+  "keywords": [
+    "ai",
+    "ai-sdk",
+    "vercel-ai-sdk",
+    "tools",
+    "tinyfish",
+    "web-search",
+    "search-api",
+    "web-fetch",
+    "scraping",
+    "agents",
+    "rag"
+  ],
+  "homepage": "https://docs.tinyfish.ai",
+  "bugs": {
+    "url": "https://github.com/tinyfish-io/tinyfish-web-agent-integrations/issues"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/tinyfish-io/tinyfish-web-agent-integrations.git",
+    "directory": "ai-sdk"
+  },
+  "author": {
+    "name": "TinyFish",
+    "email": "support@tinyfish.io",
+    "url": "https://tinyfish.ai"
+  },
+  "license": "MIT",
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    "./package.json": "./package.json",
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "files": [
+    "dist",
+    "README.md",
+    "LICENSE"
+  ],
+  "engines": {
+    "node": ">=18"
+  },
+  "scripts": {
+    "build": "rm -rf dist && tsc -p tsconfig.build.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "vitest run",
+    "verify": "npm run build && npm run typecheck && npm run test",
+    "prepublishOnly": "npm run build"
+  },
+  "dependencies": {
+    "@tiny-fish/sdk": "^0.11.1"
+  },
+  "peerDependencies": {
+    "ai": "^5.0.0 || ^6.0.0 || ^7.0.0",
+    "zod": "^3.25.76 || ^4.1.8"
+  },
+  "devDependencies": {
+    "@types/node": "^24.10.1",
+    "ai": "^7.1.4",
+    "typescript": "^5.9.3",
+    "vitest": "^3.2.4",
+    "zod": "^4.1.13"
+  }
+}

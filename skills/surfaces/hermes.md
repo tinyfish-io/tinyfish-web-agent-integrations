@@ -17,8 +17,8 @@ configured, use the `tinyfish_*` tools, not its copies.
 
 <!-- slot: research-auth -->
 In Hermes, `search` is `web_search` and `fetch_content` is `web_extract`; the deep research tools are
-`tinyfish_start_deep_research`, `tinyfish_get_deep_research`, `tinyfish_list_deep_research` and
-`tinyfish_cancel_deep_research`. `web_search` takes only `query` and `limit`, so put the time window
+`tinyfish_start_deep_research` (what the references call `run_deep_research_async`),
+`tinyfish_get_deep_research`, `tinyfish_list_deep_research` and `tinyfish_cancel_deep_research`. `web_search` takes only `query` and `limit`, so put the time window
 and location in the query text; the recency, date, `domain_type` and location filters in
 `references/searching.md` need the `tinyfish` MCP server's `search`, when it is configured.
 `web_extract` returns Hermes' own result shape, so read the fields it gives rather than the ones

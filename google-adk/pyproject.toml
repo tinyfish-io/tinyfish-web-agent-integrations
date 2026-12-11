@@ -1,12 +1,12 @@
 [project]
 name = "tinyfish-adk"
 version = "0.1.2"
-description = "TinyFish Web Agent tools for Google Agent Development Kit (ADK)"
+description = "TinyFish tools for Google Agent Development Kit (ADK): web search (TinySearch), page fetching (TinyFetch) and a web agent that acts on sites (TinyAgent)"
 readme = "README.md"
 license = { text = "MIT" }
 requires-python = ">=3.11"
 authors = [{ name = "TinyFish", email = "support@tinyfish.io" }]
-keywords = ["google-adk", "tinyfish", "web-automation", "ai-agent", "browser-automation"]
+keywords = ["google-adk", "tinyfish", "web-search", "search-api", "web-fetch", "web-scraping", "web-agent", "ai-agents"]
 classifiers = [
     "Development Status :: 4 - Beta",
     "Intended Audience :: Developers",

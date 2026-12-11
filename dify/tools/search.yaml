@@ -1,0 +1,258 @@
+identity:
+  name: "tinyfish_search"
+  author: "tinyfish"
+  label:
+    en_US: "Web Search"
+    zh_Hans: "网页搜索"
+    pt_BR: "Pesquisa na Web"
+    ja_JP: "ウェブ検索"
+description:
+  human:
+    en_US: "Search the web with TinyFish Search. Returns ranked results with title, URL and snippet, with filters for location, language, domains, dates and result type (web, news, research papers)."
+    zh_Hans: "使用 TinyFish Search 搜索网页。返回带有标题、网址和摘要的排序结果，可按地区、语言、域名、日期和结果类型（网页、新闻、学术论文）过滤。"
+    pt_BR: "Pesquise na web com o TinyFish Search. Retorna resultados ordenados com título, URL e trecho, com filtros de local, idioma, domínios, datas e tipo de resultado (web, notícias, artigos científicos)."
+    ja_JP: "TinyFish Search でウェブを検索します。タイトル、URL、スニペット付きのランキング結果を返し、地域、言語、ドメイン、日付、結果タイプ（ウェブ、ニュース、学術論文）で絞り込めます。"
+  llm: "Search the web for current information and return ranked results (title, URL, snippet, and date when known). Use it to find sources, news or research papers, then pass the result URLs to tinyfish_fetch to read full pages. Supports location and language, domain include/exclude lists, a recency window in minutes or an after/before date range (publication years for research papers), result type (web, news, research_paper) and pagination."
+parameters:
+  - name: query
+    type: string
+    required: true
+    label:
+      en_US: Query
+      zh_Hans: 搜索词
+      pt_BR: Consulta
+      ja_JP: 検索クエリ
+    human_description:
+      en_US: "What to search for (up to 2000 characters)"
+      zh_Hans: "要搜索的内容（最多 2000 个字符）"
+      pt_BR: "O que pesquisar (até 2000 caracteres)"
+      ja_JP: "検索する内容（最大 2000 文字）"
+    llm_description: "The search query, written the way a person would type it into a search engine. Up to 2000 characters."
+    placeholder:
+      en_US: "latest AI agent framework releases"
+      zh_Hans: "最新的 AI 智能体框架发布"
+      pt_BR: "lançamentos recentes de frameworks de agentes de IA"
+      ja_JP: "最新の AI エージェントフレームワークのリリース"
+    form: llm
+  - name: domain_type
+    type: select
+    required: false
+    default: "web"
+    label:
+      en_US: Result Type
+      zh_Hans: 结果类型
+      pt_BR: Tipo de resultado
+      ja_JP: 結果タイプ
+    human_description:
+      en_US: "Search general web pages, news articles or research papers"
+      zh_Hans: "搜索普通网页、新闻文章或学术论文"
+      pt_BR: "Pesquisar páginas da web, notícias ou artigos científicos"
+      ja_JP: "一般的なウェブページ、ニュース記事、学術論文のいずれかを検索"
+    llm_description: "Type of results: 'web' (default), 'news' for news articles, or 'research_paper' for academic papers."
+    options:
+      - value: "web"
+        label:
+          en_US: "Web"
+          zh_Hans: "网页"
+          pt_BR: "Web"
+          ja_JP: "ウェブ"
+      - value: "news"
+        label:
+          en_US: "News"
+          zh_Hans: "新闻"
+          pt_BR: "Notícias"
+          ja_JP: "ニュース"
+      - value: "research_paper"
+        label:
+          en_US: "Research Papers"
+          zh_Hans: "学术论文"
+          pt_BR: "Artigos científicos"
+          ja_JP: "学術論文"
+    form: llm
+  - name: location
+    type: string
+    required: false
+    label:
+      en_US: Location
+      zh_Hans: 地区
+      pt_BR: Local
+      ja_JP: 地域
+    human_description:
+      en_US: "Two-letter country code to localize results, such as US, GB or JP"
+      zh_Hans: "用于本地化结果的两位国家代码，例如 US、GB 或 JP"
+      pt_BR: "Código de país de duas letras para localizar os resultados, como US, GB ou BR"
+      ja_JP: "結果をローカライズする 2 文字の国コード（例: US、GB、JP）"
+    llm_description: "Optional two-letter country code (for example US, GB, DE, JP) to localize results. Leave empty unless the user asks about a specific country."
+    form: llm
+  - name: language
+    type: string
+    required: false
+    label:
+      en_US: Language
+      zh_Hans: 语言
+      pt_BR: Idioma
+      ja_JP: 言語
+    human_description:
+      en_US: "Language code for results, such as en, fr or ja"
+      zh_Hans: "结果的语言代码，例如 en、fr 或 ja"
+      pt_BR: "Código de idioma dos resultados, como en, pt ou ja"
+      ja_JP: "結果の言語コード（例: en、fr、ja）"
+    llm_description: "Optional language code (for example en, fr, ja) for the results."
+    form: llm
+  - name: include_domains
+    type: string
+    required: false
+    label:
+      en_US: Include Domains
+      zh_Hans: 仅包含域名
+      pt_BR: Incluir domínios
+      ja_JP: 含めるドメイン
+    human_description:
+      en_US: "Comma-separated domains to search within, such as github.com,arxiv.org"
+      zh_Hans: "仅在这些域名中搜索，用逗号分隔，例如 github.com,arxiv.org"
+      pt_BR: "Domínios separados por vírgula para pesquisar, como github.com,arxiv.org"
+      ja_JP: "検索対象とするドメイン（カンマ区切り、例: github.com,arxiv.org）"
+    llm_description: "Optional comma-separated list of domains to restrict results to, for example 'github.com,arxiv.org'."
+    form: llm
+  - name: exclude_domains
+    type: string
+    required: false
+    label:
+      en_US: Exclude Domains
+      zh_Hans: 排除域名
+      pt_BR: Excluir domínios
+      ja_JP: 除外するドメイン
+    human_description:
+      en_US: "Comma-separated domains to leave out of results"
+      zh_Hans: "要从结果中排除的域名，用逗号分隔"
+      pt_BR: "Domínios separados por vírgula a excluir dos resultados"
+      ja_JP: "結果から除外するドメイン（カンマ区切り）"
+    llm_description: "Optional comma-separated list of domains to exclude from results."
+    form: llm
+  - name: recency_minutes
+    type: number
+    required: false
+    min: 1
+    max: 5256000
+    label:
+      en_US: Recency (minutes)
+      zh_Hans: 时效（分钟）
+      pt_BR: Recência (minutos)
+      ja_JP: 期間（分）
+    human_description:
+      en_US: "Only return results from the last N minutes (1440 = one day). Cannot be combined with dates."
+      zh_Hans: "仅返回最近 N 分钟内的结果（1440 = 一天）。不能与日期同时使用。"
+      pt_BR: "Retornar apenas resultados dos últimos N minutos (1440 = um dia). Não pode ser combinado com datas."
+      ja_JP: "直近 N 分以内の結果のみを返します（1440 = 1 日）。日付指定とは併用できません。"
+    llm_description: "Optional. Only return results published in the last N minutes, for example 60 for the past hour, 1440 for the past day, 10080 for the past week. Do not combine with after_date or before_date."
+    form: llm
+  - name: after_date
+    type: string
+    required: false
+    label:
+      en_US: After Date
+      zh_Hans: 起始日期
+      pt_BR: Data inicial
+      ja_JP: 開始日
+    human_description:
+      en_US: "Only results on or after this date (YYYY-MM-DD)"
+      zh_Hans: "仅返回此日期及之后的结果（YYYY-MM-DD）"
+      pt_BR: "Apenas resultados a partir desta data (AAAA-MM-DD)"
+      ja_JP: "この日付以降の結果のみ（YYYY-MM-DD）"
+    llm_description: "Optional start date in YYYY-MM-DD format. Not supported for research_paper and not combinable with recency_minutes."
+    placeholder:
+      en_US: "2026-01-01"
+      zh_Hans: "2026-01-01"
+      pt_BR: "2026-01-01"
+      ja_JP: "2026-01-01"
+    form: llm
+  - name: before_date
+    type: string
+    required: false
+    label:
+      en_US: Before Date
+      zh_Hans: 截止日期
+      pt_BR: Data final
+      ja_JP: 終了日
+    human_description:
+      en_US: "Only results on or before this date (YYYY-MM-DD)"
+      zh_Hans: "仅返回此日期及之前的结果（YYYY-MM-DD）"
+      pt_BR: "Apenas resultados até esta data (AAAA-MM-DD)"
+      ja_JP: "この日付以前の結果のみ（YYYY-MM-DD）"
+    llm_description: "Optional end date in YYYY-MM-DD format. Not supported for research_paper and not combinable with recency_minutes."
+    placeholder:
+      en_US: "2026-12-31"
+      zh_Hans: "2026-12-31"
+      pt_BR: "2026-12-31"
+      ja_JP: "2026-12-31"
+    form: llm
+  - name: pub_year_min
+    type: number
+    required: false
+    min: 1
+    max: 9999
+    label:
+      en_US: Published From (year)
+      zh_Hans: 起始发表年份
+      pt_BR: Publicado a partir de (ano)
+      ja_JP: 発表年（開始）
+    human_description:
+      en_US: "Research papers only: earliest publication year"
+      zh_Hans: "仅限学术论文：最早发表年份"
+      pt_BR: "Somente artigos científicos: ano de publicação mais antigo"
+      ja_JP: "学術論文のみ：最も古い発表年"
+    llm_description: "Optional, research_paper only. Earliest publication year, for example 2020."
+    form: llm
+  - name: pub_year_max
+    type: number
+    required: false
+    min: 1
+    max: 9999
+    label:
+      en_US: Published Until (year)
+      zh_Hans: 截止发表年份
+      pt_BR: Publicado até (ano)
+      ja_JP: 発表年（終了）
+    human_description:
+      en_US: "Research papers only: latest publication year"
+      zh_Hans: "仅限学术论文：最晚发表年份"
+      pt_BR: "Somente artigos científicos: ano de publicação mais recente"
+      ja_JP: "学術論文のみ：最も新しい発表年"
+    llm_description: "Optional, research_paper only. Latest publication year, for example 2025."
+    form: llm
+  - name: page
+    type: number
+    required: false
+    default: 0
+    min: 0
+    max: 10
+    label:
+      en_US: Page
+      zh_Hans: 页码
+      pt_BR: Página
+      ja_JP: ページ
+    human_description:
+      en_US: "Results page, starting at 0 (max 10)"
+      zh_Hans: "结果页码，从 0 开始（最大 10）"
+      pt_BR: "Página de resultados, começando em 0 (máximo 10)"
+      ja_JP: "結果のページ番号（0 から開始、最大 10）"
+    llm_description: "Optional results page, starting at 0. Use 1, 2 and so on to get more results for the same query. Maximum 10."
+    form: llm
+  - name: purpose
+    type: string
+    required: false
+    label:
+      en_US: Purpose
+      zh_Hans: 搜索目的
+      pt_BR: Objetivo
+      ja_JP: 検索の目的
+    human_description:
+      en_US: "Optional note on why you are searching, used to improve result quality"
+      zh_Hans: "可选，说明搜索目的，用于提升结果质量"
+      pt_BR: "Opcional: por que você está pesquisando, usado para melhorar os resultados"
+      ja_JP: "任意。検索の目的を記述すると結果の品質向上に使われます"
+    llm_description: "Optional one-sentence description of the goal behind the search, which helps TinyFish rank results."
+    form: llm
+extra:
+  python:
+    source: tools/search.py

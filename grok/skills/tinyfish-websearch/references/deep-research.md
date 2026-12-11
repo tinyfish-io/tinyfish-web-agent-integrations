@@ -2,7 +2,7 @@
 
 Read this only after the user explicitly asked for deep research; `SKILL.md` has the gate.
 
-1. `start_deep_research` with `query` (the question plus every scope and constraint the user gave,
+1. `run_deep_research_async` with `query` (the question plus every scope and constraint the user gave,
    dates computed as in `SKILL.md` "Dates first") and `mode`. `deep` is the default; use `max` only when the
    user asks for maximum depth or an exhaustive report — it is slower and costs more. It returns a
    `research_run_id`.

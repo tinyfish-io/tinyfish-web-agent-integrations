@@ -5,12 +5,12 @@ build-backend = "hatchling.build"
 [project]
 name = "langchain-tinyfish"
 version = "0.1.1"
-description = "LangChain integration for TinyFish Web Agent - AI-powered web automation"
+description = "LangChain tools for TinyFish: web search (TinySearch), page fetching (TinyFetch) and a web agent that acts on sites (TinyAgent)"
 readme = "README.md"
 license = { text = "MIT" }
 requires-python = ">=3.11,<4.0"
 authors = [{ name = "TinyFish", email = "support@tinyfish.io" }]
-keywords = ["langchain", "tinyfish", "web-automation", "ai-agent", "browser-automation"]
+keywords = ["langchain", "tinyfish", "web-search", "search-api", "web-fetch", "web-scraping", "web-agent", "ai-agents", "browser-automation"]
 classifiers = [
     "Development Status :: 4 - Beta",
     "Intended Audience :: Developers",

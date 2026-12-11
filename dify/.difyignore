@@ -183,3 +183,9 @@ Thumbs.db
 *.difypkg
 
 tests/
+
+# Development-only files: not needed at runtime
+GUIDE.md
+.env.example
+_assets/debug.webp
+_assets/debug_plugin.png

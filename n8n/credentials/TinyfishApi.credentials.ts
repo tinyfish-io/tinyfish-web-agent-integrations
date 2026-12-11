@@ -10,7 +10,7 @@ import { CLIENT_HEADERS } from '../nodes/Tinyfish/clientHeaders';
 export class TinyfishApi implements ICredentialType {
 	name = 'tinyfishApi';
 
-	displayName = 'TinyFish Web Agent API';
+	displayName = 'TinyFish API';
 
 	icon = 'file:tinyfish.svg' as const;
 
@@ -25,7 +25,7 @@ export class TinyfishApi implements ICredentialType {
 			default: '',
 			required: true,
 			description:
-				'Your TinyFish Web Agent API key. Get one at https://agent.tinyfish.ai/api-keys.',
+				'Your TinyFish API key, used for Search, Fetch and the Web Agent. Get one at https://agent.tinyfish.ai/api-keys.',
 		},
 	];
 
