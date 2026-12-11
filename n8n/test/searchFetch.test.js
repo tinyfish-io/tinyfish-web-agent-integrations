@@ -127,6 +127,50 @@ test('fetch posts URLs in batches of 10 and keeps failed pages as items', async 
 	]);
 });
 
+test('fetch keeps commas inside a URL and drops list commas', async () => {
+	const ctx = context(
+		{
+			operation: 'fetch',
+			urls: 'https://en.wikipedia.org/wiki/Washington,_D.C., https://example.com/a,\nhttps://example.com/b',
+		},
+		(options) => ({ results: options.body.urls.map((u) => ({ url: u, text: 'x' })), errors: [] }),
+	);
+
+	await run(ctx);
+
+	assert.deepEqual(ctx.requests[0].body.urls, [
+		'https://en.wikipedia.org/wiki/Washington,_D.C.',
+		'https://example.com/a',
+		'https://example.com/b',
+	]);
+});
+
+test('fetch keeps pages already read when a later batch fails', async () => {
+	const urls = Array.from({ length: 12 }, (_, i) => `https://example.com/${i}`);
+	let call = 0;
+	const ctx = context({ operation: 'fetch', urls: urls.join('\n') }, (options) => {
+		call += 1;
+		if (call === 2) throw new Error('Service unavailable');
+		return { results: options.body.urls.map((u) => ({ url: u, text: 'x' })), errors: [] };
+	});
+
+	const [items] = await run(ctx);
+
+	assert.equal(items.length, 12);
+	assert.equal(items.filter((item) => item.json.success === true).length, 10);
+	const failed = items.filter((item) => item.json.success === false).map((item) => item.json.url);
+	assert.deepEqual(failed, ['https://example.com/10', 'https://example.com/11']);
+	assert.match(items[11].json.error, /Service unavailable/);
+});
+
+test('fetch still fails the item when the first batch fails', async () => {
+	const ctx = context({ operation: 'fetch', urls: 'https://example.com/a' }, () => {
+		throw new Error('Unauthorized');
+	});
+
+	await assert.rejects(run(ctx));
+});
+
 test('fetch with no URLs fails the item with a clear message', async () => {
 	const ctx = context({ operation: 'fetch', urls: ' , \n' }, () => ({}));
 

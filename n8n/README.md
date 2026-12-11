@@ -42,7 +42,9 @@ Add the **TinyFish** node to a workflow, click the **Credential** dropdown, and 
 
 1. Add the **TinyFish** node and choose **Search**. Enter a **Query**. Under **Options** you can limit or exclude domains, and set a language, a location or a results page.
 2. The node outputs one item per result (`title`, `url`, `snippet`, `site_name`, and `date` when known).
-3. To read the pages, add a second **TinyFish** node with **Fetch** and set **URLs** to `{{ $json.url }}`. It outputs one item per page with `title` and `text`. A page that can't be read comes out with `success: false` and the reason, so one bad URL doesn't stop the workflow.
+3. To read the pages, add a second **TinyFish** node with **Fetch** and set **URLs** to `{{ $json.url }}`. It outputs one item per page with `title` and `text`. A page that can't be read comes out with `success: false` and the reason, so one bad URL doesn't stop the workflow. If a later batch of more than 10 URLs fails, the pages already read are kept and the rest come out as `success: false` with the error.
+
+A search with no results outputs no items, so the nodes after it don't run. Turn on **Always Output Data** in the Search node's settings if the workflow should continue anyway.
 
 ### Web Agent
 

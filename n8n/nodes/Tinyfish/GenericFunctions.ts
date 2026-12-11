@@ -295,7 +295,16 @@ export async function tinyfishFetch(
 ): Promise<IDataObject[]> {
 	const rawUrls = this.getNodeParameter('urls', itemIndex) as string;
 	const options = this.getNodeParameter('fetchOptions', itemIndex, {}) as IDataObject;
-	const urls = [...new Set(rawUrls.split(/[\s,]+/).map((u) => u.trim()).filter(Boolean))];
+	// Split on whitespace only: commas are legal inside URLs (`.../wiki/Washington,_D.C.`).
+	// A comma at the end of a token is a list separator (`a.com, b.com`), so it is dropped.
+	const urls = [
+		...new Set(
+			rawUrls
+				.split(/\s+/)
+				.map((u) => u.trim().replace(/,+$/, ''))
+				.filter(Boolean),
+		),
+	];
 	if (urls.length === 0) {
 		throw new NodeOperationError(this.getNode(), 'Add at least one URL to fetch', {
 			itemIndex,
@@ -311,7 +320,19 @@ export async function tinyfishFetch(
 		if (options.links) body.links = true;
 		if (options.imageLinks) body.image_links = true;
 
-		const response = await tinyfishApiRequest.call(this, 'POST', FETCH_URL, body);
+		let response: IDataObject;
+		try {
+			response = await tinyfishApiRequest.call(this, 'POST', FETCH_URL, body);
+		} catch (error) {
+			// Nothing read yet: fail the item as before (bad key, bad request).
+			if (pages.length === 0) throw error;
+			// A later batch failed: keep the pages already read and report the rest.
+			const reason = (error as Error).message || 'request_failed';
+			for (const url of urls.slice(i)) {
+				pages.push({ success: false, url, error: reason });
+			}
+			break;
+		}
 		for (const page of (response.results as IDataObject[] | undefined) ?? []) {
 			pages.push({ success: true, ...page });
 		}
