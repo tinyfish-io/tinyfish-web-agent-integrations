@@ -83,6 +83,13 @@ Plugins and scripts that call the provider directly can also pass `type` (`web`,
 
 OpenClaw reads a page itself first. It calls TinyFish when it can't: the site blocks it or returns an error, and, in OpenClaw releases after 2026.12.8, when the page only shows its content with JavaScript. TinyFish reads the page in a real browser and returns Markdown (or plain text in `text` mode), wrapped as untrusted external content like OpenClaw's other providers. Private and local addresses are refused before any request leaves the Gateway. When a page still can't be read, the error says why in plain words (bot challenge, sign-in required, not found, timeout), so the agent can try another route such as the browser tool.
 
+A few things happen before a fetch is reported as failed:
+
+- A proxy error, timeout or unreachable site is tried once more.
+- If `cacheTtlSeconds` asked for a live copy and the site blocked it, TinyFish's cached copy is used instead.
+- Apple developer pages (`developer.apple.com/documentation` and the Human Interface Guidelines) are JavaScript shells, so the plugin reads Apple's own page data file and renders it to Markdown.
+- A short result that is only a "turn on JavaScript" notice counts as a failure.
+
 Sandboxed agents only use providers bundled with OpenClaw, so they keep the default search and fetch.
 
 ## Web agent

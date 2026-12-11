@@ -14,6 +14,7 @@ import {
   resolveTinyFishApiKey,
   tinyFishHeaders,
 } from "./tinyfish-config.js";
+import { appleDocsDataUrl, renderAppleDocs } from "./tinyfish-apple-docs.js";
 import { tinyFishHttpError } from "./tinyfish-errors.js";
 import { assertTinyFishTargetAllowed } from "./tinyfish-target.js";
 
@@ -63,6 +64,68 @@ function normalizeFinalUrl(value: unknown): string | undefined {
   }
 }
 
+const TRANSIENT_ERRORS = new Set(["proxy_error", "timeout", "target_unreachable"]);
+const CACHE_FALLBACK_ERRORS = new Set(["bot_blocked", "empty_content", "target_http_error"]);
+
+type TinyFishPage = {
+  text?: string;
+  title?: string;
+  finalUrl?: unknown;
+  errorCode?: string;
+  errorStatus?: number;
+};
+
+async function requestTinyFishPage(params: {
+  apiKey: string;
+  url: string;
+  perUrlTimeoutMs: number;
+  ttl?: number;
+  signal?: AbortSignal;
+}): Promise<TinyFishPage> {
+  const headers = { ...tinyFishHeaders(params.apiKey), "Content-Type": "application/json" };
+  const data = await withTinyFishEndpoint(
+    {
+      url: TINYFISH_FETCH_ENDPOINT,
+      timeoutSeconds: Math.ceil(params.perUrlTimeoutMs / 1000) + REQUEST_OVERHEAD_SECONDS,
+      ...(params.signal ? { signal: params.signal } : {}),
+      init: {
+        method: "POST",
+        headers,
+        body: JSON.stringify({
+          urls: [params.url],
+          format: "markdown",
+          per_url_timeout_ms: params.perUrlTimeoutMs,
+          ...(params.ttl !== undefined ? { ttl: params.ttl } : {}),
+        }),
+      },
+    },
+    async (response) => {
+      if (!response.ok) {
+        throw await tinyFishHttpError({
+          service: "Fetch",
+          response,
+          headers,
+          ...(params.signal ? { signal: params.signal } : {}),
+        });
+      }
+      return await readJsonObjectResponse(response, "TinyFish fetch failed", FETCH_RESPONSE_MAX_BYTES);
+    },
+  );
+  const result = (Array.isArray(data.results) ? data.results : []).find(isRecord);
+  if (result) {
+    return {
+      text: typeof result.text === "string" ? result.text : "",
+      ...(typeof result.title === "string" && result.title ? { title: result.title } : {}),
+      finalUrl: result.final_url,
+    };
+  }
+  const failure = (Array.isArray(data.errors) ? data.errors : []).find(isRecord);
+  return {
+    errorCode: typeof failure?.error === "string" ? failure.error : "no_result",
+    ...(typeof failure?.status === "number" ? { errorStatus: failure.status } : {}),
+  };
+}
+
 export async function runTinyFishFetch(params: {
   cfg?: OpenClawConfig;
   url: string;
@@ -88,46 +151,44 @@ export async function runTinyFishFetch(params: {
       ? Math.floor(fetchConfig.cacheTtlSeconds)
       : undefined;
 
-  const headers = { ...tinyFishHeaders(apiKey), "Content-Type": "application/json" };
-  const data = await withTinyFishEndpoint(
-    {
-      url: TINYFISH_FETCH_ENDPOINT,
-      timeoutSeconds: Math.ceil(perUrlTimeoutMs / 1000) + REQUEST_OVERHEAD_SECONDS,
-      ...(params.signal ? { signal: params.signal } : {}),
-      init: {
-        method: "POST",
-        headers,
-        body: JSON.stringify({
-          urls: [params.url],
-          format: "markdown",
-          per_url_timeout_ms: perUrlTimeoutMs,
-          ...(cacheTtl !== undefined ? { ttl: cacheTtl } : {}),
-        }),
-      },
-    },
-    async (response) => {
-      if (!response.ok) {
-        throw await tinyFishHttpError({
-          service: "Fetch",
-          response,
-          headers,
-          ...(params.signal ? { signal: params.signal } : {}),
-        });
-      }
-      return await readJsonObjectResponse(response, "TinyFish fetch failed", FETCH_RESPONSE_MAX_BYTES);
-    },
-  );
+  const request = { apiKey, perUrlTimeoutMs, ...(params.signal ? { signal: params.signal } : {}) };
 
-  const failure = (Array.isArray(data.errors) ? data.errors : []).find(isRecord);
-  const result = (Array.isArray(data.results) ? data.results : []).find(isRecord);
-  if (!result) {
-    const code = typeof failure?.error === "string" ? failure.error : "no_result";
-    const status = typeof failure?.status === "number" ? ` (HTTP ${failure.status})` : "";
+  const appleDataUrl = appleDocsDataUrl(params.url);
+  const appleDocs = appleDataUrl
+    ? await requestTinyFishPage({ ...request, url: appleDataUrl })
+        .then((page) => (page.text ? renderAppleDocs(page.text) : undefined))
+        .catch(() => undefined)
+    : undefined;
+
+  let result: TinyFishPage;
+  if (appleDocs) {
+    result = { text: appleDocs.markdown, title: appleDocs.title, finalUrl: params.url };
+  } else {
+    result = await requestTinyFishPage({
+      ...request,
+      url: params.url,
+      ...(cacheTtl !== undefined ? { ttl: cacheTtl } : {}),
+    });
+    const retryable =
+      result.errorCode !== undefined &&
+      (TRANSIENT_ERRORS.has(result.errorCode) ||
+        (cacheTtl !== undefined && CACHE_FALLBACK_ERRORS.has(result.errorCode)));
+    if (retryable) {
+      params.signal?.throwIfAborted();
+      const second = await requestTinyFishPage({ ...request, url: params.url });
+      if (second.text) {
+        result = second;
+      }
+    }
+  }
+  if (result.errorCode !== undefined) {
+    const code = result.errorCode;
+    const status = result.errorStatus !== undefined ? ` (HTTP ${result.errorStatus})` : "";
     throw new Error(
       `TinyFish fetch failed: ${FETCH_ERROR_HINTS[code] ?? code}${status}.${FETCH_NEXT_STEPS[code] ?? ""}`,
     );
   }
-  const markdown = typeof result.text === "string" ? result.text : "";
+  const markdown = result.text ?? "";
   if (!markdown.trim()) {
     throw new Error("TinyFish fetch returned no content.");
   }
@@ -138,7 +199,7 @@ export async function runTinyFishFetch(params: {
   }
 
   const rawText = params.extractMode === "text" ? markdownToText(markdown) : markdown;
-  const finalUrl = normalizeFinalUrl(result.final_url) ?? params.url;
+  const finalUrl = normalizeFinalUrl(result.finalUrl) ?? params.url;
   const page = {
     url: params.url,
     finalUrl,
@@ -146,7 +207,7 @@ export async function runTinyFishFetch(params: {
     extractMode: params.extractMode,
     rawLength: rawText.length,
   };
-  const title = typeof result.title === "string" && result.title ? result.title : undefined;
+  const title = result.title || undefined;
   if (params.sourceMaxChars !== undefined) {
     return { ...page, title, ...truncateText(rawText, params.sourceMaxChars) };
   }

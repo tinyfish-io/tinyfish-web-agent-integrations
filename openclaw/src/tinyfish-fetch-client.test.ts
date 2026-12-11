@@ -116,6 +116,73 @@ describe("TinyFish web_fetch", () => {
     );
   });
 
+  it("reads Apple developer docs from their data file instead of the JavaScript shell", async () => {
+    const apple = "https://developer.apple.com/design/human-interface-guidelines/alerts";
+    nextResponse = () =>
+      json({
+        results: [
+          {
+            url: "x",
+            text: JSON.stringify({
+              metadata: { title: "Alerts" },
+              abstract: [{ type: "text", text: "An alert gives people critical information." }],
+            }),
+          },
+        ],
+      });
+    const result = await runTinyFishFetch({ cfg, url: apple, extractMode: "markdown", sourceMaxChars: 5_000 });
+    expect(JSON.parse(String(calls[0]!.init.body)).urls).toEqual([
+      "https://developer.apple.com/tutorials/data/design/human-interface-guidelines/alerts.json",
+    ]);
+    expect(calls).toHaveLength(1);
+    expect(result.text).toBe("# Alerts\n\nAn alert gives people critical information.");
+    expect(result.finalUrl).toBe(apple);
+  });
+
+  it("falls back to the page itself when the Apple data file is no help", async () => {
+    const apple = "https://developer.apple.com/documentation/swiftui/view";
+    const replies = [
+      () => json({ results: [], errors: [{ url: "x", error: "page_not_found", status: 404 }] }),
+      () => json({ results: [{ ...page, text: "A real page with content." }] }),
+    ];
+    nextResponse = () => replies.shift()!();
+    const result = await runTinyFishFetch({ cfg, url: apple, extractMode: "markdown", sourceMaxChars: 5_000 });
+    expect(calls).toHaveLength(2);
+    expect(JSON.parse(String(calls[1]!.init.body)).urls).toEqual([apple]);
+    expect(result.text).toBe("A real page with content.");
+  });
+
+  it("retries a transient failure once", async () => {
+    const noTtl = { plugins: { entries: { tinyfish: { config: { webFetch: { apiKey: "k" } } } } } } as never;
+    const replies = [
+      () => json({ results: [], errors: [{ url: page.url, error: "proxy_error" }] }),
+      () => json({ results: [page] }),
+    ];
+    nextResponse = () => replies.shift()!();
+    const result = await runTinyFishFetch({ cfg: noTtl, url: page.url, extractMode: "markdown" });
+    expect(calls).toHaveLength(2);
+    expect(String(result.text)).toContain("Revenue is");
+  });
+
+  it("accepts a cached copy when a live-only fetch is blocked", async () => {
+    const replies = [
+      () => json({ results: [], errors: [{ url: page.url, error: "bot_blocked", status: 403 }] }),
+      () => json({ results: [page] }),
+    ];
+    nextResponse = () => replies.shift()!();
+    const result = await runTinyFishFetch({ cfg, url: page.url, extractMode: "markdown" });
+    expect(JSON.parse(String(calls[0]!.init.body)).ttl).toBe(0);
+    expect(JSON.parse(String(calls[1]!.init.body))).not.toHaveProperty("ttl");
+    expect(String(result.text)).toContain("Revenue is");
+  });
+
+  it("does not retry a block when the cache was already allowed", async () => {
+    const noTtl = { plugins: { entries: { tinyfish: { config: { webFetch: { apiKey: "k" } } } } } } as never;
+    nextResponse = () => json({ results: [], errors: [{ url: page.url, error: "bot_blocked", status: 403 }] });
+    await expect(runTinyFishFetch({ cfg: noTtl, url: page.url, extractMode: "markdown" })).rejects.toThrow(/bot challenge/);
+    expect(calls).toHaveLength(1);
+  });
+
   it("treats a JavaScript placeholder as a failure and points to the agent", async () => {
     nextResponse = () =>
       json({
