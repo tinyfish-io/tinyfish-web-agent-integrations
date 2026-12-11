@@ -71,6 +71,28 @@ def test_get_client_sets_integration_tag(monkeypatch: pytest.MonkeyPatch) -> Non
     tinyfish.assert_called_once_with(api_key="sk-test")
 
 
+def test_get_client_sets_client_name(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("TINYFISH_API_KEY", "sk-test")
+    monkeypatch.delenv("TF_CLIENT_NAME", raising=False)
+
+    with patch("tinyfish_adk.tools._client", None):
+        client = _get_client()
+
+    assert os.environ["TF_CLIENT_NAME"] == "google-adk"
+    assert client._client.headers["X-TF-Client-Name"] == "google-adk"
+
+
+def test_get_client_keeps_user_client_name(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("TINYFISH_API_KEY", "sk-test")
+    monkeypatch.setenv("TF_CLIENT_NAME", "my-app")
+
+    with patch("tinyfish_adk.tools._client", None):
+        with patch("tinyfish_adk.tools.TinyFish"):
+            _get_client()
+
+    assert os.environ["TF_CLIENT_NAME"] == "my-app"
+
+
 def test_run_kwargs_defaults_invalid_profile_to_lite() -> None:
     kwargs = _run_kwargs("bad-profile", "")
 
