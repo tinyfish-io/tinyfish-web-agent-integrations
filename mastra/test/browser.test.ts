@@ -121,6 +121,43 @@ describe("TinyFishBrowser (thread scope)", () => {
   });
 });
 
+it("creates one session when two first calls on a thread arrive together", async () => {
+  const { fetch, calls } = sessionApi("seq");
+  vi.spyOn(BrowserManager.prototype, "launch").mockResolvedValue(undefined as never);
+  vi.spyOn(BrowserManager.prototype, "close").mockResolvedValue(undefined as never);
+  const browser = new TinyFishBrowser({ apiKey: "k", fetch, scope: "thread" });
+  const threads = (browser as unknown as { threadManager: { getManagerForThread(id: string): Promise<unknown> } })
+    .threadManager;
+
+  await browser.launch();
+  const [first, second] = await Promise.all([threads.getManagerForThread("a"), threads.getManagerForThread("a")]);
+  expect(first).toBe(second);
+  expect(calls.filter((c) => c.method === "POST")).toHaveLength(1);
+
+  await browser.close();
+  expect(calls.map((c) => `${c.method} ${c.url}`)).toEqual([
+    "POST https://api.browser.tinyfish.ai",
+    "DELETE https://api.browser.tinyfish.ai/tf-1",
+  ]);
+});
+
+it("lets a thread retry after its first session failed to open", async () => {
+  const { fetch, calls } = sessionApi("seq");
+  const launch = vi.spyOn(BrowserManager.prototype, "launch").mockRejectedValueOnce(new Error("connect failed"));
+  launch.mockResolvedValue(undefined as never);
+  vi.spyOn(BrowserManager.prototype, "close").mockResolvedValue(undefined as never);
+  const browser = new TinyFishBrowser({ apiKey: "k", fetch, scope: "thread" });
+  const threads = (browser as unknown as { threadManager: { getManagerForThread(id: string): Promise<unknown> } })
+    .threadManager;
+
+  await browser.launch();
+  await expect(threads.getManagerForThread("a")).rejects.toThrow(/connect failed/);
+  await threads.getManagerForThread("a");
+  await browser.close();
+  expect(calls.filter((c) => c.method === "POST")).toHaveLength(2);
+  expect(calls.filter((c) => c.method === "DELETE")).toHaveLength(2);
+});
+
 it("keeps a session id whose DELETE failed and retries it on close", async () => {
   const calls: string[] = [];
   let failDelete = true;

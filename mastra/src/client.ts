@@ -2,7 +2,7 @@ import { VERSION } from "./version.js";
 
 export const SEARCH_URL = "https://api.search.tinyfish.ai";
 export const FETCH_URL = "https://api.fetch.tinyfish.ai";
-export const AGENT_URL = "https://agent.tinyfish.ai/v1/automation/run";
+export const AGENT_URL = "https://agent.tinyfish.ai";
 export const BROWSER_URL = "https://api.browser.tinyfish.ai";
 
 /** Lets TinyFish tell traffic from this package apart from raw API calls. */

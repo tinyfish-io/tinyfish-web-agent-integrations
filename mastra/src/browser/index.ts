@@ -5,7 +5,7 @@ import type {
   BrowserLaunchOptions,
 } from "@mastra/agent-browser";
 import { AgentBrowser, AgentBrowserThreadManager, BrowserManager } from "@mastra/agent-browser";
-import { DEFAULT_BROWSER_VIEWPORT, resolveViewportSize } from "@mastra/core/browser";
+import { DEFAULT_BROWSER_VIEWPORT, DEFAULT_THREAD_ID, resolveViewportSize } from "@mastra/core/browser";
 
 import { BROWSER_URL, TinyFishApiError, createClient } from "../client.js";
 import type { TinyFishClient } from "../client.js";
@@ -100,6 +100,8 @@ export class TinyFishAgentBrowserThreadManager extends AgentBrowserThreadManager
   private readonly orphans = new Set<string>();
   /** DELETEs in flight, so a clear followed at once by reuse sends one DELETE, not two. */
   private readonly ending = new Map<string, Promise<void>>();
+  /** First calls in flight per thread, so concurrent first calls share one session. */
+  private readonly opening = new Map<string, Promise<BrowserManager>>();
 
   constructor(config: ThreadManagerConfig) {
     super(config);
@@ -135,6 +137,22 @@ export class TinyFishAgentBrowserThreadManager extends AgentBrowserThreadManager
       this.ending.set(sessionId, ending);
     }
     return ending;
+  }
+
+  /**
+   * Mastra checks for a thread's session, then awaits createSession before storing it, so two
+   * calls that arrive before the first session is stored would each open a TinyFish session.
+   * Concurrent first calls on a thread share one in-flight call instead.
+   */
+  override getManagerForThread(threadId?: string): Promise<BrowserManager> {
+    const id = threadId ?? DEFAULT_THREAD_ID;
+    if (this.scope !== "thread" || this.hasSession(id)) return super.getManagerForThread(threadId);
+    let opening = this.opening.get(id);
+    if (!opening) {
+      opening = super.getManagerForThread(threadId).finally(() => this.opening.delete(id));
+      this.opening.set(id, opening);
+    }
+    return opening;
   }
 
   protected override async createSession(threadId: string): Promise<AgentBrowserSession> {

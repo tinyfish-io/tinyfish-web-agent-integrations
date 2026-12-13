@@ -1,7 +1,7 @@
 import { createTool } from "@mastra/core/tools";
 import { z } from "zod";
 
-import { AGENT_URL, FETCH_URL, SEARCH_URL, createClient } from "./client.js";
+import { AGENT_URL, FETCH_URL, SEARCH_URL, TinyFishApiError, createClient } from "./client.js";
 import type { TinyFishClientOptions } from "./client.js";
 
 const searchInput = z.object({
@@ -100,8 +100,44 @@ export interface TinyFishAgentToolOptions extends TinyFishClientOptions {
   profileId?: string;
   /** Stop the agent after this many steps (1-500). */
   maxSteps?: number;
-  /** Milliseconds to wait for the run. Default 900000 (15 minutes). */
+  /** Milliseconds to wait for the run before cancelling it. Default 900000 (15 minutes). */
   timeoutMs?: number;
+  /** Milliseconds between status checks while the run is going. Default 3000. */
+  pollIntervalMs?: number;
+}
+
+const AGENT_TIMEOUT_MS = 900_000;
+const POLL_INTERVAL_MS = 3_000;
+const TERMINAL_STATUSES = new Set(["COMPLETED", "FAILED", "CANCELLED"]);
+
+interface AgentRun {
+  run_id: string | null;
+  status: string;
+  result: unknown;
+  error: unknown;
+  num_of_steps?: number | null;
+}
+
+/** Resolves after ms, or rejects with the signal's reason when it aborts first. */
+function sleep(ms: number, signal?: AbortSignal): Promise<void> {
+  return new Promise((resolve, reject) => {
+    if (signal?.aborted) return reject(signal.reason);
+    const onAbort = () => {
+      clearTimeout(timer);
+      reject(signal!.reason);
+    };
+    const timer = setTimeout(() => {
+      signal?.removeEventListener("abort", onAbort);
+      resolve();
+    }, ms);
+    signal?.addEventListener("abort", onAbort, { once: true });
+  });
+}
+
+/** Poll failures worth retrying: rate limits, server errors, network errors and per-request timeouts. */
+function isTransient(error: unknown): boolean {
+  if (error instanceof TinyFishApiError) return error.status === 429 || error.status >= 500;
+  return error instanceof TypeError || (error instanceof Error && error.name === "TimeoutError");
 }
 
 /**
@@ -121,7 +157,7 @@ export function createTinyFishSearchTool(options: TinyFishClientOptions = {}) {
     id: "tinyfish-search",
     description:
       "Search the web, news or research papers with TinyFish and get ranked results (title, url, snippet). " +
-      "Use it to find pages about a topic; use tinyfish-fetch to read the pages you found.",
+      "Use it to find pages about a topic; use the TinyFish fetch tool (tinyfishFetch) to read the pages you found.",
     inputSchema: searchInput,
     outputSchema: z.object({ query: z.string(), results: z.array(searchResult) }),
     execute: async (input, context) => {
@@ -214,26 +250,76 @@ export function createTinyFishAgentTool(options: TinyFishAgentToolOptions = {}) 
       }
       if (options.maxSteps) body.agent_config = { max_steps: options.maxSteps };
 
-      const run = await client.request<{
-        run_id: string | null;
-        status: string;
-        result: unknown;
-        error: unknown;
-        num_of_steps: number | null;
-      }>("Agent", AGENT_URL, {
-        method: "POST",
-        body: JSON.stringify(body),
-        timeoutMs: options.timeoutMs ?? 900_000,
-        signal: context?.abortSignal,
-      });
+      // run-async returns a run id at once, so the run can be cancelled on abort or timeout. The
+      // synchronous endpoint holds the response until the run ends, and Node's fetch stops waiting
+      // for response headers after 300 s.
+      const signal = context?.abortSignal;
+      const timeoutMs = options.timeoutMs ?? AGENT_TIMEOUT_MS;
+      const pollIntervalMs = options.pollIntervalMs ?? POLL_INTERVAL_MS;
+      const deadline = Date.now() + timeoutMs;
+      const started = await client.request<{ run_id: string | null; error: unknown }>(
+        "Agent",
+        `${AGENT_URL}/v1/automation/run-async`,
+        { method: "POST", body: JSON.stringify(body), timeoutMs: Math.min(timeoutMs, 60_000), signal },
+      );
+      if (!started.run_id) {
+        return {
+          runId: null,
+          status: "FAILED",
+          result: null,
+          error: started.error ?? "TinyFish did not return a run id.",
+          numOfSteps: null,
+        };
+      }
+      const runId = started.run_id;
+      const runUrl = `${AGENT_URL}/v1/runs/${encodeURIComponent(runId)}`;
 
-      return {
-        runId: run.run_id,
-        status: run.status,
-        result: run.result,
-        error: run.error,
-        numOfSteps: run.num_of_steps,
+      const cancel = async (): Promise<boolean> => {
+        try {
+          await client.request("Agent", `${runUrl}/cancel`, { method: "POST", timeoutMs: 30_000 });
+          return true;
+        } catch {
+          return false;
+        }
       };
+
+      for (;;) {
+        const remaining = deadline - Date.now();
+        if (remaining <= 0) {
+          const cancelled = await cancel();
+          throw new Error(
+            `TinyFish run ${runId} did not finish within ${Math.round(timeoutMs / 1000)} s; ` +
+              (cancelled ? "it was cancelled." : "the cancel request failed, so it may still be running."),
+          );
+        }
+        let run: AgentRun;
+        try {
+          await sleep(Math.min(pollIntervalMs, remaining), signal);
+          run = await client.request<AgentRun>("Agent", runUrl, {
+            method: "GET",
+            timeoutMs: Math.min(remaining, 30_000),
+            signal,
+          });
+        } catch (error) {
+          if (signal?.aborted) {
+            await cancel();
+            throw signal.reason ?? error;
+          }
+          if (isTransient(error)) continue;
+          // Do not leave a run billing that nobody is waiting for.
+          await cancel();
+          throw error;
+        }
+        if (TERMINAL_STATUSES.has(run.status)) {
+          return {
+            runId: run.run_id ?? runId,
+            status: run.status,
+            result: run.result ?? null,
+            error: run.error ?? null,
+            numOfSteps: run.num_of_steps ?? null,
+          };
+        }
+      }
     },
   });
 }

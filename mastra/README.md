@@ -7,12 +7,12 @@ TinyFish for [Mastra](https://mastra.ai) agents. TinyFish gives AI agents the we
 
 ## Install
 
-Needs Node.js 22.13 or later and `@mastra/core` 1.58 or later.
+Needs Node.js 22.13 or later and `@mastra/core` 1.81 or later. `TinyFishBrowser` needs `@mastra/agent-browser` 0.8.
 
 ```bash
 npm install @tiny-fish/mastra @mastra/core zod
 # for TinyFishBrowser
-npm install @mastra/agent-browser
+npm install @mastra/agent-browser@0.8
 ```
 
 Create an API key at https://agent.tinyfish.ai/api-keys and set it:
@@ -47,7 +47,7 @@ Each tool is also available on its own: `createTinyFishSearchTool()`, `createTin
 | --- | --- | --- |
 | `tinyfishSearch` | `query`, `domainType` (`web`, `news`, `research_paper`), `location`, `language`, `includeDomains`, `excludeDomains`, `recencyMinutes` or `afterDate`/`beforeDate` (not for `research_paper`), `page` (from 0) | `apiKey` |
 | `tinyfishFetch` | `urls` (up to 10), `format` (`markdown`, `html`, `json`), `links` | `apiKey`, `maxContentLength` (default 20000 characters per page, `null` for all) |
-| `tinyfishAgent` | `url`, `goal`, `outputSchema` | `apiKey`, `browserProfile` (`lite` or `stealth`), `proxyCountryCode`, `useProfile` / `profileId` (run with saved sign-ins), `maxSteps`, `timeoutMs` |
+| `tinyfishAgent` | `url`, `goal`, `outputSchema` | `apiKey`, `browserProfile` (`lite` or `stealth`), `proxyCountryCode`, `useProfile` / `profileId` (run with saved sign-ins), `maxSteps`, `timeoutMs` (default 900000 ms; the run is cancelled when it passes, or when the agent's abort signal fires), `pollIntervalMs` (default 3000) |
 
 Settings that change cost or reach signed-in accounts are options you set, not inputs the model chooses.
 

@@ -107,13 +107,33 @@ describe("tinyfish-fetch", () => {
   });
 });
 
+/** A fake TinyFish Agent API: run-async returns a run id, each poll returns the next status. */
+function agentApi(statuses: Array<Record<string, unknown> | Response>, start: Record<string, unknown> = { run_id: "run_1", error: null }) {
+  const calls: Array<{ method: string; url: string; body?: unknown }> = [];
+  const json = (body: unknown, status = 200) =>
+    new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
+  const fetch = vi.fn(async (url: string | URL | Request, init?: RequestInit) => {
+    const method = init?.method ?? "GET";
+    calls.push({ method, url: String(url), body: init?.body ? JSON.parse(String(init.body)) : undefined });
+    if (String(url).endsWith("/v1/automation/run-async")) return json(start);
+    if (String(url).endsWith("/cancel")) return json({ run_id: "run_1", status: "CANCELLED" });
+    const next = statuses.length > 1 ? statuses.shift()! : statuses[0]!;
+    return next instanceof Response ? next : json(next);
+  }) as unknown as typeof globalThis.fetch;
+  const lines = () => calls.map((c) => `${c.method} ${c.url}`);
+  return { fetch, calls, lines };
+}
+
+const RUN = "https://agent.tinyfish.ai/v1/runs/run_1";
+
 describe("tinyfish-agent", () => {
-  it("builds the run request from the goal and the developer's settings", async () => {
-    const run_ = { run_id: "run_1", status: "COMPLETED", result: { price: 799 }, error: null, num_of_steps: 4 };
-    const { fetch, calls } = fakeFetch(200, run_);
+  it("queues the run with run-async, polls it to completion and returns the result", async () => {
+    const done = { run_id: "run_1", status: "COMPLETED", result: { price: 799 }, error: null, num_of_steps: 4 };
+    const api = agentApi([{ run_id: "run_1", status: "PENDING" }, { run_id: "run_1", status: "RUNNING" }, done]);
     const tool = createTinyFishAgentTool({
       apiKey: "k",
-      fetch,
+      fetch: api.fetch,
+      pollIntervalMs: 1,
       browserProfile: "stealth",
       proxyCountryCode: "de",
       profileId: "prof_1",
@@ -123,8 +143,13 @@ describe("tinyfish-agent", () => {
     const out = await run(tool, { url: "https://shop.example", goal: "Get the price" });
 
     expect(out).toEqual({ runId: "run_1", status: "COMPLETED", result: { price: 799 }, error: null, numOfSteps: 4 });
-    expect(calls[0]!.url).toBe("https://agent.tinyfish.ai/v1/automation/run");
-    expect(JSON.parse(String(calls[0]!.init.body))).toEqual({
+    expect(api.lines()).toEqual([
+      "POST https://agent.tinyfish.ai/v1/automation/run-async",
+      `GET ${RUN}`,
+      `GET ${RUN}`,
+      `GET ${RUN}`,
+    ]);
+    expect(api.calls[0]!.body).toEqual({
       url: "https://shop.example",
       goal: "Get the price",
       api_integration: "mastra",
@@ -135,10 +160,104 @@ describe("tinyfish-agent", () => {
       agent_config: { max_steps: 20 },
     });
   });
+
+  it("returns a FAILED run as data, and keeps polling through a transient 503", async () => {
+    const failed = { run_id: "run_1", status: "FAILED", result: null, error: { message: "blocked" }, num_of_steps: 2 };
+    const api = agentApi([new Response("busy", { status: 503 }), failed]);
+    const out = await run(createTinyFishAgentTool({ apiKey: "k", fetch: api.fetch, pollIntervalMs: 1 }), {
+      url: "https://a.example",
+      goal: "g",
+    });
+    expect(out).toEqual({ runId: "run_1", status: "FAILED", result: null, error: { message: "blocked" }, numOfSteps: 2 });
+    expect(api.lines().filter((l) => l.startsWith("GET"))).toHaveLength(2);
+  });
+
+  it("reports a run that could not start, without polling", async () => {
+    const error = { message: "Insufficient credits", category: "BILLING_FAILURE" };
+    const api = agentApi([], { run_id: null, error });
+    const out = await run(createTinyFishAgentTool({ apiKey: "k", fetch: api.fetch }), { url: "https://a.example", goal: "g" });
+    expect(out).toEqual({ runId: null, status: "FAILED", result: null, error, numOfSteps: null });
+    expect(api.calls).toHaveLength(1);
+  });
+
+  it("cancels the run when the caller aborts", async () => {
+    const api = agentApi([{ run_id: "run_1", status: "RUNNING" }]);
+    const controller = new AbortController();
+    const tool = createTinyFishAgentTool({ apiKey: "k", fetch: api.fetch, pollIntervalMs: 5 });
+    const pending = tool.execute!({ url: "https://a.example", goal: "g" }, { abortSignal: controller.signal } as never) as Promise<unknown>;
+
+    await vi.waitFor(() => expect(api.lines()).toContain(`GET ${RUN}`));
+    controller.abort(new Error("user stopped"));
+
+    await expect(pending).rejects.toThrow("user stopped");
+    expect(api.lines().at(-1)).toBe(`POST ${RUN}/cancel`);
+    expect(api.lines().filter((l) => l.endsWith("/cancel"))).toHaveLength(1);
+  });
+
+  it("cancels the run and fails when it outlasts timeoutMs", async () => {
+    const api = agentApi([{ run_id: "run_1", status: "RUNNING" }]);
+    const tool = createTinyFishAgentTool({ apiKey: "k", fetch: api.fetch, pollIntervalMs: 5, timeoutMs: 40 });
+    await expect(run(tool, { url: "https://a.example", goal: "g" })).rejects.toThrow(
+      /run_1 did not finish within 0 s; it was cancelled/,
+    );
+    expect(api.lines().at(-1)).toBe(`POST ${RUN}/cancel`);
+    expect(api.lines().filter((l) => l.startsWith("GET")).length).toBeGreaterThan(1);
+  });
+
+  it("waits 900 s by default before cancelling", async () => {
+    vi.useFakeTimers();
+    try {
+      const api = agentApi([{ run_id: "run_1", status: "RUNNING" }]);
+      const tool = createTinyFishAgentTool({ apiKey: "k", fetch: api.fetch });
+      let settled: unknown;
+      const pending = run(tool, { url: "https://a.example", goal: "g" }).catch((error: Error) => (settled = error));
+
+      await vi.advanceTimersByTimeAsync(899_000);
+      expect(settled).toBeUndefined();
+      expect(api.lines()).not.toContain(`POST ${RUN}/cancel`);
+
+      await vi.advanceTimersByTimeAsync(2_000);
+      await pending;
+      expect(String(settled)).toMatch(/did not finish within 900 s/);
+      expect(api.lines().at(-1)).toBe(`POST ${RUN}/cancel`);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("sends a failed submit once, never retrying a request that starts a billed run", async () => {
+    for (const status of [401, 402, 503]) {
+      const calls: string[] = [];
+      const fetch = vi.fn(async (url: string | URL | Request, init?: RequestInit) => {
+        calls.push(`${init?.method} ${String(url)}`);
+        return new Response("nope", { status });
+      }) as unknown as typeof globalThis.fetch;
+      await expect(
+        run(createTinyFishAgentTool({ apiKey: "bad", fetch, pollIntervalMs: 1 }), { url: "https://a.example", goal: "g" }),
+      ).rejects.toThrow(new RegExp(`Agent error ${status}`));
+      expect(calls).toEqual(["POST https://agent.tinyfish.ai/v1/automation/run-async"]);
+    }
+  });
+
+  it("stops and cancels on a poll error that will not fix itself", async () => {
+    const api = agentApi([new Response("no such run", { status: 404 })]);
+    await expect(
+      run(createTinyFishAgentTool({ apiKey: "k", fetch: api.fetch, pollIntervalMs: 1 }), { url: "https://a.example", goal: "g" }),
+    ).rejects.toThrow(/Agent error 404/);
+    expect(api.lines()).toEqual([
+      "POST https://agent.tinyfish.ai/v1/automation/run-async",
+      `GET ${RUN}`,
+      `POST ${RUN}/cancel`,
+    ]);
+  });
 });
 
 it("createTinyFishTools returns the three tools", () => {
-  expect(Object.keys(createTinyFishTools({ apiKey: "k" }))).toEqual(["tinyfishSearch", "tinyfishFetch", "tinyfishAgent"]);
+  const tools = createTinyFishTools({ apiKey: "k" });
+  expect(Object.keys(tools)).toEqual(["tinyfishSearch", "tinyfishFetch", "tinyfishAgent"]);
+  // The model sees these keys as tool names, so descriptions must refer to the keys, not the ids.
+  expect(tools.tinyfishSearch.description).toContain("tinyfishFetch");
+  expect(tools.tinyfishSearch.description).not.toContain("tinyfish-fetch");
 });
 
 describe("requests", () => {
