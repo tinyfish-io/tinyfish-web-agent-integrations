@@ -157,17 +157,49 @@ def test_tags_reach_the_wire(tool: TinyFishToolSpec) -> None:
     assert json.loads(agent.content)["api_integration"] == "llamaindex"
 
 
-def test_web_agent_server_error_is_sent_once(tool: TinyFishToolSpec) -> None:
+def _wire_agent(tool: TinyFishToolSpec, handler: Any) -> List[httpx.Request]:
     calls: List[httpx.Request] = []
 
-    def handler(request: httpx.Request) -> httpx.Response:
+    def record(request: httpx.Request) -> httpx.Response:
         calls.append(request)
-        return httpx.Response(503, json={"error": {"message": "unavailable"}})
+        return handler(request)  # type: ignore[no-any-return]
 
     tool.agent_client._client = httpx.Client(
         base_url=tool.agent_client._client.base_url,
         headers=tool.agent_client._client.headers,
-        transport=httpx.MockTransport(handler),
+        transport=httpx.MockTransport(record),
+    )
+    return calls
+
+
+def _timeout(request: httpx.Request) -> httpx.Response:
+    raise httpx.ReadTimeout("timed out", request=request)
+
+
+@pytest.mark.parametrize(
+    "handler",
+    [
+        lambda r: httpx.Response(503, json={"error": {"message": "unavailable"}}),
+        _timeout,
+        lambda r: httpx.Response(200, content=b"not json"),
+        lambda r: httpx.Response(200, json={"status": 42}),
+    ],
+    ids=["503", "timeout", "invalid-json", "schema-mismatch"],
+)
+def test_web_agent_failure_after_send_is_reported_once(
+    tool: TinyFishToolSpec, handler: Any
+) -> None:
+    # The model sees this text instead of an exception, so it is told not to
+    # start the same run again.
+    calls = _wire_agent(tool, handler)
+    text = tool.tinyfish_web_agent("https://example.com", "find the price")
+    assert "may have started" in text
+    assert len(calls) == 1
+
+
+def test_web_agent_refused_request_raises(tool: TinyFishToolSpec) -> None:
+    calls = _wire_agent(
+        tool, lambda r: httpx.Response(402, json={"error": {"message": "no credit"}})
     )
     with pytest.raises(APIStatusError):
         tool.tinyfish_web_agent("https://example.com", "find the price")
@@ -408,3 +440,22 @@ async def test_function_agent_calls_search(
     response = await agent.run("Who wrote Dune?")
     assert rec.calls[0]["args"] == ("who wrote dune",)
     assert "Frank Herbert" in str(response)
+
+
+async def test_async_web_agent_timeout_is_reported_once(
+    tool: TinyFishToolSpec,
+) -> None:
+    calls: List[httpx.Request] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        calls.append(request)
+        raise httpx.ReadTimeout("timed out", request=request)
+
+    tool.async_agent_client._client = httpx.AsyncClient(
+        base_url=tool.async_agent_client._client.base_url,
+        headers=tool.async_agent_client._client.headers,
+        transport=httpx.MockTransport(handler),
+    )
+    text = await tool.atinyfish_web_agent("https://example.com", "find the price")
+    assert "may have started" in text
+    assert len(calls) == 1

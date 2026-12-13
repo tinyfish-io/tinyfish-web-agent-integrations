@@ -8,7 +8,13 @@ from typing import Any, Dict, List, Literal, Optional
 from llama_index.core.schema import Document
 from llama_index.core.tools.tool_spec.base import BaseToolSpec
 
-from tinyfish import AsyncTinyFish, BrowserProfile, TinyFish
+from tinyfish import (
+    APIConnectionError,
+    APIStatusError,
+    AsyncTinyFish,
+    BrowserProfile,
+    TinyFish,
+)
 
 _INTEGRATION_NAME = "llamaindex"
 _PACKAGE_NAME = "llama-index-tools-tinyfish"
@@ -102,6 +108,21 @@ def _fetch_documents(response: Any) -> List[Document]:
             )
         )
     return documents
+
+
+def _may_have_started(error: Exception) -> bool:
+    """A timeout, a network error, a 408 or 5xx, or a response that cannot be
+    parsed (the SDK raises ValueError) can all come after the run started."""
+    if isinstance(error, APIStatusError):
+        return error.status_code == 408 or error.status_code >= 500
+    return isinstance(error, (APIConnectionError, ValueError))
+
+
+def _agent_error_text(error: Exception) -> str:
+    return (
+        f"TinyFish Web Agent request failed: {error}. The run may have started; "
+        "do not repeat it unless the task is safe to do twice."
+    )
 
 
 def _agent_text(response: Any) -> str:
@@ -324,12 +345,17 @@ class TinyFishToolSpec(BaseToolSpec):
             output_schema: Optional JSON Schema for the result.
 
         """
-        response = self.agent_client.agent.run(
-            url=url,
-            goal=goal,
-            browser_profile=self.browser_profile,
-            output_schema=output_schema,
-        )
+        try:
+            response = self.agent_client.agent.run(
+                url=url,
+                goal=goal,
+                browser_profile=self.browser_profile,
+                output_schema=output_schema,
+            )
+        except (APIConnectionError, APIStatusError, ValueError) as exc:
+            if not _may_have_started(exc):
+                raise
+            return _agent_error_text(exc)
         return _agent_text(response)
 
     async def atinyfish_web_agent(
@@ -339,10 +365,15 @@ class TinyFishToolSpec(BaseToolSpec):
         output_schema: Optional[Dict[str, Any]] = None,
     ) -> str:
         """Async version of tinyfish_web_agent."""
-        response = await self.async_agent_client.agent.run(
-            url=url,
-            goal=goal,
-            browser_profile=self.browser_profile,
-            output_schema=output_schema,
-        )
+        try:
+            response = await self.async_agent_client.agent.run(
+                url=url,
+                goal=goal,
+                browser_profile=self.browser_profile,
+                output_schema=output_schema,
+            )
+        except (APIConnectionError, APIStatusError, ValueError) as exc:
+            if not _may_have_started(exc):
+                raise
+            return _agent_error_text(exc)
         return _agent_text(response)
