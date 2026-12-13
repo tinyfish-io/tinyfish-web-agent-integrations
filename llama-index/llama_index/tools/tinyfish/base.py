@@ -210,13 +210,13 @@ class TinyFishToolSpec(BaseToolSpec):
 
         Args:
             query: The search query.
-            location: Country code for localized results, e.g. "US" or "DE".
+            location: Country code, e.g. "US" or "DE".
             language: Language code, e.g. "en" or "de".
-            include_domains: Only return results from these domains.
-            exclude_domains: Never return results from these domains.
-            recency_minutes: Only return results published in the last N minutes.
+            include_domains: Only results from these domains.
+            exclude_domains: No results from these domains.
+            recency_minutes: Only results from the last N minutes.
             domain_type: "web" (default), "news" or "research_paper".
-            page: Result page, starting at 0. Each page has up to 10 results.
+            page: Result page from 0, up to 10 results each.
 
         """
         response = self.client.search.query(

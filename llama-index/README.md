@@ -13,8 +13,10 @@ When reading a page is enough, `tinyfish_fetch` is faster and cheaper than `tiny
 ## Install
 
 ```bash
-pip install llama-index-tools-tinyfish
+pip install llama-index-tools-tinyfish llama-index-llms-openai
 ```
+
+`llama-index-llms-openai` is only for the agent example below, which also needs `OPENAI_API_KEY`; use any LlamaIndex LLM integration instead.
 
 Get an API key at [agent.tinyfish.ai/api-keys](https://agent.tinyfish.ai/api-keys) and set it:
 
@@ -25,6 +27,8 @@ export TINYFISH_API_KEY="your-api-key"
 ## Use with an agent
 
 ```python
+import asyncio
+
 from llama_index.core.agent.workflow import FunctionAgent
 from llama_index.llms.openai import OpenAI
 from llama_index.tools.tinyfish import TinyFishToolSpec
@@ -37,8 +41,12 @@ agent = FunctionAgent(
     system_prompt="Search first, then fetch the pages you need. Cite URLs.",
 )
 
-response = await agent.run("What changed in the latest Python release?")
-print(response)
+async def main() -> None:
+    response = await agent.run("What changed in the latest Python release?")
+    print(response)
+
+
+asyncio.run(main())
 ```
 
 To give the agent only search and fetch, pick those tools:

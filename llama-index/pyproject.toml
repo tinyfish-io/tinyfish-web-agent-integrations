@@ -24,7 +24,9 @@ classifiers = [
 ]
 dependencies = [
     "llama-index-core>=0.14.0,<0.15",
-    "tinyfish>=0.11.1,<1",
+    # Capped below 0.12: the integration tags rely on private SDK hooks
+    # (_build_default_headers, _inject_integration) that a minor release may rename.
+    "tinyfish>=0.11.1,<0.12",
 ]
 
 [project.urls]

@@ -6,9 +6,11 @@ import json
 import os
 from typing import Any, Dict, List
 
+import httpx
 import pytest
 from llama_index.core.schema import Document
 from llama_index.core.tools import FunctionTool
+from tinyfish import APIStatusError
 from tinyfish.agent.types import AgentRunResponse
 from tinyfish.fetch.types import FetchResponse
 from tinyfish.search.types import SearchQueryResponse
@@ -128,6 +130,50 @@ def test_tags_its_own_clients_without_touching_environ(tool: TinyFishToolSpec) -
         assert name not in os.environ
 
 
+def test_tags_reach_the_wire(tool: TinyFishToolSpec) -> None:
+    # The tags rely on private SDK hooks; if a tinyfish release stops calling
+    # them, the requests go out untagged with no error, so check the real request.
+    seen: List[httpx.Request] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        seen.append(request)
+        if request.url.path.startswith("/v1/automation/"):
+            return httpx.Response(200, json=AGENT_OK.model_dump(mode="json"))
+        return httpx.Response(200, json=SEARCH.model_dump(mode="json"))
+
+    for client in (tool.client, tool.agent_client):
+        # Keep the headers and base URL the SDK built; only the transport changes.
+        client._client = httpx.Client(
+            base_url=client._client.base_url,
+            headers=client._client.headers,
+            transport=httpx.MockTransport(handler),
+        )
+    tool.tinyfish_search("dune")
+    tool.tinyfish_web_agent("https://example.com", "find the price")
+    search, agent = seen
+    for request in seen:
+        assert request.headers["X-TF-Client-Name"] == "llamaindex"
+    assert "api_integration" not in json.loads(search.content or b"{}")
+    assert json.loads(agent.content)["api_integration"] == "llamaindex"
+
+
+def test_web_agent_server_error_is_sent_once(tool: TinyFishToolSpec) -> None:
+    calls: List[httpx.Request] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        calls.append(request)
+        return httpx.Response(503, json={"error": {"message": "unavailable"}})
+
+    tool.agent_client._client = httpx.Client(
+        base_url=tool.agent_client._client.base_url,
+        headers=tool.agent_client._client.headers,
+        transport=httpx.MockTransport(handler),
+    )
+    with pytest.raises(APIStatusError):
+        tool.tinyfish_web_agent("https://example.com", "find the price")
+    assert len(calls) == 1
+
+
 def test_agent_clients_never_retry(tool: TinyFishToolSpec) -> None:
     assert tool.agent_client._max_retries == 0
     assert tool.async_agent_client._max_retries == 0
@@ -142,6 +188,12 @@ def test_tool_list_names_and_descriptions(tool: TinyFishToolSpec) -> None:
     assert "Search the web" in descriptions["tinyfish_search"]
     assert "Read up to 10 web pages" in descriptions["tinyfish_fetch"]
     assert "real browser" in descriptions["tinyfish_web_agent"]
+    # ToolMetadata.to_openai_tool() raises above 1024 characters; the description
+    # includes the signature and the docstring with its indentation (kept on
+    # Python 3.11 and 3.12, stripped by 3.13).
+    for t in tools:
+        assert len(t.metadata.description) <= 1024, t.metadata.name
+        t.metadata.to_openai_tool()
     schema = tools[0].metadata.get_parameters_dict()
     assert schema["required"] == ["query"]
     assert "include_domains" in schema["properties"]
