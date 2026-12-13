@@ -189,9 +189,11 @@ class TinyFish(AbstractCapability[AgentDepsT]):
     """Replace the default instructions; `''` adds none."""
 
     client: AsyncTinyFish | None = None
-    """A ready `AsyncTinyFish` client, e.g. to share one or to point at a fake in tests.
+    """A ready `AsyncTinyFish` client for search and fetch, e.g. to share one.
 
-    Web agent runs use a separate client with `agent_timeout` unless this is set.
+    Web agent runs never use it directly: they use a client built from its API key
+    and base URL with `agent_timeout` and no retries, since the SDK's default of
+    two retries could start the same run up to three times.
     """
 
     def __post_init__(self) -> None:
@@ -204,7 +206,7 @@ class TinyFish(AbstractCapability[AgentDepsT]):
     def _clients(self) -> tuple[AsyncTinyFish, AsyncTinyFish]:
         """Built once, on first use, and shared by every toolset made here."""
         if self.client is not None:
-            return self.client, self.client
+            return self.client, self._agent_client_from(self.client)
         key = self.api_key or os.environ.get("TINYFISH_API_KEY")
         if not key:
             raise ValueError(
@@ -215,6 +217,16 @@ class TinyFish(AbstractCapability[AgentDepsT]):
         return (
             _TaggedTinyFish(api_key=key),
             _TaggedTinyFish(api_key=key, timeout=self.agent_timeout, max_retries=0),
+        )
+
+    def _agent_client_from(self, client: AsyncTinyFish) -> AsyncTinyFish:
+        if not isinstance(client, AsyncTinyFish):
+            return client  # a stand-in object, such as a fake in tests
+        return _TaggedTinyFish(
+            api_key=client._api_key,
+            base_url=None if client._use_product_hosts else client._base_url,
+            timeout=self.agent_timeout,
+            max_retries=0,
         )
 
     def get_instructions(self) -> str | None:
@@ -326,14 +338,21 @@ class TinyFish(AbstractCapability[AgentDepsT]):
                 response = await agent_client.agent.run(
                     url=url, goal=goal, browser_profile=profile
                 )
-            except (
-                BadRequestError,
-                UnprocessableEntityError,
-                RateLimitError,
-                ValueError,
-            ) as exc:
+            except (BadRequestError, UnprocessableEntityError, RateLimitError) as exc:
                 # The run never started, so the model may fix the input and retry
                 raise _handle(exc) from exc
+            except ValueError as exc:
+                # The SDK raises this only when parsing the response (invalid JSON
+                # or a pydantic ValidationError), after the run may have finished.
+                return TinyFishAgentResult(
+                    status="FAILED",
+                    result=None,
+                    error=(
+                        f"TinyFish Web Agent response could not be read: {exc}. "
+                        "The run may have finished; do not repeat it unless the "
+                        "task is safe to do twice."
+                    ),
+                )
             except (APIConnectionError, _APIStatusError) as exc:
                 if isinstance(exc, _FATAL_ERRORS):
                     raise

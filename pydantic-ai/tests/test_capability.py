@@ -353,3 +353,136 @@ def test_agent_server_error_is_reported_not_retried() -> None:
     assert result["status"] == "FAILED"
     assert "may have started" in result["error"]
     assert calls == ["run"]
+
+
+# The tests below use the real SDK client with a fake HTTP transport, so the SDK's
+# own retries, timeouts and response parsing run as they do in production.
+
+
+class Wire(list):  # type: ignore[type-arg]
+    """Requests the fake transport saw, plus the response to give per path."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.routes: dict[str, Any] = {}
+
+
+@pytest.fixture
+def wire(monkeypatch: pytest.MonkeyPatch) -> Wire:
+    """Route every SDK request to a fake transport, with no retry backoff waits."""
+    import httpx
+    import tinyfish._utils.client.async_ as sdk_async
+
+    seen = Wire()
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        seen.append(request)
+        return seen.routes[request.url.path.rstrip("/") or "/"](request)  # type: ignore[no-any-return]
+
+    real = httpx.AsyncClient
+
+    def client(*args: Any, **kwargs: Any) -> httpx.AsyncClient:
+        return real(*args, transport=httpx.MockTransport(handler), **kwargs)
+
+    async def no_wait(_: float) -> None:
+        return None
+
+    monkeypatch.setattr(sdk_async.httpx, "AsyncClient", client)
+    monkeypatch.setattr(asyncio, "sleep", no_wait)
+    return seen
+
+
+def _agent_tool(capability: TinyFish[Any]) -> Any:
+    return capability.get_toolset().tools["tinyfish_web_agent"].function
+
+
+def test_given_client_web_agent_server_error_is_sent_once(wire: Wire) -> None:
+    import httpx
+    from tinyfish import AsyncTinyFish
+
+    wire.routes["/v1/automation/run"] = lambda r: httpx.Response(
+        503, json={"error": {"message": "busy"}}
+    )
+    capability = TinyFish(client=AsyncTinyFish(api_key="k"), agent_timeout=42)
+    result = asyncio.run(_agent_tool(capability)("https://example.com", "price"))
+    assert result["status"] == "FAILED"
+    assert len(wire) == 1
+    _, agent_client = capability._clients
+    assert agent_client._max_retries == 0
+    assert agent_client._client.timeout.read == 42
+
+
+def test_given_client_still_used_for_search(wire: Wire) -> None:
+    import httpx
+    from tinyfish import AsyncTinyFish
+
+    wire.routes["/"] = lambda r: httpx.Response(
+        200, json=SEARCH.model_dump(mode="json")
+    )
+    given = AsyncTinyFish(api_key="k")
+    capability = TinyFish(client=given)
+    search = capability.get_toolset().tools["tinyfish_search"].function
+    asyncio.run(search("dune"))
+    assert capability._clients[0] is given
+    assert wire[0].headers["X-API-Key"] == "k"
+
+
+@pytest.mark.parametrize(
+    "body",
+    [b"not json", b'{"status": 42}'],
+    ids=["invalid-json", "schema-mismatch"],
+)
+def test_unparseable_agent_response_is_a_failed_run(wire: Wire, body: bytes) -> None:
+    import httpx
+
+    wire.routes["/v1/automation/run"] = lambda r: httpx.Response(200, content=body)
+    result = asyncio.run(
+        _agent_tool(TinyFish(api_key="k"))("https://example.com", "price")
+    )
+    assert result["status"] == "FAILED"
+    assert "may have" in result["error"]
+    assert len(wire) == 1
+
+
+def test_agent_run_tags_reach_the_wire(wire: Wire) -> None:
+    import json
+
+    import httpx
+
+    wire.routes["/v1/automation/run"] = lambda r: httpx.Response(
+        200, json=AGENT_OK.model_dump(mode="json")
+    )
+    result = asyncio.run(
+        _agent_tool(TinyFish(api_key="k"))("https://example.com", "price")
+    )
+    assert result["status"] == "COMPLETED"
+    (request,) = wire
+    assert request.headers["X-TF-Client-Name"] == "pydantic-ai"
+    assert json.loads(request.content)["api_integration"] == "pydantic-ai"
+
+
+def test_agent_timeout_is_sent_once_and_reported(wire: Wire) -> None:
+    import httpx
+
+    def timeout(request: httpx.Request) -> httpx.Response:
+        raise httpx.ReadTimeout("timed out", request=request)
+
+    wire.routes["/v1/automation/run"] = timeout
+    result = asyncio.run(
+        _agent_tool(TinyFish(api_key="k"))("https://example.com", "price")
+    )
+    assert result["status"] == "FAILED"
+    assert "may have started" in result["error"]
+    assert len(wire) == 1
+
+
+def test_agent_empty_wallet_ends_the_run(wire: Wire) -> None:
+    import httpx
+    from tinyfish import PaymentRequiredError
+
+    wire.routes["/v1/automation/run"] = lambda r: httpx.Response(
+        402, json={"error": {"message": "insufficient credit"}}
+    )
+    with pytest.raises(PaymentRequiredError):
+        asyncio.run(_agent_tool(TinyFish(api_key="k"))("https://example.com", "x"))
+    assert len(wire) == 1

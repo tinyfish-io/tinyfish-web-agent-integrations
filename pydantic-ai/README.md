@@ -11,8 +11,10 @@
 ## Install
 
 ```bash
-pip install pydantic-ai-tinyfish
+pip install pydantic-ai-tinyfish "pydantic-ai-slim[anthropic]"
 ```
+
+The `anthropic` extra is only for the examples below, which also need `ANTHROPIC_API_KEY`; install the extra for whichever model provider you use.
 
 Get an API key at [agent.tinyfish.ai/api-keys](https://agent.tinyfish.ai/api-keys) and set it:
 
@@ -57,7 +59,7 @@ agent = Agent(
 | `browser_profile` | `"lite"` | Web agent browser; `"stealth"` for sites with bot protection |
 | `agent_timeout` | `600.0` | Seconds to wait for a web agent run |
 | `guidance` | built-in | Replace the capability's instructions; `""` adds none |
-| `client` | none | A ready `tinyfish.AsyncTinyFish` client |
+| `client` | none | A ready `tinyfish.AsyncTinyFish` client for search and fetch; web agent runs use its key and base URL with `agent_timeout` and no retries |
 
 What the tools return:
 
@@ -65,7 +67,7 @@ What the tools return:
 - `tinyfish_fetch`: a list of `{url, title, text, error}`, one per URL. A page that can't be read has `text: None` and an `error` such as `page_not_found`, so the model can move on. Passing more than 10 URLs asks the model to split the call.
 - `tinyfish_web_agent`: `{status, result, error}`. A failed run comes back with `status: "FAILED"` and the reason instead of raising, so the model can try another route.
 
-If a search or fetch request fails for a reason the model can work around (network error, rate limit, server error, or input the SDK rejects, such as `page=11`), the tool raises `ModelRetry` with the reason. A bad key, no credit or no access (HTTP 401, 402, 403) raises the SDK error and ends the run, since retrying cannot help. A web agent run is never retried on its own: a timeout or server error comes back as `status: "FAILED"` with a note that the run may have started, because sending the request again would start a second run.
+If a search or fetch request fails for a reason the model can work around (network error, rate limit, server error, or input the SDK rejects, such as `page=11`), the tool raises `ModelRetry` with the reason. A bad key, no credit or no access (HTTP 401, 402, 403) raises the SDK error and ends the run, since retrying cannot help. A web agent run is never retried on its own: a timeout, a server error or a response that cannot be parsed comes back as `status: "FAILED"` with a note that the run may have started, because sending the request again would start a second run.
 
 ## Agent specs
 
