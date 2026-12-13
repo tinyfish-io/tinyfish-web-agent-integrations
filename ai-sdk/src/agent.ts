@@ -40,6 +40,15 @@ export interface TinyFishWebAgentOutput {
   steps: number | null;
 }
 
+const isHttpUrl = (value: string): boolean => {
+  try {
+    const { protocol, hostname } = new URL(value);
+    return (protocol === "http:" || protocol === "https:") && hostname !== "";
+  } catch {
+    return false;
+  }
+};
+
 const inputSchema = z.object({
   goal: z
     .string()
@@ -47,7 +56,12 @@ const inputSchema = z.object({
     .describe(
       "What to do on the site, step by step, and what data to return, such as 'Search for Bruins, open the row with the most wins and return its year, wins and losses'",
     ),
-  url: z.string().url().describe("The page to start from"),
+  // Not z.string().url(): that emits `format: "uri"`, which some providers' function
+  // declarations reject, and it also accepts file: and javascript: URLs.
+  url: z
+    .string()
+    .refine(isHttpUrl, "Must be a full http:// or https:// URL")
+    .describe("The page to start from, a full http:// or https:// URL"),
 });
 
 /**
@@ -59,6 +73,9 @@ export const tinyfishWebAgent = (options: TinyFishWebAgentOptions = {}) => {
   const getClient = lazyClient({
     ...options,
     timeoutMs: options.timeoutMs ?? WEB_AGENT_TIMEOUT_MS,
+    // POST /v1/automation/run has no idempotency key, so a retry starts a second run: the
+    // actions (form submits) and the billing would repeat. Send each run once.
+    maxRetries: 0,
   });
 
   return tool({

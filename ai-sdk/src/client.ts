@@ -38,13 +38,17 @@ class TaggedTinyFish extends TinyFish {
  * module scope in a Next.js route) never needs the API key; only running them does.
  */
 export const lazyClient = (
-  options: TinyFishClientOptions,
+  options: TinyFishClientOptions & {
+    /** Retries on 408, 429, 5xx and connection errors. Omit for the SDK default (2). */
+    maxRetries?: number;
+  },
 ): (() => TinyFish) => {
   let client: TinyFish | undefined = options.client;
   return () => {
     client ??= new TaggedTinyFish({
       ...(options.apiKey ? { apiKey: options.apiKey } : {}),
       timeout: options.timeoutMs ?? DEFAULT_TIMEOUT_MS,
+      ...(options.maxRetries !== undefined ? { maxRetries: options.maxRetries } : {}),
     });
     return client;
   };

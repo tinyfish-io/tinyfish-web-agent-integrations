@@ -120,8 +120,8 @@ Options you set in code:
 | Option             | Description                                                                                  |
 | ------------------ | -------------------------------------------------------------------------------------------- |
 | `apiKey`           | TinyFish API key. Defaults to `TINYFISH_API_KEY`.                                            |
-| `client`           | An existing `TinyFish` client from `@tiny-fish/sdk` to reuse.                                |
-| `timeoutMs`        | Most time one run may take, retries included. Default 600000, since runs can take minutes. Ignored when you pass your own `client`; set the timeout on that client instead. |
+| `client`           | An existing `TinyFish` client from `@tiny-fish/sdk` to reuse. Create it with `maxRetries: 0`: the SDK retries failed requests by default, and a retried run is a second run. |
+| `timeoutMs`        | Most time one run may take. Default 600000, since runs can take minutes. Ignored when you pass your own `client`; set the timeout on that client instead. |
 | `outputSchema`     | JSON Schema for the run's `result`.                                                          |
 | `browserProfile`   | `lite` (default) or `stealth` for sites with bot protection.                                 |
 | `proxyCountryCode` | Route the browser through a proxy in this country, such as `US` or `DE`.                     |
@@ -172,7 +172,7 @@ Output:
 }
 ```
 
-A failed run comes back to the model with `error` set, so it can retry or explain; the tool does not throw.
+A failed run comes back to the model with `error` set, so it can retry or explain; the tool does not throw. The tool sends each run once and never retries it itself (a retried run would repeat its actions, such as a form submit, and its cost); an HTTP or connection error is thrown to the AI SDK.
 
 ## Links
 

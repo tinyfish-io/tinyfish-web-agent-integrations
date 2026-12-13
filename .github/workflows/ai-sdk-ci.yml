@@ -58,6 +58,7 @@ jobs:
               'dist/index.d.ts',
               'dist/search.js',
               'dist/fetch.js',
+              'dist/agent.js',
               'dist/client.js',
             ];
             const missing = required.filter((p) => !paths.has(p));
