@@ -17,4 +17,4 @@ def test_tinyfish_dependency_floor() -> None:
         None,
     )
     assert tinyfish_dep is not None
-    assert ">=0.2.5" in tinyfish_dep
+    assert ">=0.5.0" in tinyfish_dep

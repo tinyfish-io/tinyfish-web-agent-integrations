@@ -25,10 +25,12 @@ Choose your platform below, or follow the [API quick start](https://docs.tinyfis
 
 | Integration | What it adds |
 |---|---|
+| [Mastra](./mastra) | `@tiny-fish/mastra`: Search, Fetch and Web Agent tools for Mastra agents, plus `TinyFishBrowser`, a Mastra browser provider on TinyFish remote browsers. |
 | [LangChain](./langchain) | `langchain-tinyfish`: Search, Fetch, Web Agent, and Browser tools, with async support and progress streaming inside LangGraph. |
 | [Google ADK](./google-adk) | `tinyfish-adk`: seven function tools for search, extraction, browser sessions, automation, and run management. |
 | [Vercel AI SDK](./ai-sdk) | `@tiny-fish/ai-sdk`: `tinyfishSearch` and `tinyfishFetch` tools for `generateText`, `streamText`, and agents on AI SDK 5, 6, and 7. |
 | [Pydantic AI](./pydantic-ai) | `pydantic-ai-tinyfish`: a `TinyFish` capability with Search, Fetch, and Web Agent tools and instructions; works in agent specs. |
+| [LlamaIndex](./llama-index) | `llama-index-tools-tinyfish`: `TinyFishToolSpec` with Search, Fetch, and Web Agent tools, sync and async. |
 
 ### Backend platforms
 
@@ -98,7 +100,7 @@ Integrations that call the REST API directly must send these headers on every re
 
 | Header | Value |
 |---|---|
-| `X-TF-Client-Name` | The bare integration token, matching `api_integration` where one exists, such as `dify`, `hermes`, or `n8n`. |
+| `X-TF-Client-Name` | The bare integration token, matzching `api_integration` where one exists, such as `dify`, `hermes`, or `n8n`. |
 | `X-TF-Client-Version` | The integration's published version. |
 
 Python SDK integrations use `TF_API_INTEGRATION` for attribution. With `tinyfish>=0.5.0`, `TF_CLIENT_NAME` and `TF_CLIENT_VERSION` set the corresponding headers; older SDK versions ignore these two variables. LangChain and Google ADK currently set only `TF_API_INTEGRATION`; Pydantic AI sends all three tags from its own SDK clients without setting the environment variables.

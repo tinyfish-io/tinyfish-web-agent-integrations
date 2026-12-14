@@ -73,6 +73,38 @@ class TestIntegrationTag:
 
         assert os.environ["TF_API_INTEGRATION"] == "custom-tag"
 
+    def test_make_client_sets_default_client_name(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        monkeypatch.delenv("TF_CLIENT_NAME", raising=False)
+        wrapper = TinyFishAPIWrapper(api_key=SecretStr("sk-test"))
+
+        with patch("langchain_tinyfish._api_wrapper.AsyncTinyFish"):
+            wrapper._make_async_client()
+
+        assert os.environ["TF_CLIENT_NAME"] == "langchain"
+
+    def test_make_client_preserves_existing_client_name(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        monkeypatch.setenv("TF_CLIENT_NAME", "my-app")
+        wrapper = TinyFishAPIWrapper(api_key=SecretStr("sk-test"))
+
+        with patch("langchain_tinyfish._api_wrapper.TinyFish"):
+            wrapper._make_client()
+
+        assert os.environ["TF_CLIENT_NAME"] == "my-app"
+
+    def test_search_and_fetch_requests_carry_client_name(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        monkeypatch.delenv("TF_CLIENT_NAME", raising=False)
+        wrapper = TinyFishAPIWrapper(api_key=SecretStr("sk-test"))
+
+        client = wrapper._make_client()
+
+        assert client._client.headers["X-TF-Client-Name"] == "langchain"
+
 
 class TestBrowserProfileAndProxy:
     """Tests for SDK config helpers."""

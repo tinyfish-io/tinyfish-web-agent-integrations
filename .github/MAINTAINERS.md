@@ -20,6 +20,7 @@ Current Python package version files:
 | Google ADK | `tinyfish-adk` | `google-adk/pyproject.toml` |
 | LangChain | `langchain-tinyfish` | `langchain/pyproject.toml` |
 | Pydantic AI | `pydantic-ai-tinyfish` | `pydantic-ai/pyproject.toml` |
+| LlamaIndex | `llama-index-tools-tinyfish` | `llama-index/pyproject.toml` |
 
 PyPI versions are immutable. If a version has already been published, bump to a new version such as a patch release before merging.
 
@@ -35,6 +36,7 @@ npm publish workflows follow the same rule as the Python ones: no automatic vers
 
 | Integration | Package | Version files |
 | --- | --- | --- |
+| Mastra | `@tiny-fish/mastra` | `mastra/package.json` and `mastra/src/version.ts` (a test fails if they differ) |
 | Convex | `@tiny-fish/convex` | `convex/package.json` and `convex/src/component/version.ts` |
 | Pi | `@tiny-fish/pi` | `pi/package.json` |
 | OpenClaw | `@tiny-fish/openclaw-plugin` | `openclaw/package.json` and `TINYFISH_PLUGIN_VERSION` in `openclaw/src/config.ts` |
