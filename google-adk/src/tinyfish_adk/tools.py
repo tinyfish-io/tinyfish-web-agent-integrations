@@ -26,8 +26,15 @@ _client: Optional[TinyFish] = None
 
 
 def _ensure_integration_tag() -> None:
-    """Set a default integration tag for all TinyFish SDK requests."""
+    """Set default TinyFish attribution for requests from this package.
+
+    The SDK sends ``TF_API_INTEGRATION`` only on agent runs, so Search, Fetch
+    and Browser calls are attributed through the ``X-TF-Client-Name`` header,
+    which the SDK fills from ``TF_CLIENT_NAME`` when the client is created.
+    Values the user has already set are kept.
+    """
     os.environ.setdefault("TF_API_INTEGRATION", _INTEGRATION_NAME)
+    os.environ.setdefault("TF_CLIENT_NAME", _INTEGRATION_NAME)
 
 
 def _get_client() -> TinyFish:
