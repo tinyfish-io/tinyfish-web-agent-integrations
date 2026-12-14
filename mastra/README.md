@@ -45,15 +45,15 @@ Each tool is also available on its own: `createTinyFishSearchTool()`, `createTin
 
 | Tool | Input the model fills in | Options you set |
 | --- | --- | --- |
-| `tinyfishSearch` | `query`, `domainType` (`web`, `news`, `research_paper`), `location`, `language`, `includeDomains`, `excludeDomains`, `recencyMinutes` or `afterDate`/`beforeDate` (not for `research_paper`), `page` (from 0), `fetchPageContent` | `apiKey`, `fetchPageContent` (default off; `true` or a fetch configuration object such as `{ format: "html" }`, at most 256 characters once JSON-encoded), `maxContentLength` (default 20000 characters of page text per result, `null` for all) |
+| `tinyfishSearch` | `query`, `domainType` (`web`, `news`, `research_paper`), `location`, `language`, `includeDomains`, `excludeDomains`, `recencyMinutes` or `afterDate`/`beforeDate` (not for `research_paper`), `page` (from 0), `fetchPageContent` | `apiKey`, `fetchPageContent` (`true` or a fetch configuration object such as `{ format: "html" }`, at most 256 characters once JSON-encoded; `false` keeps it off and hides the input from the model), `maxContentLength` (default 20000 characters of page text per result, `null` for all) |
 | `tinyfishFetch` | `urls` (up to 10), `format` (`markdown`, `html`, `json`), `links` | `apiKey`, `maxContentLength` (default 20000 characters per page, `null` for all) |
 | `tinyfishAgent` | `url`, `goal`, `outputSchema` | `apiKey`, `browserProfile` (`lite` or `stealth`), `proxyCountryCode`, `useProfile` / `profileId` (run with saved sign-ins), `maxSteps`, `timeoutMs` (default 900000 ms; the run is cancelled when it passes, or when the agent's abort signal fires), `pollIntervalMs` (default 3000) |
 
-Settings that change cost or reach signed-in accounts are options you set, not inputs the model chooses.
+Settings that reach signed-in accounts are options you set, not inputs the model chooses. On search, the model can also set `fetchPageContent`; to take that away, set the option `fetchPageContent: false`.
 
 ### Page content in search results
 
-By default `tinyfishSearch` returns snippets, and the agent calls `tinyfishFetch` for the pages it wants to read. With `fetchPageContent`, each result also carries the page under `fetch` (`text`, `title`, `final_url`, and `description`, `author`, `published_date` or `language` when the page has them), or `fetch_error` when that page could not be read. The model can turn it on or off for one search; the option sets the default:
+By default `tinyfishSearch` returns snippets, and the agent calls `tinyfishFetch` for the pages it wants to read. With `fetchPageContent`, each result also carries the page under `fetch` (`text`, `title`, `final_url`, and `description`, `author`, `published_date` or `language` when the page has them), or `fetch_error` when that page could not be read. Left unset, it is off and the model can turn it on for one search. Set to `true` or an object, it is on and the model can turn it off for one search. Set to `false`, it is always off and the model is not offered the input. To turn it on by default:
 
 ```ts
 import { createTinyFishSearchTool } from "@tiny-fish/mastra";
@@ -61,7 +61,7 @@ import { createTinyFishSearchTool } from "@tiny-fish/mastra";
 const tinyfishSearch = createTinyFishSearchTool({ fetchPageContent: true });
 ```
 
-A search with page content takes longer than one without. `createTinyFishTools({ fetchPageContent: true })` does the same for the search tool in the set, and `maxContentLength` there caps page text in both search and fetch results.
+A search with page content takes longer than one without, so it gets a 120 s timeout instead of 30 s. TinySearch reads the page of every result it returns (up to 10). `maxContentLength` caps each page, not the whole response, so ten pages at the default cap can still be about 200,000 characters. `createTinyFishTools({ fetchPageContent: true })` does the same for the search tool in the set, and `maxContentLength` there caps page text in both search and fetch results.
 
 ## Browser
 

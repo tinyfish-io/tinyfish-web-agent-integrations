@@ -28,7 +28,9 @@ export interface TinyFishSearchOptions extends TinyFishClientOptions {
   /**
    * Also read each result's page and return its text, so the model does not need a separate fetch.
    * `true` uses the default fetch settings; an object is sent as the fetch configuration, such as
-   * `{ format: "html" }`. Default off. The model can turn it on or off for one call.
+   * `{ format: "html" }`. Unset (the default): off, but the model can turn it on for one call.
+   * `true` or an object: on, and the model can turn it off for one call. `false`: always off, and
+   * the model is not offered the input.
    */
   fetchPageContent?: boolean | TinyFishSearchFetchConfig;
   /**
@@ -194,11 +196,17 @@ export const tinyfishSearch = (options: TinyFishSearchOptions = {}) => {
       ? undefined
       : encodeFetchConfig(options.fetchPageContent);
   const configuredFetch = typeof options.fetchPageContent === "object" ? developerFetch : undefined;
+  // An explicit `false` is a hard off: the model is not offered the input and cannot turn it on
+  const fetchLocked = options.fetchPageContent === false;
 
   return tool({
-    description:
-      "Search the web for current information with TinyFish. Returns ranked results with title, URL, snippet and publish date. Set fetchPageContent to also get each result's page text, or use the tinyfishFetch tool to read chosen results in full.",
-    inputSchema,
+    description: fetchLocked
+      ? "Search the web for current information with TinyFish. Returns ranked results with title, URL, snippet and publish date. Use the tinyfishFetch tool to read a result in full."
+      : "Search the web for current information with TinyFish. Returns ranked results with title, URL, snippet and publish date. Set fetchPageContent to also get each result's page text, or use the tinyfishFetch tool to read chosen results in full.",
+    // Same runtime shape without the field; zod drops it if a model sends it anyway
+    inputSchema: fetchLocked
+      ? (inputSchema.omit({ fetchPageContent: true }) as unknown as typeof inputSchema)
+      : inputSchema,
     execute: async (input, { abortSignal }): Promise<TinyFishSearchOutput> => {
       const location = input.location ?? options.location;
       const domainType = input.domainType ?? options.domainType;
@@ -227,8 +235,9 @@ export const tinyfishSearch = (options: TinyFishSearchOptions = {}) => {
       }
 
       // The model's choice wins for this call; turning it on keeps the developer's configuration
-      const fetchParam =
-        input.fetchPageContent === undefined
+      const fetchParam = fetchLocked
+        ? undefined
+        : input.fetchPageContent === undefined
           ? developerFetch
           : input.fetchPageContent
             ? (configuredFetch ?? "{}")

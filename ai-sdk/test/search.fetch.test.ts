@@ -99,6 +99,27 @@ describe("tinyfishSearch page content", () => {
     expect(on.sent().searchParams.get("fetch")).toBe('{"format":"html"}');
   });
 
+  it("keeps page content off when the developer sets false, even if the model asks", async () => {
+    const { client, sent } = stubbedClient();
+    const search = tinyfishSearch({ client, fetchPageContent: false });
+
+    const schema = (await asSchema(search.inputSchema).jsonSchema) as {
+      properties: Record<string, unknown>;
+    };
+    expect(schema.properties).not.toHaveProperty("fetchPageContent");
+    expect(search.description).not.toContain("fetchPageContent");
+
+    // A model that sends it anyway: the schema drops the field and execute ignores it
+    const parsed = await asSchema(search.inputSchema).validate!({
+      query: "q",
+      fetchPageContent: true,
+    });
+    expect(parsed.success && parsed.value).toEqual({ query: "q" });
+    const output = await run(search, { query: "q", fetchPageContent: true });
+    expect(sent().searchParams.has("fetch")).toBe(false);
+    expect(output.results[0]).not.toHaveProperty("fetch");
+  });
+
   it("cuts long page text to maxCharacters and marks it truncated", async () => {
     const { client } = stubbedClient();
     const output = await run(tinyfishSearch({ client, maxCharacters: 10 }), {

@@ -59,7 +59,7 @@ Options you set in code:
 | `includeDomains` | Only search these domains. The model cannot widen this list.   |
 | `excludeDomains` | Never return these domains. Combined with any the model adds.  |
 | `purpose`        | Why you are searching. Helps TinyFish tailor results.          |
-| `fetchPageContent` | Also return each result's page text. `true`, or a fetch configuration object such as `{ format: "html" }` (at most 256 characters once JSON-encoded). Default off. The model can turn it on or off for one call. |
+| `fetchPageContent` | Also return each result's page text. `true`, or a fetch configuration object such as `{ format: "html" }` (at most 256 characters once JSON-encoded). Unset: off, and the model can turn it on for one call. `true` or an object: on, and the model can turn it off for one call. `false`: always off, and the model is not offered the input. |
 | `maxCharacters`  | Most characters of page text per result when page content is returned. Longer pages are cut and marked `truncated: true`. Default 20000. `0` for no limit. |
 
 For example, a research assistant that only reads papers:
@@ -76,7 +76,11 @@ By default, search returns snippets and the model calls `tinyfishFetch` to read 
 tinyfishSearch({ fetchPageContent: true, maxResults: 5 });
 ```
 
-Without it, the model can still set `fetchPageContent: true` on a single search. A search with page content takes longer than one without. Each result then has `fetch` with the page text, or `fetchError` when that page could not be read; the other results are unaffected.
+If you leave it unset, the model can still set `fetchPageContent: true` on a single search. To make sure it never does, set `fetchPageContent: false`: the model is then not offered the input.
+
+A search with page content takes longer than one without. Each result then has `fetch` with the page text, or `fetchError` when that page could not be read; the other results are unaffected.
+
+`maxResults` only trims what the model sees: TinySearch reads the page of every result it returns (up to 10), so the search above still waits for those reads. `maxCharacters` caps each page, not the whole response, so ten pages at the default cap can still be about 200,000 characters. Lower `maxCharacters` if that is too much for your model's context.
 
 Output:
 
@@ -100,7 +104,7 @@ Output:
       text?: string;
       truncated?: boolean;
     };
-    fetchError?: unknown; // as TinyFish returns it, such as { error: string; status: number }
+    fetchError?: unknown; // as TinyFish returns it, such as { error: string; status?: number }
   }[];
   requestId?: string; // when TinyFish returns one; include it when reporting failed page reads
 }

@@ -66,6 +66,34 @@ describe("tinyfish-search page content", () => {
     expect(c.urls[0]!.searchParams.get("fetch")).toBe('{"format":"html"}');
   });
 
+  it("keeps page content off when the developer sets false, even if the model asks", async () => {
+    const { fetch, urls } = fakeFetch(200, fixture);
+    const tool = createTinyFishSearchTool({ apiKey: "k", fetch, fetchPageContent: false });
+
+    const schema = zodToJsonSchema(tool.inputSchema) as { properties: Record<string, unknown> };
+    expect(schema.properties).not.toHaveProperty("fetchPageContent");
+    expect(tool.description).not.toContain("fetchPageContent");
+
+    const parsed = await tool.inputSchema!["~standard"].validate({ query: "q", fetchPageContent: true });
+    expect((parsed as { value: unknown }).value).toEqual({ query: "q" });
+    await run(tool, { query: "q", fetchPageContent: true });
+    expect(urls[0]!.searchParams.has("fetch")).toBe(false);
+  });
+
+  it("gives a search with page content the fetch tool's 120 s, and keeps 30 s without it", async () => {
+    const timeout = vi.spyOn(AbortSignal, "timeout");
+    try {
+      const { fetch } = fakeFetch(200, fixture);
+      const tool = createTinyFishSearchTool({ apiKey: "k", fetch });
+      await run(tool, { query: "q" });
+      expect(timeout).toHaveBeenLastCalledWith(30_000);
+      await run(tool, { query: "q", fetchPageContent: true });
+      expect(timeout).toHaveBeenLastCalledWith(120_000);
+    } finally {
+      timeout.mockRestore();
+    }
+  });
+
   it("caps page text at maxContentLength, and keeps it all with null", async () => {
     const capped = fakeFetch(200, fixture);
     const out = await run(createTinyFishSearchTool({ apiKey: "k", fetch: capped.fetch, maxContentLength: 10 }), {

@@ -65,7 +65,9 @@ export interface TinyFishSearchToolOptions extends TinyFishClientOptions {
   /**
    * Also read each result's page and return it under `fetch` (or `fetch_error`). `true` uses the
    * default fetch settings; an object is sent as the fetch configuration, such as
-   * `{ format: "html" }`. Default off. The model can turn it on or off for one call.
+   * `{ format: "html" }`. Unset (the default): off, but the model can turn it on for one call.
+   * `true` or an object: on, and the model can turn it off for one call. `false`: always off, and
+   * the model is not offered the input.
    */
   fetchPageContent?: boolean | TinyFishSearchFetchConfig;
   /** Truncate each result's page text to this many characters. Default 20000; `null` keeps full pages. */
@@ -205,13 +207,20 @@ export function createTinyFishSearchTool(options: TinyFishSearchToolOptions = {}
   const developerFetch =
     options.fetchPageContent === undefined ? undefined : encodeFetchConfig(options.fetchPageContent);
   const configuredFetch = typeof options.fetchPageContent === "object" ? developerFetch : undefined;
+  // An explicit `false` is a hard off: the model is not offered the input and cannot turn it on.
+  const fetchLocked = options.fetchPageContent === false;
   return createTool({
     id: "tinyfish-search",
     description:
       "Search the web, news or research papers with TinyFish and get ranked results (title, url, snippet). " +
-      "Use it to find pages about a topic; set fetchPageContent to also get each result's page text, or use the " +
-      "TinyFish fetch tool (tinyfishFetch) to read the pages you found.",
-    inputSchema: searchInput,
+      (fetchLocked
+        ? "Use it to find pages about a topic; use the TinyFish fetch tool (tinyfishFetch) to read the pages you found."
+        : "Use it to find pages about a topic; set fetchPageContent to also get each result's page text, or use the " +
+          "TinyFish fetch tool (tinyfishFetch) to read the pages you found."),
+    // Same runtime shape without the field; zod drops it if a model sends it anyway.
+    inputSchema: fetchLocked
+      ? (searchInput.omit({ fetchPageContent: true }) as unknown as typeof searchInput)
+      : searchInput,
     outputSchema: z.object({ query: z.string(), results: z.array(searchResult), request_id: z.string().optional() }),
     execute: async (input, context) => {
       if (input.recencyMinutes !== undefined && (input.afterDate || input.beforeDate)) {
@@ -229,8 +238,9 @@ export function createTinyFishSearchTool(options: TinyFishSearchToolOptions = {}
       if (input.includeDomains?.length) params.set("include_domains", input.includeDomains.join(","));
       if (input.excludeDomains?.length) params.set("exclude_domains", input.excludeDomains.join(","));
       // The model's choice wins for this call; turning it on keeps the developer's configuration.
-      const fetchParam =
-        input.fetchPageContent === undefined
+      const fetchParam = fetchLocked
+        ? undefined
+        : input.fetchPageContent === undefined
           ? developerFetch
           : input.fetchPageContent
             ? (configuredFetch ?? "{}")
@@ -241,7 +251,12 @@ export function createTinyFishSearchTool(options: TinyFishSearchToolOptions = {}
         query?: string;
         results?: z.infer<typeof searchResult>[];
         request_id?: string;
-      }>("Search", `${SEARCH_URL}?${params}`, { method: "GET", timeoutMs: 30_000, signal: context?.abortSignal });
+      }>("Search", `${SEARCH_URL}?${params}`, {
+        method: "GET",
+        // Reading the pages takes longer, so a search with page content gets the fetch tool's 120 s.
+        timeoutMs: fetchParam === undefined ? 30_000 : 120_000,
+        signal: context?.abortSignal,
+      });
       const results = data.results ?? [];
       return {
         query: data.query ?? input.query,
