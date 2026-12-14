@@ -1,0 +1,106 @@
+{
+  "id": "tinyfish",
+  "name": "TinyFish",
+  "description": "TinyFish web search and web fetch providers for OpenClaw.",
+  "categories": ["web"],
+  "activation": {
+    "onStartup": false
+  },
+  "setup": {
+    "providers": [
+      {
+        "id": "tinyfish",
+        "envVars": ["TINYFISH_API_KEY"]
+      }
+    ]
+  },
+  "uiHints": {
+    "webSearch.apiKey": {
+      "label": "TinyFish Search API Key",
+      "help": "TinyFish API key for web search (fallback: webFetch.apiKey, then the TINYFISH_API_KEY env var).",
+      "sensitive": true,
+      "placeholder": "sk-..."
+    },
+    "webFetch.apiKey": {
+      "label": "TinyFish Fetch API Key",
+      "help": "TinyFish API key for web fetch (fallback: webSearch.apiKey, then the TINYFISH_API_KEY env var).",
+      "sensitive": true,
+      "placeholder": "sk-..."
+    },
+    "webFetch.timeoutSeconds": {
+      "label": "TinyFish Fetch Timeout",
+      "help": "Seconds to wait for one TinyFish fetch (default 60)."
+    },
+    "webFetch.maxAgeSeconds": {
+      "label": "TinyFish Fetch Cache Age",
+      "help": "Accept a TinyFish cached copy up to this many seconds old. 0 prefers a live fetch. Unset accepts any cached copy."
+    }
+  },
+  "configContracts": {
+    "secretInputs": {
+      "paths": [
+        {
+          "path": "webSearch.apiKey",
+          "expected": "string",
+          "ownerKind": "capability"
+        },
+        {
+          "path": "webFetch.apiKey",
+          "expected": "string",
+          "ownerKind": "capability"
+        }
+      ]
+    }
+  },
+  "contracts": {
+    "webSearchProviders": ["tinyfish"],
+    "webFetchProviders": ["tinyfish"]
+  },
+  "configGroups": [
+    {
+      "id": "web-search",
+      "title": "Web search",
+      "order": 10,
+      "properties": ["webSearch"]
+    },
+    {
+      "id": "web-fetch",
+      "title": "Web fetch",
+      "order": 20,
+      "properties": ["webFetch"]
+    }
+  ],
+  "configSchema": {
+    "type": "object",
+    "additionalProperties": false,
+    "properties": {
+      "webSearch": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "apiKey": {
+            "type": ["string", "object"]
+          }
+        }
+      },
+      "webFetch": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "apiKey": {
+            "type": ["string", "object"]
+          },
+          "timeoutSeconds": {
+            "type": "number",
+            "minimum": 1,
+            "maximum": 600
+          },
+          "maxAgeSeconds": {
+            "type": "integer",
+            "minimum": 0
+          }
+        }
+      }
+    }
+  }
+}
