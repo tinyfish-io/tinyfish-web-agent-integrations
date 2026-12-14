@@ -58,7 +58,8 @@ function getActionableMessage(error: unknown): string | undefined {
 /**
  * Make an authenticated request to the TinyFish API. `path` is either a path on
  * the Agent API or a full https URL (Search and Fetch have their own hosts).
- * Retries on 429/5xx with exponential backoff (max 3 retries).
+ * Sends each request once: there is no retry here, so a failed agent run is never
+ * started twice. Use the node's Retry On Fail setting to retry.
  */
 export async function tinyfishApiRequest(
 	this: IExecuteFunctions,
@@ -285,9 +286,28 @@ export async function tinyfishSearch(
 }
 
 /**
+ * Split the Fetch URLs field into unique URLs. Separators are whitespace, and a
+ * comma that is followed by another http(s) URL. Any other comma stays in the
+ * URL (`.../wiki/Washington,_D.C.`), and commas left at either end of a token
+ * (`a.com, b.com`, `a.com ,b.com`) are list separators and are dropped.
+ */
+export function splitUrlList(raw: string): string[] {
+	return [
+		...new Set(
+			raw
+				.split(/\s+|,(?=\s*https?:\/\/)/i)
+				.map((u) => u.replace(/^,+|,+$/g, ''))
+				.filter(Boolean),
+		),
+	];
+}
+
+/**
  * Read pages as clean text. Sends up to 10 URLs per request. Pages the API could
  * not read come back with `success: false` and the reason, so one bad URL does
- * not fail the item.
+ * not fail the item. A failed request fails the node, unless it continues on
+ * fail and some pages were already read: then those are kept and the URLs not
+ * attempted come back with `success: false, error: 'request_failed'`.
  */
 export async function tinyfishFetch(
 	this: IExecuteFunctions,
@@ -295,7 +315,7 @@ export async function tinyfishFetch(
 ): Promise<IDataObject[]> {
 	const rawUrls = this.getNodeParameter('urls', itemIndex) as string;
 	const options = this.getNodeParameter('fetchOptions', itemIndex, {}) as IDataObject;
-	const urls = [...new Set(rawUrls.split(/[\s,]+/).map((u) => u.trim()).filter(Boolean))];
+	const urls = splitUrlList(rawUrls);
 	if (urls.length === 0) {
 		throw new NodeOperationError(this.getNode(), 'Add at least one URL to fetch', {
 			itemIndex,
@@ -311,7 +331,20 @@ export async function tinyfishFetch(
 		if (options.links) body.links = true;
 		if (options.imageLinks) body.image_links = true;
 
-		const response = await tinyfishApiRequest.call(this, 'POST', FETCH_URL, body);
+		let response: IDataObject;
+		try {
+			response = await tinyfishApiRequest.call(this, 'POST', FETCH_URL, body);
+		} catch (error) {
+			// Fail the node like any other request error, so the workflow's On Error
+			// setting decides what happens. Only when it continues on fail do we keep
+			// the pages already read and report the URLs not attempted.
+			if (pages.length === 0 || !this.continueOnFail()) throw error;
+			const message = (error as Error).message;
+			for (const url of urls.slice(i)) {
+				pages.push({ success: false, url, error: 'request_failed', message });
+			}
+			break;
+		}
 		for (const page of (response.results as IDataObject[] | undefined) ?? []) {
 			pages.push({ success: true, ...page });
 		}

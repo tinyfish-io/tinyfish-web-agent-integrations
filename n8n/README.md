@@ -26,6 +26,8 @@ Or install via npm in a self-hosted instance:
 npm install n8n-nodes-tinyfish
 ```
 
+Search and Fetch are new in version 0.2.0, which is not on npm yet: npm has 0.1.7, which has the agent operations only. Until 0.2.0 is published, build the node from this repository (see [Contributing](#contributing), steps 2 to 4) to get Search and Fetch.
+
 ### 2. Create a TinyFish API Key
 
 Visit [TinyFish Dashboard](https://agent.tinyfish.ai/api-keys) and generate your API key.
@@ -42,7 +44,9 @@ Add the **TinyFish** node to a workflow, click the **Credential** dropdown, and 
 
 1. Add the **TinyFish** node and choose **Search**. Enter a **Query**. Under **Options** you can limit or exclude domains, and set a language, a location or a results page.
 2. The node outputs one item per result (`title`, `url`, `snippet`, `site_name`, and `date` when known).
-3. To read the pages, add a second **TinyFish** node with **Fetch** and set **URLs** to `{{ $json.url }}`. It outputs one item per page with `title` and `text`. A page that can't be read comes out with `success: false` and the reason, so one bad URL doesn't stop the workflow.
+3. To read the pages, add a second **TinyFish** node with **Fetch** and set **URLs** to `{{ $json.url }}`. It outputs one item per page with `title` and `text`. A page that can't be read comes out with `success: false` and the reason, so one bad URL doesn't stop the workflow. If a request to the Fetch API fails (bad key, no credits, rate limit, server error), the node fails and the workflow's **On Error** setting decides what happens next. With **On Error** set to continue, pages already read in earlier batches of 10 are kept and the URLs not attempted come out as `success: false, error: "request_failed"` with the error in `message`.
+
+A search with no results outputs no items, so the nodes after it don't run. Turn on **Always Output Data** in the Search node's settings if the workflow should continue anyway.
 
 ### Web Agent
 

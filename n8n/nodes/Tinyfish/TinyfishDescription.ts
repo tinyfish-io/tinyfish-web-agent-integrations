@@ -137,7 +137,7 @@ export const fetchFields: INodeProperties[] = [
 		required: true,
 		placeholder: 'https://example.com/pricing, https://example.com/docs',
 		description:
-			'One or more URLs to read, separated by commas or new lines. Up to 10 are fetched per request; more are sent in batches.',
+			'One or more URLs to read, separated by commas, spaces or new lines. A comma inside a URL is kept. Up to 10 are fetched per request; more are sent in batches.',
 		displayOptions: {
 			show: {
 				operation: ['fetch'],

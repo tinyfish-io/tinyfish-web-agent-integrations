@@ -127,6 +127,104 @@ test('fetch posts URLs in batches of 10 and keeps failed pages as items', async 
 	]);
 });
 
+// Each case: what a user types in the URLs field, and the URLs that must be sent.
+const URL_LIST_CASES = [
+	['comma, no space', 'https://a.com,https://b.com', ['https://a.com', 'https://b.com']],
+	['space before the comma', 'https://a.com ,https://b.com', ['https://a.com', 'https://b.com']],
+	['comma and space (the placeholder)', 'https://a.com, https://b.com', ['https://a.com', 'https://b.com']],
+	['new lines', 'https://a.com\nhttps://b.com\r\nhttps://c.com', ['https://a.com', 'https://b.com', 'https://c.com']],
+	['new lines with trailing commas', 'https://a.com,\nhttps://b.com,', ['https://a.com', 'https://b.com']],
+	['comma inside a URL', 'https://en.wikipedia.org/wiki/Washington,_D.C.', ['https://en.wikipedia.org/wiki/Washington,_D.C.']],
+	[
+		'comma inside a URL, then a comma list',
+		'https://en.wikipedia.org/wiki/Washington,_D.C.,https://b.com , http://c.com',
+		['https://en.wikipedia.org/wiki/Washington,_D.C.', 'https://b.com', 'http://c.com'],
+	],
+	['upper-case scheme after a comma', 'https://a.com,HTTPS://b.com', ['https://a.com', 'HTTPS://b.com']],
+	['duplicates', 'https://a.com,https://a.com', ['https://a.com']],
+];
+
+for (const [name, input, expected] of URL_LIST_CASES) {
+	test(`fetch splits the URL list: ${name}`, async () => {
+		const ctx = context({ operation: 'fetch', urls: input }, (options) => ({
+			results: options.body.urls.map((u) => ({ url: u, text: 'x' })),
+			errors: [],
+		}));
+
+		await run(ctx);
+
+		assert.deepEqual(ctx.requests[0].body.urls, expected);
+	});
+}
+
+/** 12 URLs; the second batch (URLs 10 and 11) fails with a 503. */
+function failingSecondBatch(opts) {
+	const urls = Array.from({ length: 12 }, (_, i) => `https://example.com/${i}`);
+	let call = 0;
+	return context(
+		{ operation: 'fetch', urls: urls.join('\n') },
+		(options) => {
+			call += 1;
+			if (call === 2) {
+				const error = new Error('Service unavailable');
+				error.httpCode = '503';
+				throw error;
+			}
+			return { results: options.body.urls.map((u) => ({ url: u, text: 'x' })), errors: [] };
+		},
+		opts,
+	);
+}
+
+test('fetch fails the node when a later batch fails (On Error: stop)', async () => {
+	const ctx = failingSecondBatch();
+
+	await assert.rejects(run(ctx), /Service unavailable/);
+	assert.equal(ctx.requests.length, 2);
+});
+
+test('fetch keeps pages already read when a later batch fails and the node continues on fail', async () => {
+	const ctx = failingSecondBatch({ continueOnFail: true });
+
+	const [items] = await run(ctx);
+
+	assert.equal(items.length, 12);
+	assert.equal(items.filter((item) => item.json.success === true).length, 10);
+	const failed = items.filter((item) => item.json.success === false).map((item) => item.json);
+	assert.deepEqual(
+		failed.map((f) => [f.url, f.error]),
+		[
+			['https://example.com/10', 'request_failed'],
+			['https://example.com/11', 'request_failed'],
+		],
+	);
+	assert.match(failed[1].message, /Service unavailable/);
+});
+
+test('fetch still fails the item when the first batch fails', async () => {
+	const ctx = context({ operation: 'fetch', urls: 'https://example.com/a' }, () => {
+		throw new Error('Unauthorized');
+	});
+
+	await assert.rejects(run(ctx));
+});
+
+test('fetch with continue on fail turns a first-batch error (bad key) into an error item', async () => {
+	const ctx = context(
+		{ operation: 'fetch', urls: 'https://example.com/a' },
+		() => {
+			throw new Error('Unauthorized');
+		},
+		{ continueOnFail: true },
+	);
+
+	const [items] = await run(ctx);
+
+	assert.equal(ctx.requests.length, 1);
+	assert.equal(items.length, 1);
+	assert.match(items[0].json.error, /Unauthorized|problem/i);
+});
+
 test('fetch with no URLs fails the item with a clear message', async () => {
 	const ctx = context({ operation: 'fetch', urls: ' , \n' }, () => ({}));
 

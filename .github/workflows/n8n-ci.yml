@@ -1,0 +1,42 @@
+name: n8n CI
+
+# No `branches:` filter on pull_request (see pi-ci.yml): it matches the base, so a stacked
+# PR would get no validation. Runs wherever n8n/ changes.
+on:
+  pull_request:
+    paths:
+      - ".github/workflows/n8n-ci.yml"
+      - "n8n/**"
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/n8n-ci.yml"
+      - "n8n/**"
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+
+    defaults:
+      run:
+        working-directory: n8n
+
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: "22"
+
+      - run: npm ci
+
+      # tsc --noEmit
+      - run: npm run lint
+
+      # Builds, then runs test/*.test.js against the built node. No key or network.
+      - run: npm test
