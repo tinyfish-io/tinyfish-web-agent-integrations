@@ -25,6 +25,7 @@ Choose your platform below, or follow the [API quick start](https://docs.tinyfis
 
 | Integration | What it adds |
 |---|---|
+| [Mastra](./mastra) | `@tiny-fish/mastra`: Search, Fetch and Web Agent tools for Mastra agents, plus `TinyFishBrowser`, a Mastra browser provider on TinyFish remote browsers. |
 | [LangChain](./langchain) | `langchain-tinyfish`: Search, Fetch, Web Agent, and Browser tools, with async support and progress streaming inside LangGraph. |
 | [Google ADK](./google-adk) | `tinyfish-adk`: seven function tools for search, extraction, browser sessions, automation, and run management. |
 | [Vercel AI SDK](./ai-sdk) | `@tiny-fish/ai-sdk`: `tinyfishSearch` and `tinyfishFetch` tools for `generateText`, `streamText`, and agents on AI SDK 5, 6, and 7. |
