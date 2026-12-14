@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "langchain-tinyfish"
-version = "0.1.2"
+version = "0.1.3"
 description = "LangChain tools for TinyFish: web search (TinySearch), page fetching (TinyFetch) and a web agent that acts on sites (TinyAgent)"
 readme = "README.md"
 license = { text = "MIT" }
