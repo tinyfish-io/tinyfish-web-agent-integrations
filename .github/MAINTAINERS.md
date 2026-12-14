@@ -19,6 +19,8 @@ Current Python package version files:
 | --- | --- | --- |
 | Google ADK | `tinyfish-adk` | `google-adk/pyproject.toml` |
 | LangChain | `langchain-tinyfish` | `langchain/pyproject.toml` |
+| Pydantic AI | `pydantic-ai-tinyfish` | `pydantic-ai/pyproject.toml` |
+| LlamaIndex | `llama-index-tools-tinyfish` | `llama-index/pyproject.toml` |
 
 PyPI versions are immutable. If a version has already been published, bump to a new version such as a patch release before merging.
 
@@ -34,9 +36,13 @@ npm publish workflows follow the same rule as the Python ones: no automatic vers
 
 | Integration | Package | Version files |
 | --- | --- | --- |
+| Mastra | `@tiny-fish/mastra` | `mastra/package.json` and `mastra/src/version.ts` (a test fails if they differ) |
 | Convex | `@tiny-fish/convex` | `convex/package.json` and `convex/src/component/version.ts` |
 | Pi | `@tiny-fish/pi` | `pi/package.json` |
+| OpenClaw | `@tiny-fish/openclaw-plugin` | `openclaw/package.json` and `TINYFISH_PLUGIN_VERSION` in `openclaw/src/config.ts` |
 | Vercel AI SDK | `@tiny-fish/ai-sdk` | `ai-sdk/package.json` and `ai-sdk/src/version.ts` |
+
+For OpenClaw, bump both version files together; a test fails if they differ. The package is on npm only, so users install it with the `npm:` prefix; a ClawHub listing is a separate, manual `clawhub package publish`.
 
 For Convex and the Vercel AI SDK, bump both version files together: `version.ts` is what the package sends as `X-TF-Client-Version`, and a test fails if the two differ. After changing anything under `convex/src/component`, run `npm run build:codegen` in `convex/` and commit the regenerated `_generated` files; CI builds from the committed copies and has no Convex deployment.
 

@@ -1,0 +1,84 @@
+{
+  "name": "@tiny-fish/openclaw-plugin",
+  "version": "0.1.0",
+  "description": "TinyFish web search and web fetch providers for OpenClaw.",
+  "keywords": [
+    "openclaw",
+    "openclaw-plugin",
+    "tinyfish",
+    "web-search",
+    "web-fetch"
+  ],
+  "homepage": "https://docs.tinyfish.ai",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/tinyfish-io/tinyfish-web-agent-integrations.git",
+    "directory": "openclaw"
+  },
+  "bugs": {
+    "url": "https://github.com/tinyfish-io/tinyfish-web-agent-integrations/issues"
+  },
+  "license": "MIT",
+  "author": "TinyFish",
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist/",
+    "!dist/**/*.test.*",
+    "index.ts",
+    "src/",
+    "!src/**/*.test.ts",
+    "openclaw.plugin.json",
+    "README.md",
+    "LICENSE"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "vitest run",
+    "prepack": "npm run build",
+    "verify": "npm run typecheck && npm test && npm run build"
+  },
+  "peerDependencies": {
+    "openclaw": ">=2026.12.6"
+  },
+  "devDependencies": {
+    "@types/node": "^24.0.0",
+    "openclaw": "2026.12.7",
+    "typescript": "^5.9.0",
+    "vitest": "^3.2.0"
+  },
+  "engines": {
+    "node": ">=24.16.0 <25 || >=26.1.0"
+  },
+  "openclaw": {
+    "extensions": [
+      "./index.ts"
+    ],
+    "runtimeExtensions": [
+      "./dist/index.js"
+    ],
+    "install": {
+      "clawhubSpec": "clawhub:@tiny-fish/openclaw-plugin",
+      "npmSpec": "@tiny-fish/openclaw-plugin",
+      "defaultChoice": "npm",
+      "minHostVersion": ">=2026.12.6"
+    },
+    "compat": {
+      "pluginApi": ">=2026.12.6"
+    },
+    "build": {
+      "openclawVersion": "2026.12.7"
+    }
+  },
+  "publishConfig": {
+    "access": "public"
+  }
+}

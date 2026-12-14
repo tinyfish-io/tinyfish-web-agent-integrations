@@ -1,0 +1,82 @@
+name: OpenClaw CI
+
+on:
+  pull_request:
+    paths:
+      - ".github/workflows/openclaw-ci.yml"
+      - "openclaw/**"
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/openclaw-ci.yml"
+      - "openclaw/**"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.head_ref || github.run_id }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    defaults:
+      run:
+        working-directory: openclaw
+
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+
+      # OpenClaw refuses to install below Node 24.16.
+      - uses: actions/setup-node@v5
+        with:
+          node-version: "24"
+          cache: "npm"
+          cache-dependency-path: openclaw/package-lock.json
+
+      - run: npm ci
+
+      - name: Typecheck, test, and build
+        run: npm run verify
+
+      # Static check against the pinned host; it does not execute plugin code.
+      - name: OpenClaw plugin lint
+        run: |
+          set -euo pipefail
+          export HOME="$(mktemp -d)"
+          npx openclaw plugins lint --root . --json | tee /tmp/lint.json
+          jq -e '.complete and (.warnings | length == 0)' /tmp/lint.json > /dev/null
+
+      # OpenClaw loads dist/index.js; a dropped `files` entry publishes a plugin that never registers.
+      - name: Tarball carries every entry point
+        run: |
+          npm pack --dry-run --json > /tmp/pack.json
+          node -e "
+            const [pack] = require('/tmp/pack.json');
+            const paths = new Set(pack.files.map((f) => f.path));
+            const pkg = require('./package.json');
+            const required = [
+              'README.md',
+              'LICENSE',
+              'openclaw.plugin.json',
+              'dist/index.d.ts',
+              ...pkg.openclaw.extensions,
+              ...pkg.openclaw.runtimeExtensions,
+            ].map((p) => p.replace(/^\.\//, ''));
+            const missing = required.filter((p) => !paths.has(p));
+            if (missing.length) {
+              console.error('Missing from tarball:\n  ' + missing.join('\n  '));
+              process.exit(1);
+            }
+            const leaked = [...paths].filter((p) => p.startsWith('test/') || p.includes('.test.'));
+            if (leaked.length) {
+              console.error('Tests must not ship in the tarball: ' + leaked.join(', '));
+              process.exit(1);
+            }
+            console.log('Tarball OK: ' + pack.files.length + ' files');
+          "
