@@ -6,4 +6,9 @@ export {
   createTinyFishSearchTool,
   createTinyFishTools,
 } from "./tools.js";
-export type { TinyFishAgentToolOptions, TinyFishFetchToolOptions } from "./tools.js";
+export type {
+  TinyFishAgentToolOptions,
+  TinyFishFetchToolOptions,
+  TinyFishSearchFetchConfig,
+  TinyFishSearchToolOptions,
+} from "./tools.js";

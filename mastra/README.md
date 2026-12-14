@@ -45,11 +45,23 @@ Each tool is also available on its own: `createTinyFishSearchTool()`, `createTin
 
 | Tool | Input the model fills in | Options you set |
 | --- | --- | --- |
-| `tinyfishSearch` | `query`, `domainType` (`web`, `news`, `research_paper`), `location`, `language`, `includeDomains`, `excludeDomains`, `recencyMinutes` or `afterDate`/`beforeDate` (not for `research_paper`), `page` (from 0) | `apiKey` |
+| `tinyfishSearch` | `query`, `domainType` (`web`, `news`, `research_paper`), `location`, `language`, `includeDomains`, `excludeDomains`, `recencyMinutes` or `afterDate`/`beforeDate` (not for `research_paper`), `page` (from 0), `fetchPageContent` | `apiKey`, `fetchPageContent` (default off; `true` or a fetch configuration object such as `{ format: "html" }`, at most 256 characters once JSON-encoded), `maxContentLength` (default 20000 characters of page text per result, `null` for all) |
 | `tinyfishFetch` | `urls` (up to 10), `format` (`markdown`, `html`, `json`), `links` | `apiKey`, `maxContentLength` (default 20000 characters per page, `null` for all) |
 | `tinyfishAgent` | `url`, `goal`, `outputSchema` | `apiKey`, `browserProfile` (`lite` or `stealth`), `proxyCountryCode`, `useProfile` / `profileId` (run with saved sign-ins), `maxSteps`, `timeoutMs` (default 900000 ms; the run is cancelled when it passes, or when the agent's abort signal fires), `pollIntervalMs` (default 3000) |
 
 Settings that change cost or reach signed-in accounts are options you set, not inputs the model chooses.
+
+### Page content in search results
+
+By default `tinyfishSearch` returns snippets, and the agent calls `tinyfishFetch` for the pages it wants to read. With `fetchPageContent`, each result also carries the page under `fetch` (`text`, `title`, `final_url`, and `description`, `author`, `published_date` or `language` when the page has them), or `fetch_error` when that page could not be read. The model can turn it on or off for one search; the option sets the default:
+
+```ts
+import { createTinyFishSearchTool } from "@tiny-fish/mastra";
+
+const tinyfishSearch = createTinyFishSearchTool({ fetchPageContent: true });
+```
+
+A search with page content takes longer than one without. `createTinyFishTools({ fetchPageContent: true })` does the same for the search tool in the set, and `maxContentLength` there caps page text in both search and fetch results.
 
 ## Browser
 

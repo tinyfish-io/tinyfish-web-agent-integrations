@@ -43,7 +43,7 @@ The model searches, picks the results worth reading, fetches them, and answers f
 
 ## `tinyfishSearch(options?)`
 
-The model chooses `query` and, when useful, `timeRange` (`day`, `week`, `month`, `year`), `domainType` (`web`, `news`, `research_paper`), `location` (two-letter country code), `includeDomains`, `excludeDomains` and `page`. TinyFish Search takes no date or recency filter for research papers, so `timeRange` is ignored when the result type is `research_paper`.
+The model chooses `query` and, when useful, `timeRange` (`day`, `week`, `month`, `year`), `domainType` (`web`, `news`, `research_paper`), `location` (two-letter country code), `includeDomains`, `excludeDomains`, `page` and `fetchPageContent`. TinyFish Search takes no date or recency filter for research papers, so `timeRange` is ignored when the result type is `research_paper`.
 
 Options you set in code:
 
@@ -59,6 +59,8 @@ Options you set in code:
 | `includeDomains` | Only search these domains. The model cannot widen this list.   |
 | `excludeDomains` | Never return these domains. Combined with any the model adds.  |
 | `purpose`        | Why you are searching. Helps TinyFish tailor results.          |
+| `fetchPageContent` | Also return each result's page text. `true`, or a fetch configuration object such as `{ format: "html" }` (at most 256 characters once JSON-encoded). Default off. The model can turn it on or off for one call. |
+| `maxCharacters`  | Most characters of page text per result when page content is returned. Longer pages are cut and marked `truncated: true`. Default 20000. `0` for no limit. |
 
 For example, a research assistant that only reads papers:
 
@@ -66,12 +68,41 @@ For example, a research assistant that only reads papers:
 tinyfishSearch({ domainType: "research_paper", excludeDomains: ["pinterest.com"] });
 ```
 
+### Page content in search results
+
+By default, search returns snippets and the model calls `tinyfishFetch` to read the pages it picks. To get every result's page text in the same call, set `fetchPageContent`:
+
+```ts
+tinyfishSearch({ fetchPageContent: true, maxResults: 5 });
+```
+
+Without it, the model can still set `fetchPageContent: true` on a single search. A search with page content takes longer than one without. Each result then has `fetch` with the page text, or `fetchError` when that page could not be read; the other results are unaffected.
+
 Output:
 
 ```ts
 {
   query: string;
-  results: { title: string; url: string; snippet: string; siteName: string; date?: string }[];
+  results: {
+    title: string;
+    url: string;
+    snippet: string;
+    siteName: string;
+    date?: string;
+    // Only when page content was requested:
+    fetch?: {
+      finalUrl?: string;
+      title?: string;
+      description?: string;
+      author?: string;
+      publishedDate?: string;
+      language?: string;
+      text?: string;
+      truncated?: boolean;
+    };
+    fetchError?: unknown; // as TinyFish returns it, such as { error: string; status: number }
+  }[];
+  requestId?: string; // when TinyFish returns one; include it when reporting failed page reads
 }
 ```
 
