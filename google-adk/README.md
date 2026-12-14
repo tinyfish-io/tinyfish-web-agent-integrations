@@ -109,6 +109,23 @@ automatically. Each tool also accepts optional parameters:
 | `browser_profile` | `"lite"` (default, fast) or `"stealth"` (anti-detection) |
 | `proxy_country` | Route through a proxy: `US`, `GB`, `CA`, `DE`, `FR`, `JP`, `AU` |
 
+To decide for the model whether searches return page text, build the search
+tool with `make_tinyfish_search` and use it in place of `tinyfish_search`:
+
+```python
+from tinyfish_adk import make_tinyfish_search
+
+search_text_only = make_tinyfish_search(fetch_page_content=False)
+search_with_pages = make_tinyfish_search(fetch_page_content=True)
+```
+
+- `None` (default): the plain `tinyfish_search`; the model may turn page content on.
+- `True`, or a dict of fetch options sent as the Search API's `fetch` parameter (at most 256 characters of JSON): page content is on by default and the model may turn it off.
+- `False`: the `fetch_page_content` input is left out of the tool's schema and description, and a value sent anyway is ignored.
+
+Both are still named `tinyfish_search`. `TINYFISH_MAX_PAGE_CHARS` sets the most
+characters kept of each page's text (default 20,000).
+
 ## Example goals
 
 ```text

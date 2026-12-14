@@ -7,7 +7,7 @@ Just pass them in an Agent's ``tools`` list.
 import json
 import logging
 import os
-from typing import Any, Literal, Optional, Union
+from typing import Any, Callable, Literal, Mapping, Optional, Union
 
 from pydantic import ConfigDict
 from tinyfish import (
@@ -304,6 +304,7 @@ def tinyfish_list_runs(
 # field the API returns. A search without fetch still calls ``search.query``.
 # The tool's fetch_page_content flag sends "{}": the API's defaults.
 _FETCH_DEFAULTS = "{}"
+_FETCH_MAX_LENGTH = 256  # maxLength of the Search API's fetch parameter
 # Each result's page text is cut to this many characters (default 20,000),
 # set with the TINYFISH_MAX_PAGE_CHARS environment variable.
 _MAX_PAGE_CHARS = 20_000
@@ -357,6 +358,52 @@ def _search_with_pages(
     return response
 
 
+def _encode_fetch(fetch: Union[bool, Mapping[str, Any]]) -> str:
+    """The Search API ``fetch`` value: ``{}`` for True, compact JSON for a dict."""
+    if fetch is True:
+        return _FETCH_DEFAULTS
+    if not isinstance(fetch, Mapping):
+        raise ValueError(
+            "fetch_page_content must be None, True, False or a dict of fetch "
+            f"options, not {type(fetch).__name__}"
+        )
+    try:
+        encoded = json.dumps(
+            dict(fetch), separators=(",", ":"), ensure_ascii=False, allow_nan=False
+        )
+    except (TypeError, ValueError) as exc:
+        raise ValueError(
+            f"fetch_page_content must be JSON-serializable: {exc}"
+        ) from exc
+    if len(encoded) > _FETCH_MAX_LENGTH:
+        raise ValueError(
+            f"fetch_page_content encodes to {len(encoded)} characters; "
+            f"the Search API accepts at most {_FETCH_MAX_LENGTH}"
+        )
+    return encoded
+
+
+def _search(query: str, location: str, language: str, fetch: Optional[str]) -> str:
+    kwargs: dict[str, Any] = {}
+    if location:
+        kwargs["location"] = location
+    if language:
+        kwargs["language"] = language
+
+    client = _get_client_safe()
+    if isinstance(client, str):
+        return client
+    if fetch is not None:
+        pages = _safe_call(_search_with_pages, client, query, fetch, **kwargs)
+        if isinstance(pages, str):
+            return pages
+        return _dump_json(pages)
+    response = _safe_call(client.search.query, query=query, **kwargs)
+    if isinstance(response, str):
+        return response
+    return _dump_json(response)
+
+
 def tinyfish_search(
     query: str,
     location: str = "",
@@ -379,24 +426,84 @@ def tinyfish_search(
         JSON string with search query, results, and total result
         count, or an error message.
     """
-    kwargs: dict[str, Any] = {}
-    if location:
-        kwargs["location"] = location
-    if language:
-        kwargs["language"] = language
+    fetch = _FETCH_DEFAULTS if fetch_page_content else None
+    return _search(query, location, language, fetch)
 
-    client = _get_client_safe()
-    if isinstance(client, str):
-        return client
-    if fetch_page_content:
-        pages = _safe_call(_search_with_pages, client, query, _FETCH_DEFAULTS, **kwargs)
-        if isinstance(pages, str):
-            return pages
-        return _dump_json(pages)
-    response = _safe_call(client.search.query, query=query, **kwargs)
-    if isinstance(response, str):
-        return response
-    return _dump_json(response)
+
+def make_tinyfish_search(
+    fetch_page_content: Union[bool, Mapping[str, Any], None] = None,
+) -> Callable[..., str]:
+    """Return a ``tinyfish_search`` tool with a developer page-content setting.
+
+    Args:
+        fetch_page_content: ``None`` (default): the plain ``tinyfish_search``,
+            where the model may turn page content on. ``True`` or a dict of
+            fetch options: on by default, and the model may turn it off.
+            ``False``: off; the input is left out of the tool's schema and
+            description, and a value sent anyway is ignored.
+
+    Raises:
+        ValueError: the setting is not None, a bool or a dict, or the dict is
+            not JSON-serializable or encodes to more than 256 characters.
+    """
+    if fetch_page_content is None:
+        return tinyfish_search
+    if fetch_page_content is False:
+
+        def tinyfish_search_text_only(
+            query: str,
+            location: str = "",
+            language: str = "",
+        ) -> str:
+            """Search the web using TinyFish.
+
+            Args:
+                query: Search query.
+                location: Optional location to scope results, such as
+                    "United States".
+                language: Optional language code, such as "en".
+
+            Returns:
+                JSON string with search query, results, and total result
+                count, or an error message.
+            """
+            return _search(query, location, language, None)
+
+        tinyfish_search_text_only.__name__ = "tinyfish_search"
+        tinyfish_search_text_only.__qualname__ = "tinyfish_search"
+        return tinyfish_search_text_only
+
+    encoded = _encode_fetch(fetch_page_content)
+
+    def tinyfish_search_with_pages(
+        query: str,
+        location: str = "",
+        language: str = "",
+        fetch_page_content: bool = True,
+    ) -> str:
+        """Search the web using TinyFish.
+
+        Args:
+            query: Search query.
+            location: Optional location to scope results, such as
+                "United States".
+            language: Optional language code, such as "en".
+            fetch_page_content: Return each result's page text in
+                results[].fetch (results[].fetch_error if a page
+                cannot be read). Set false when snippets are enough;
+                page text is slower and much larger.
+
+        Returns:
+            JSON string with search query, results, and total result
+            count, or an error message.
+        """
+        return _search(
+            query, location, language, encoded if fetch_page_content else None
+        )
+
+    tinyfish_search_with_pages.__name__ = "tinyfish_search"
+    tinyfish_search_with_pages.__qualname__ = "tinyfish_search"
+    return tinyfish_search_with_pages
 
 
 def tinyfish_fetch(

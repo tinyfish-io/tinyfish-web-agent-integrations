@@ -1,6 +1,7 @@
 """TinyFish tools for Google ADK."""
 
 from tinyfish_adk.tools import (
+    make_tinyfish_search,
     tinyfish_create_browser_session,
     tinyfish_fetch,
     tinyfish_get_run,
@@ -18,4 +19,5 @@ __all__ = [
     "tinyfish_search",
     "tinyfish_fetch",
     "tinyfish_create_browser_session",
+    "make_tinyfish_search",
 ]

@@ -7,17 +7,18 @@ The fixture is one live search with ``fetch={}``, trimmed.
 
 from __future__ import annotations
 
+import asyncio
 import json
 from pathlib import Path
 from typing import Any, Callable, Iterator
-from unittest.mock import patch
+from unittest.mock import MagicMock, patch
 
 import httpx
 import pytest
 from google.adk.tools import FunctionTool
 from tinyfish import TinyFish
 
-from tinyfish_adk import tinyfish_search
+from tinyfish_adk import make_tinyfish_search, tinyfish_search
 from tinyfish_adk.tools import _MAX_PAGE_CHARS
 
 FIXTURE = json.loads(
@@ -192,3 +193,57 @@ def test_private_sdk_names_used_for_page_content_exist() -> None:
     assert callable(_build_search_params)
     assert callable(client._get)
     assert client.product_url("search") == "https://api.search.tinyfish.ai/"
+
+
+def _run_tool(tool: FunctionTool, args: dict[str, Any]) -> Any:
+    context = MagicMock()
+    context.function_call_id = None
+    return asyncio.run(tool.run_async(args=args, tool_context=context))
+
+
+def test_make_search_default_is_the_plain_tool() -> None:
+    assert make_tinyfish_search() is tinyfish_search
+
+
+def test_hard_off_removes_input_and_ignores_it(plain: Wire) -> None:
+    tool = FunctionTool(make_tinyfish_search(fetch_page_content=False))
+    declaration: Any = tool._get_declaration()
+
+    assert declaration.name == "tinyfish_search"
+    assert "fetch_page_content" not in declaration.parameters_json_schema["properties"]
+    assert "fetch_page_content" not in declaration.description
+    out = _run_tool(tool, {"query": "q", "fetch_page_content": True})
+    assert "fetch" not in plain.requests[0].url.params
+    assert json.loads(out)["query"] == FIXTURE["query"]
+
+
+def test_on_by_default_and_model_may_turn_it_off(with_pages: Wire) -> None:
+    tool = FunctionTool(make_tinyfish_search(fetch_page_content={"a": 1}))
+    declaration: Any = tool._get_declaration()
+    prop = declaration.parameters_json_schema["properties"]["fetch_page_content"]
+
+    assert prop["default"] is True
+    assert len(declaration.description) <= 1024
+    _run_tool(tool, {"query": "q"})
+    _run_tool(tool, {"query": "q", "fetch_page_content": False})
+    on, off = with_pages.requests
+    assert on.url.params["fetch"] == '{"a":1}'
+    assert "fetch" not in off.url.params
+
+
+def test_true_setting_sends_api_defaults(with_pages: Wire) -> None:
+    make_tinyfish_search(fetch_page_content=True)("q")
+    assert with_pages.requests[0].url.params["fetch"] == "{}"
+
+
+@pytest.mark.parametrize(
+    "bad, match",
+    [
+        ("yes", "must be None, True"),
+        ({"x": object()}, "JSON-serializable"),
+        ({"k": "x" * 300}, "at most 256"),
+    ],
+)
+def test_bad_setting_fails_when_the_tool_is_made(bad: Any, match: str) -> None:
+    with pytest.raises(ValueError, match=match):
+        make_tinyfish_search(fetch_page_content=bad)

@@ -2,9 +2,10 @@
 
 from __future__ import annotations
 
+import json
 import os
-from collections.abc import Sequence
-from dataclasses import dataclass, field
+from collections.abc import Mapping, Sequence
+from dataclasses import dataclass, field, replace
 from functools import cached_property
 from importlib.metadata import PackageNotFoundError, version
 from typing import Any, Literal
@@ -12,7 +13,7 @@ from typing import Any, Literal
 from pydantic import ConfigDict
 from pydantic_ai import ModelRetry
 from pydantic_ai.capabilities import AbstractCapability
-from pydantic_ai.tools import AgentDepsT
+from pydantic_ai.tools import AgentDepsT, RunContext, Tool, ToolDefinition
 from pydantic_ai.toolsets import FunctionToolset
 from tinyfish import (
     APIConnectionError,
@@ -104,6 +105,36 @@ class TinyFishAgentResult(TypedDict):
 # method (same retries, timeout and headers) with the SDK's own parameter
 # checks, and keeps every field the API returns.
 _FETCH_DEFAULTS = "{}"
+_FETCH_MAX_LENGTH = 256  # maxLength of the Search API's fetch parameter
+_PAGE_ON_DESCRIPTION = (
+    "Return each result's page text (on by default). Set false when snippets "
+    "are enough; page text is slower and much larger output."
+)
+
+
+def _encode_fetch(fetch: bool | Mapping[str, Any] | None) -> str:
+    """The Search API `fetch` value: `{}` for True/None, compact JSON for a dict."""
+    if fetch is None or isinstance(fetch, bool):
+        return _FETCH_DEFAULTS
+    if not isinstance(fetch, Mapping):
+        raise ValueError(
+            "fetch_page_content must be None, True, False or a dict of fetch "
+            f"options, not {type(fetch).__name__}"
+        )
+    try:
+        encoded = json.dumps(
+            dict(fetch), separators=(",", ":"), ensure_ascii=False, allow_nan=False
+        )
+    except (TypeError, ValueError) as exc:
+        raise ValueError(
+            f"fetch_page_content must be JSON-serializable: {exc}"
+        ) from exc
+    if len(encoded) > _FETCH_MAX_LENGTH:
+        raise ValueError(
+            f"fetch_page_content encodes to {len(encoded)} characters; "
+            f"the Search API accepts at most {_FETCH_MAX_LENGTH}"
+        )
+    return encoded
 
 
 class _SearchResultWithPage(SearchResult):
@@ -236,6 +267,12 @@ class TinyFish(AbstractCapability[AgentDepsT]):
     guidance: str | None = None
     """Replace the default instructions; `''` adds none."""
 
+    fetch_page_content: bool | Mapping[str, Any] | None = None
+    """Page content in `tinyfish_search`. `None`: the model may turn it on.
+    `True` or a dict of fetch options: on by default, the model may turn it off.
+    `False`: off; the input is left out of the tool's schema and a value sent
+    anyway is ignored."""
+
     client: AsyncTinyFish | None = None
     """A ready `AsyncTinyFish` client for search and fetch, e.g. to share one.
 
@@ -249,6 +286,7 @@ class TinyFish(AbstractCapability[AgentDepsT]):
             raise ValueError("max_page_chars must be at least 1")
         if self.include_domains and self.exclude_domains:
             raise ValueError("Specify include_domains or exclude_domains, not both.")
+        _encode_fetch(self.fetch_page_content)
 
     @cached_property
     def _clients(self) -> tuple[AsyncTinyFish, AsyncTinyFish]:
@@ -290,6 +328,10 @@ class TinyFish(AbstractCapability[AgentDepsT]):
         exclude = _join(self.exclude_domains)
         max_chars = self.max_page_chars
         profile = BrowserProfile(self.browser_profile)
+        page_setting = self.fetch_page_content
+        page_fetch = _encode_fetch(page_setting)
+        page_allowed = page_setting is not False
+        page_default = page_setting is not None and page_allowed
 
         async def tinyfish_search(
             query: str,
@@ -298,7 +340,7 @@ class TinyFish(AbstractCapability[AgentDepsT]):
             recency_minutes: int | None = None,
             domain_type: Literal["web", "news", "research_paper"] | None = None,
             page: int | None = None,
-            fetch_page_content: bool = False,
+            fetch_page_content: bool = page_default,
         ) -> list[TinyFishSearchResult]:
             """Search the web with TinyFish and get ranked results.
 
@@ -324,13 +366,13 @@ class TinyFish(AbstractCapability[AgentDepsT]):
             given = {k: v for k, v in kwargs.items() if v is not None}
             response: SearchQueryResponse
             try:
-                if fetch_page_content:
+                if fetch_page_content and page_allowed:
                     # Imported here so that a rename in the SDK can only break
                     # page content, never importing this package.
                     from tinyfish.search import _build_search_params
 
                     params = _build_search_params(query=query, **given)
-                    params["fetch"] = _FETCH_DEFAULTS
+                    params["fetch"] = page_fetch
                     response = await client._get(
                         client.product_url("search"),
                         params=params,
@@ -428,7 +470,25 @@ class TinyFish(AbstractCapability[AgentDepsT]):
                 error=response.error.message if response.error else None,
             )
 
-        tools: list[Any] = [tinyfish_search, tinyfish_fetch]
+        async def prepare_search(
+            ctx: RunContext[AgentDepsT], tool_def: ToolDefinition
+        ) -> ToolDefinition:
+            # The function keeps the input, so a value the model sends anyway
+            # still validates and is ignored; only what the model sees changes.
+            schema = json.loads(json.dumps(tool_def.parameters_json_schema))
+            properties = schema.get("properties", {})
+            if not page_allowed:
+                properties.pop("fetch_page_content", None)
+            elif "fetch_page_content" in properties:
+                properties["fetch_page_content"]["description"] = _PAGE_ON_DESCRIPTION
+            return replace(tool_def, parameters_json_schema=schema)
+
+        search_tool: Any = (
+            tinyfish_search
+            if page_setting is None
+            else Tool(tinyfish_search, prepare=prepare_search)
+        )
+        tools: list[Any] = [search_tool, tinyfish_fetch]
         if self.include_web_agent:
             tools.append(tinyfish_web_agent)
         return FunctionToolset[AgentDepsT](tools)
@@ -444,6 +504,7 @@ class TinyFish(AbstractCapability[AgentDepsT]):
         browser_profile: Literal["lite", "stealth"] = "lite",
         agent_timeout: float = 600.0,
         guidance: str | None = None,
+        fetch_page_content: bool | dict[str, Any] | None = None,
     ) -> TinyFish[AgentDepsT]:
         """Build from agent-spec options. The key always comes from TINYFISH_API_KEY."""
         return cls(
@@ -454,4 +515,5 @@ class TinyFish(AbstractCapability[AgentDepsT]):
             browser_profile=browser_profile,
             agent_timeout=agent_timeout,
             guidance=guidance,
+            fetch_page_content=fetch_page_content,
         )

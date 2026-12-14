@@ -77,6 +77,12 @@ for result in results["results"]:
 
 From Python, `TinyFishAPIWrapper().search(query, fetch_page_content=...)` also takes a dict of fetch options, sent as the Search API's `fetch` parameter in JSON (at most 256 characters); `True` sends `{}`, the API's defaults.
 
+To decide for the model, set `fetch_page_content` on the tool:
+
+- `TinyFishSearch()` (default `None`): the model may turn page content on.
+- `TinyFishSearch(fetch_page_content=True)`, or a dict of fetch options: page content is on by default and the model may turn it off.
+- `TinyFishSearch(fetch_page_content=False)`: the input is left out of the tool's schema and description, and a value sent anyway is ignored.
+
 ### Fetch
 
 Extract clean content from up to 10 URLs at once. Returns markdown, HTML, or JSON. Free, no credits required.

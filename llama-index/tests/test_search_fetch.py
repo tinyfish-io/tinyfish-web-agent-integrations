@@ -212,3 +212,57 @@ def test_package_imports_without_the_private_sdk_name() -> None:
         "import llama_index.tools.tinyfish"
     )
     subprocess.run([sys.executable, "-c", code], check=True)
+
+
+def _search_tool(spec: TinyFishToolSpec) -> Any:
+    return spec.to_tool_list()[0]
+
+
+def test_hard_off_removes_input_and_ignores_it() -> None:
+    spec = TinyFishToolSpec(api_key="test-key", fetch_page_content=False)
+    wire = Wire(spec, _ok(PLAIN))
+    tool = _search_tool(spec)
+
+    assert "fetch_page_content" not in tool.metadata.get_parameters_dict()["properties"]
+    assert "fetch_page_content" not in tool.metadata.description
+    tool.call(query="q", fetch_page_content=True)
+    spec.tinyfish_search("q", fetch_page_content=True)
+    assert all("fetch" not in r.url.params for r in wire.requests)
+    assert len(wire.requests) == 2
+
+
+async def test_hard_off_ignores_async_calls() -> None:
+    spec = TinyFishToolSpec(api_key="test-key", fetch_page_content=False)
+    wire = Wire(spec, _ok(PLAIN))
+    await _search_tool(spec).acall(query="q", fetch_page_content=True)
+    assert "fetch" not in wire.requests[0].url.params
+
+
+@pytest.mark.parametrize("setting, sent", [(True, "{}"), ({"a": 1}, '{"a":1}')])
+def test_on_by_default_and_model_may_turn_it_off(setting: Any, sent: str) -> None:
+    spec = TinyFishToolSpec(api_key="test-key", fetch_page_content=setting)
+    wire = Wire(spec, _ok(FIXTURE))
+    tool = _search_tool(spec)
+    prop = tool.metadata.get_parameters_dict()["properties"]["fetch_page_content"]
+
+    assert prop["default"] is True
+    assert len(tool.metadata.description) <= 1024
+    tool.metadata.to_openai_tool()
+    tool.call(query="q")
+    tool.call(query="q", fetch_page_content=False)
+    on, off = wire.requests
+    assert on.url.params["fetch"] == sent
+    assert "fetch" not in off.url.params
+
+
+@pytest.mark.parametrize(
+    "bad, match",
+    [
+        ("yes", "must be None, True"),
+        ({"x": object()}, "JSON-serializable"),
+        ({"k": "x" * 300}, "at most 256"),
+    ],
+)
+def test_bad_setting_fails_at_construction(bad: Any, match: str) -> None:
+    with pytest.raises(ValueError, match=match):
+        TinyFishToolSpec(api_key="test-key", fetch_page_content=bad)

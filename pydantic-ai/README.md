@@ -55,6 +55,7 @@ agent = Agent(
 | `api_key` | `TINYFISH_API_KEY` | TinyFish API key |
 | `include_web_agent` | `True` | Expose `tinyfish_web_agent`; set `False` for read-only agents |
 | `max_page_chars` | `20000` | Most characters of each page passed to the model, from `tinyfish_fetch` or a search with `fetch_page_content` |
+| `fetch_page_content` | `None` | Page content in `tinyfish_search`. `None`: the model may turn it on. `True`, or a dict of fetch options sent as the Search API's `fetch` parameter (at most 256 characters of JSON): on by default, the model may turn it off. `False`: the input is left out of the tool's schema and a value sent anyway is ignored |
 | `include_domains` / `exclude_domains` | none | Fixed domain filters for every search (use one or the other) |
 | `browser_profile` | `"lite"` | Web agent browser; `"stealth"` for sites with bot protection |
 | `agent_timeout` | `600.0` | Seconds to wait for a web agent run |

@@ -18,7 +18,7 @@ from langchain_core.utils.function_calling import convert_to_openai_tool
 from pydantic import SecretStr
 from tinyfish import AsyncTinyFish, TinyFish
 
-from langchain_tinyfish import TinyFishAPIWrapper, TinyFishSearch
+from langchain_tinyfish import TinyFishAPIWrapper, TinyFishSearch, TinyFishSearchInput
 from langchain_tinyfish._search_fetch import (
     FETCH_MAX_LENGTH,
     MAX_PAGE_CHARS,
@@ -298,3 +298,68 @@ def test_private_sdk_names_used_for_page_content_exist() -> None:
     assert callable(client._get)
     assert client.product_url("search") == "https://api.search.tinyfish.ai/"
     assert callable(AsyncTinyFish(api_key="sk-test")._get)
+
+
+class TestPageContentSetting:
+    def _invoke(
+        self, wrapper: TinyFishAPIWrapper, tool: TinyFishSearch, args: dict
+    ) -> List[httpx.Request]:
+        seen: List[httpx.Request] = []
+        client = _sync_client(_ok(FIXTURE), seen)
+        with patch.object(wrapper, "_make_client", return_value=client):
+            tool.invoke(args)
+        return seen
+
+    def test_hard_off_removes_input_and_ignores_it(
+        self, wrapper: TinyFishAPIWrapper
+    ) -> None:
+        tool = TinyFishSearch(api_wrapper=wrapper, fetch_page_content=False)
+        spec = convert_to_openai_tool(tool)["function"]
+
+        assert "fetch_page_content" not in spec["parameters"]["properties"]
+        assert "fetch_page_content" not in spec["description"]
+        seen = self._invoke(wrapper, tool, {"query": "q", "fetch_page_content": True})
+        assert "fetch" not in seen[0].url.params
+
+    @pytest.mark.asyncio
+    async def test_hard_off_ignores_async_call_too(
+        self, wrapper: TinyFishAPIWrapper
+    ) -> None:
+        tool = TinyFishSearch(api_wrapper=wrapper, fetch_page_content=False)
+        seen: List[httpx.Request] = []
+        client = _async_client(_ok(PLAIN), seen)
+        with patch.object(wrapper, "_make_async_client", return_value=client):
+            await tool._arun(query="q", fetch_page_content=True)
+        assert "fetch" not in seen[0].url.params
+
+    def test_on_by_default_and_model_may_turn_it_off(
+        self, wrapper: TinyFishAPIWrapper
+    ) -> None:
+        tool = TinyFishSearch(api_wrapper=wrapper, fetch_page_content=True)
+        spec = convert_to_openai_tool(tool)["function"]
+
+        assert spec["parameters"]["properties"]["fetch_page_content"]["default"]
+        assert len(spec["description"]) <= 1024
+        on = self._invoke(wrapper, tool, {"query": "q"})
+        assert on[0].url.params["fetch"] == "{}"
+        off = self._invoke(wrapper, tool, {"query": "q", "fetch_page_content": False})
+        assert "fetch" not in off[0].url.params
+
+    def test_dict_setting_is_sent(self, wrapper: TinyFishAPIWrapper) -> None:
+        tool = TinyFishSearch(api_wrapper=wrapper, fetch_page_content={"a": 1})
+        seen = self._invoke(wrapper, tool, {"query": "q"})
+        assert seen[0].url.params["fetch"] == '{"a":1}'
+
+    def test_default_setting_keeps_the_original_schema(
+        self, wrapper: TinyFishAPIWrapper
+    ) -> None:
+        tool = TinyFishSearch(api_wrapper=wrapper)
+        assert tool.args_schema is TinyFishSearchInput
+        seen = self._invoke(wrapper, tool, {"query": "q"})
+        assert "fetch" not in seen[0].url.params
+
+    def test_bad_dict_setting_fails_at_construction(
+        self, wrapper: TinyFishAPIWrapper
+    ) -> None:
+        with pytest.raises(ValueError, match="at most 256"):
+            TinyFishSearch(api_wrapper=wrapper, fetch_page_content={"k": "x" * 300})

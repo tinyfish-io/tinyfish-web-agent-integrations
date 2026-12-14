@@ -17,6 +17,8 @@ from typing import Any, Callable
 import httpx
 import pytest
 from pydantic_ai import Agent, ModelRetry
+from pydantic_ai.messages import ModelMessage, ModelResponse, TextPart, ToolCallPart
+from pydantic_ai.models.function import AgentInfo, FunctionModel
 from pydantic_ai.models.test import TestModel
 
 from pydantic_ai_tinyfish import TinyFish
@@ -164,3 +166,70 @@ def test_package_imports_without_the_private_sdk_name() -> None:
         "import pydantic_ai_tinyfish"
     )
     subprocess.run([sys.executable, "-c", code], check=True)
+
+
+def _run_with_model_args(wire: Wire, args: dict[str, Any]) -> Any:
+    """Run an agent whose model calls tinyfish_search once with `args`."""
+    seen: dict[str, Any] = {}
+
+    def model(messages: list[ModelMessage], info: AgentInfo) -> ModelResponse:
+        seen["tools"] = {t.name: t for t in info.function_tools}
+        if len(messages) == 1:
+            return ModelResponse(parts=[ToolCallPart("tinyfish_search", args)])
+        return ModelResponse(parts=[TextPart("done")])
+
+    Agent(FunctionModel(model), capabilities=[wire.capability]).run_sync("hi")
+    return seen["tools"]["tinyfish_search"]
+
+
+def test_hard_off_removes_input_and_ignores_it() -> None:
+    wire = Wire(_ok(PLAIN), fetch_page_content=False)
+    tool = _run_with_model_args(wire, {"query": "q", "fetch_page_content": True})
+
+    assert "fetch_page_content" not in tool.parameters_json_schema["properties"]
+    assert "fetch_page_content" not in (tool.description or "")
+    (request,) = wire.requests
+    assert "fetch" not in request.url.params
+
+
+@pytest.mark.parametrize("setting, sent", [(True, "{}"), ({"a": 1}, '{"a":1}')])
+def test_on_by_default_and_model_may_turn_it_off(setting: Any, sent: str) -> None:
+    wire = Wire(_ok(FIXTURE), fetch_page_content=setting)
+    tool = _run_with_model_args(wire, {"query": "q"})
+    _run_with_model_args(wire, {"query": "q", "fetch_page_content": False})
+
+    prop = tool.parameters_json_schema["properties"]["fetch_page_content"]
+    assert prop["default"] is True
+    assert "on by default" in prop["description"]
+    on, off = wire.requests
+    assert on.url.params["fetch"] == sent
+    assert "fetch" not in off.url.params
+
+
+def test_default_setting_lets_the_model_turn_it_on() -> None:
+    wire = Wire(_ok(FIXTURE))
+    tool = _run_with_model_args(wire, {"query": "q", "fetch_page_content": True})
+
+    assert (
+        tool.parameters_json_schema["properties"]["fetch_page_content"]["default"]
+        is False
+    )
+    assert wire.requests[0].url.params["fetch"] == "{}"
+
+
+@pytest.mark.parametrize(
+    "bad, match",
+    [
+        ("yes", "must be None, True"),
+        ({"x": object()}, "JSON-serializable"),
+        ({"k": "x" * 300}, "at most 256"),
+    ],
+)
+def test_bad_setting_fails_at_construction(bad: Any, match: str) -> None:
+    with pytest.raises(ValueError, match=match):
+        TinyFish(api_key="k", fetch_page_content=bad)
+
+
+def test_from_spec_takes_the_setting(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("TINYFISH_API_KEY", "k")
+    assert TinyFish.from_spec(fetch_page_content=False).fetch_page_content is False

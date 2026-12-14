@@ -88,12 +88,13 @@ Every tool has an async version (`atinyfish_search`, `atinyfish_fetch`, `atinyfi
 
 ## Options
 
-`TinyFishToolSpec(api_key=None, browser_profile="lite", agent_timeout=600.0, max_page_chars=20000)`
+`TinyFishToolSpec(api_key=None, browser_profile="lite", agent_timeout=600.0, max_page_chars=20000, fetch_page_content=None)`
 
 - `api_key`: defaults to `TINYFISH_API_KEY`.
 - `browser_profile`: `"lite"` for speed, `"stealth"` for sites with bot protection (web agent only).
 - `agent_timeout`: seconds to wait for a web agent run.
 - `max_page_chars`: most characters of each result's page text kept when a search uses `fetch_page_content=True`.
+- `fetch_page_content`: `None` lets the model turn page content on in `tinyfish_search`. `True`, or a dict of fetch options sent as the Search API's `fetch` parameter (at most 256 characters of JSON), turns it on by default and the model may turn it off. `False` leaves the input out of the tool's schema and description, and a value sent anyway is ignored.
 
 ### `tinyfish_search`
 
