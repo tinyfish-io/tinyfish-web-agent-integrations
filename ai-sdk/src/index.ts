@@ -1,3 +1,9 @@
+export { tinyfishWebAgent } from "./agent.js";
+export type {
+  TinyFishWebAgentError,
+  TinyFishWebAgentOptions,
+  TinyFishWebAgentOutput,
+} from "./agent.js";
 export { tinyfishFetch } from "./fetch.js";
 export type {
   TinyFishFetchFailure,
