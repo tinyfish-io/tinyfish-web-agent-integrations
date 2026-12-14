@@ -9,6 +9,7 @@ import logging
 import os
 from typing import Any, Literal, Optional, Union
 
+from pydantic import ConfigDict
 from tinyfish import (
     BrowserProfile,
     ProxyConfig,
@@ -16,6 +17,7 @@ from tinyfish import (
     RunStatus,
     TinyFish,
 )
+from tinyfish.search.types import SearchQueryResponse, SearchResult
 
 logger = logging.getLogger(__name__)
 
@@ -294,10 +296,45 @@ def tinyfish_list_runs(
     return f"Found {len(runs)} runs:\n" + "\n".join(lines)
 
 
+# The Search API's ``fetch`` parameter (a JSON-encoded object) adds each
+# result's page content. The SDK's ``search.query`` has no ``fetch`` argument
+# yet and its response model drops ``results[].fetch`` / ``fetch_error``, so a
+# search with fetch goes through the same client request method (same retries,
+# timeout and headers) with the SDK's own parameter checks, and keeps every
+# field the API returns. A search without fetch still calls ``search.query``.
+# The tool's fetch flag sends "{}": page content with the API's defaults.
+_FETCH_DEFAULTS = "{}"
+
+
+class _SearchResultWithPage(SearchResult):
+    model_config = ConfigDict(extra="allow")
+
+
+class _SearchResponseWithPages(SearchQueryResponse):
+    model_config = ConfigDict(extra="allow")
+
+    results: list[_SearchResultWithPage]  # type: ignore[assignment]
+
+
+def _search_with_pages(
+    client: TinyFish, query: str, fetch: str, **kwargs: Any
+) -> _SearchResponseWithPages:
+    from tinyfish.search import _build_search_params
+
+    params = _build_search_params(query=query, **kwargs)
+    params["fetch"] = fetch
+    return client._get(
+        client.product_url("search"),
+        params=params,
+        cast_to=_SearchResponseWithPages,
+    )
+
+
 def tinyfish_search(
     query: str,
     location: str = "",
     language: str = "",
+    fetch: bool = False,
 ) -> str:
     """Search the web using TinyFish.
 
@@ -306,6 +343,9 @@ def tinyfish_search(
         location: Optional location to scope results, such as
             "United States".
         language: Optional language code, such as "en".
+        fetch: Also return each result's page text in
+            results[].fetch (results[].fetch_error if a page
+            cannot be read).
 
     Returns:
         JSON string with search query, results, and total result
@@ -320,6 +360,11 @@ def tinyfish_search(
     client = _get_client_safe()
     if isinstance(client, str):
         return client
+    if fetch:
+        pages = _safe_call(_search_with_pages, client, query, _FETCH_DEFAULTS, **kwargs)
+        if isinstance(pages, str):
+            return pages
+        return _dump_json(pages)
     response = _safe_call(client.search.query, query=query, **kwargs)
     if isinstance(response, str):
         return response

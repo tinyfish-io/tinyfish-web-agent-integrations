@@ -4,7 +4,7 @@
 
 | Tool | Use it for |
 | --- | --- |
-| `tinyfish_search` | Pages about a topic, news, or research papers. Returns ranked results with title, URL and snippet, with filters for country, language, domains, recency and result type. |
+| `tinyfish_search` | Pages about a topic, news, or research papers. Returns ranked results with title, URL and snippet, with filters for country, language, domains, recency and result type; `fetch=True` adds each result's page text. |
 | `tinyfish_fetch` | The content of URLs you already have. Reads up to 10 URLs per call, including pages that need JavaScript, as clean markdown or HTML. |
 | `tinyfish_web_agent` | Something done on a site: a form, a multi-step flow, or data that only appears after clicking. Give it a URL and a goal; it runs a real browser and returns JSON. |
 
@@ -105,8 +105,19 @@ Every tool has an async version (`atinyfish_search`, `atinyfish_fetch`, `atinyfi
 | `recency_minutes` | Only results from the last N minutes |
 | `domain_type` | `"web"` (default), `"news"` or `"research_paper"` |
 | `page` | Result page, starting at 0; up to 10 results per page |
+| `fetch` | `True` to also return each result's page text in the same call |
 
 Each document's text starts with the title and URL, so the agent can cite and fetch them; the metadata has `url`, `title`, `site_name`, `position` and, when known, `date`.
+
+With `fetch=True`, each document's text continues with the page as markdown, and the metadata adds `final_url` and, when known, `description`, `language`, `author` and `published_date`. When a page could not be read, the text says why and the metadata has `fetch_error`:
+
+```python
+from llama_index.tools.tinyfish import TinyFishToolSpec
+
+tinyfish = TinyFishToolSpec()
+for doc in tinyfish.tinyfish_search("IANA example domains", fetch=True):
+    print(doc.metadata["url"], doc.metadata.get("fetch_error") or len(doc.text))
+```
 
 ### `tinyfish_fetch`
 

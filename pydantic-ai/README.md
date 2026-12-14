@@ -4,7 +4,7 @@
 
 | Tool | Use it for |
 | --- | --- |
-| `tinyfish_search` | Pages about a topic, news, or research papers. Ranked results with title, URL, snippet and site, with filters for country, language, recency, result type and page. |
+| `tinyfish_search` | Pages about a topic, news, or research papers. Ranked results with title, URL, snippet and site, with filters for country, language, recency, result type and page; `fetch=True` adds each result's page text. |
 | `tinyfish_fetch` | The content of URLs you already have. Up to 10 URLs per call, including pages that need JavaScript, as markdown or HTML. |
 | `tinyfish_web_agent` | Something done on a site: a form, a multi-step flow, or data that only appears after clicking. Give it a URL and a goal; it runs a real browser and returns JSON. |
 
@@ -63,7 +63,7 @@ agent = Agent(
 
 What the tools return:
 
-- `tinyfish_search`: a list of `{title, url, snippet, site_name, date}`.
+- `tinyfish_search`: a list of `{title, url, snippet, site_name, date}`. When the model passes `fetch=True`, each result also has `fetch` (the page: `text`, `title`, `final_url`, and `description`, `author`, `published_date` or `language` when known; `text` cut to `max_page_chars`), or `fetch_error` when its page could not be read.
 - `tinyfish_fetch`: a list of `{url, title, text, error}`, one per URL. A page that can't be read has `text: None` and an `error` such as `page_not_found`, so the model can move on. Passing more than 10 URLs asks the model to split the call.
 - `tinyfish_web_agent`: `{status, result, error}`. A failed run comes back with `status: "FAILED"` and the reason instead of raising, so the model can try another route.
 

@@ -7,6 +7,7 @@ from typing import Any, Dict, List, Literal, Optional
 
 from llama_index.core.schema import Document
 from llama_index.core.tools.tool_spec.base import BaseToolSpec
+from pydantic import ConfigDict
 
 from tinyfish import (
     APIConnectionError,
@@ -15,6 +16,8 @@ from tinyfish import (
     BrowserProfile,
     TinyFish,
 )
+from tinyfish.search import _build_search_params
+from tinyfish.search.types import SearchQueryResponse, SearchResult
 
 _INTEGRATION_NAME = "llamaindex"
 _PACKAGE_NAME = "llama-index-tools-tinyfish"
@@ -65,6 +68,32 @@ def _join(domains: Optional[List[str]]) -> Optional[str]:
     return ",".join(d.strip() for d in domains if d and d.strip()) or None
 
 
+# The Search API's ``fetch`` parameter (a JSON-encoded object; "{}" means the
+# API's defaults) adds each result's page content. The SDK's ``search.query``
+# has no ``fetch`` argument yet and its response model drops
+# ``results[].fetch`` / ``fetch_error``, so a search with fetch goes through the
+# same client request method (same retries, timeout and headers) with the SDK's
+# own parameter checks, and keeps every field the API returns.
+_FETCH_DEFAULTS = "{}"
+_PAGE_METADATA = ("final_url", "description", "language", "author", "published_date")
+
+
+class _SearchResultWithPage(SearchResult):
+    model_config = ConfigDict(extra="allow")
+
+
+class _SearchResponseWithPages(SearchQueryResponse):
+    model_config = ConfigDict(extra="allow")
+
+    results: List[_SearchResultWithPage]  # type: ignore[assignment]
+
+
+def _search_params(query: str, kwargs: Dict[str, Any]) -> Dict[str, str]:
+    params = _build_search_params(query=query, **kwargs)
+    params["fetch"] = _FETCH_DEFAULTS
+    return params
+
+
 def _search_documents(response: Any) -> List[Document]:
     documents = []
     for result in response.results:
@@ -79,9 +108,19 @@ def _search_documents(response: Any) -> List[Document]:
         header = f"{result.title}\n{result.url}"
         if result.date:
             header += f"\n{result.date}"
-        documents.append(
-            Document(text=f"{header}\n{result.snippet}", metadata=metadata)
-        )
+        text = f"{header}\n{result.snippet}"
+        page = getattr(result, "fetch", None)
+        failed = getattr(result, "fetch_error", None)
+        if isinstance(page, dict):
+            text += f"\n\n{page.get('text') or ''}"
+            for key in _PAGE_METADATA:
+                if page.get(key):
+                    metadata[key] = page[key]
+        elif failed:
+            reason = failed.get("error", failed) if isinstance(failed, dict) else failed
+            text += f"\n\nCould not fetch this page: {reason}"
+            metadata["fetch_error"] = failed
+        documents.append(Document(text=text, metadata=metadata))
     return documents
 
 
@@ -140,7 +179,8 @@ class TinyFishToolSpec(BaseToolSpec):
     Three tools for agents that need the live web:
 
     - ``tinyfish_search``: search the web, news or research papers and get
-      ranked results (title, URL, snippet).
+      ranked results (title, URL, snippet); with ``fetch=True`` each result
+      also carries its page text.
     - ``tinyfish_fetch``: read up to 10 URLs in one call, including pages that
       need JavaScript, as clean markdown or HTML.
     - ``tinyfish_web_agent``: give the TinyFish Web Agent a goal and a URL; it
@@ -223,35 +263,40 @@ class TinyFishToolSpec(BaseToolSpec):
         recency_minutes: Optional[int] = None,
         domain_type: Optional[Literal["web", "news", "research_paper"]] = None,
         page: Optional[int] = None,
+        fetch: bool = False,
     ) -> List[Document]:
         """
         Search the web with TinyFish: ranked results with title, URL and snippet.
 
-        Use tinyfish_fetch to read the full pages.
-
         Args:
             query: The search query.
-            location: Country code, e.g. "US" or "DE".
-            language: Language code, e.g. "en" or "de".
+            location: Country code, e.g. "US".
+            language: Language code, e.g. "en".
             include_domains: Only results from these domains.
             exclude_domains: No results from these domains.
             recency_minutes: Only results from the last N minutes.
             domain_type: "web" (default), "news" or "research_paper".
             page: Result page from 0, up to 10 results each.
+            fetch: Also return each result's page text.
 
         """
-        response = self.client.search.query(
-            query,
-            **self._search_kwargs(
-                location,
-                language,
-                include_domains,
-                exclude_domains,
-                recency_minutes,
-                domain_type,
-                page,
-            ),
+        kwargs = self._search_kwargs(
+            location,
+            language,
+            include_domains,
+            exclude_domains,
+            recency_minutes,
+            domain_type,
+            page,
         )
+        if fetch:
+            pages = self.client._get(
+                self.client.product_url("search"),
+                params=_search_params(query, kwargs),
+                cast_to=_SearchResponseWithPages,
+            )
+            return _search_documents(pages)
+        response = self.client.search.query(query, **kwargs)
         return _search_documents(response)
 
     async def atinyfish_search(
@@ -264,20 +309,26 @@ class TinyFishToolSpec(BaseToolSpec):
         recency_minutes: Optional[int] = None,
         domain_type: Optional[Literal["web", "news", "research_paper"]] = None,
         page: Optional[int] = None,
+        fetch: bool = False,
     ) -> List[Document]:
         """Async version of tinyfish_search."""
-        response = await self.async_client.search.query(
-            query,
-            **self._search_kwargs(
-                location,
-                language,
-                include_domains,
-                exclude_domains,
-                recency_minutes,
-                domain_type,
-                page,
-            ),
+        kwargs = self._search_kwargs(
+            location,
+            language,
+            include_domains,
+            exclude_domains,
+            recency_minutes,
+            domain_type,
+            page,
         )
+        if fetch:
+            pages = await self.async_client._get(
+                self.async_client.product_url("search"),
+                params=_search_params(query, kwargs),
+                cast_to=_SearchResponseWithPages,
+            )
+            return _search_documents(pages)
+        response = await self.async_client.search.query(query, **kwargs)
         return _search_documents(response)
 
     @staticmethod

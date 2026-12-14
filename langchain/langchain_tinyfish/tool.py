@@ -63,6 +63,13 @@ class TinyFishSearchInput(BaseModel):
         default=None,
         description="Optional language code for results, such as 'en'",
     )
+    fetch: bool = Field(
+        default=False,
+        description=(
+            "Also return each result's page text in results[].fetch "
+            "(results[].fetch_error if a page cannot be read)"
+        ),
+    )
 
 
 class TinyFishFetchInput(BaseModel):
@@ -273,7 +280,8 @@ class TinyFishSearch(BaseTool):
     description: str = (
         "Search the web using TinyFish and return structured search results. "
         "Use this when an agent needs to discover relevant URLs or current "
-        "web pages before fetching content or running browser automation."
+        "web pages before fetching content or running browser automation. "
+        "Set fetch to true to get each result's page text in the same call."
     )
     args_schema: Type[BaseModel] = TinyFishSearchInput
     api_wrapper: TinyFishAPIWrapper = Field(default_factory=TinyFishAPIWrapper)
@@ -283,6 +291,7 @@ class TinyFishSearch(BaseTool):
         query: str,
         location: Optional[str] = None,
         language: Optional[str] = None,
+        fetch: bool = False,
         run_manager: Optional[CallbackManagerForToolRun] = None,
     ) -> str:
         try:
@@ -290,6 +299,7 @@ class TinyFishSearch(BaseTool):
                 query=query,
                 location=location,
                 language=language,
+                **({"fetch": True} if fetch else {}),
             )
         except Exception as e:
             logger.exception("TinyFish search tool error during _run")
@@ -300,6 +310,7 @@ class TinyFishSearch(BaseTool):
         query: str,
         location: Optional[str] = None,
         language: Optional[str] = None,
+        fetch: bool = False,
         run_manager: Optional[AsyncCallbackManagerForToolRun] = None,
     ) -> str:
         try:
@@ -307,6 +318,7 @@ class TinyFishSearch(BaseTool):
                 query=query,
                 location=location,
                 language=language,
+                **({"fetch": True} if fetch else {}),
             )
         except Exception as e:
             logger.exception("TinyFish search tool error during _arun")

@@ -20,6 +20,13 @@ from tinyfish import (
     TinyFish,
 )
 
+from langchain_tinyfish._search_fetch import (
+    FetchOption,
+    SearchResponseWithPages,
+    encode_fetch,
+    search_params,
+)
+
 _NO_RESULT = {"status": "completed", "message": "No result data"}
 _INTEGRATION_NAME = "langchain"
 FetchFormat = Literal["markdown", "html", "json"]
@@ -371,15 +378,30 @@ class TinyFishAPIWrapper(BaseModel):
         *,
         location: Optional[str] = None,
         language: Optional[str] = None,
+        fetch: FetchOption = None,
     ) -> str:
-        """Search the web using the TinyFish SDK."""
+        """Search the web using the TinyFish SDK.
+
+        ``fetch`` (``True`` or a dict of fetch options) also returns each
+        result's page content in ``results[].fetch``, or the reason it could
+        not be read in ``results[].fetch_error``.
+        """
+        encoded = encode_fetch(fetch)
         client = self._make_client()
-        response = client.search.query(
-            query=query,
-            location=location,
-            language=language,
+        if encoded is None:
+            response = client.search.query(
+                query=query,
+                location=location,
+                language=language,
+            )
+            return self._dump_json(response)
+        params = search_params(query, encoded, location=location, language=language)
+        pages = client._get(
+            client.product_url("search"),
+            params=params,
+            cast_to=SearchResponseWithPages,
         )
-        return self._dump_json(response)
+        return self._dump_json(pages)
 
     async def asearch(
         self,
@@ -387,15 +409,25 @@ class TinyFishAPIWrapper(BaseModel):
         *,
         location: Optional[str] = None,
         language: Optional[str] = None,
+        fetch: FetchOption = None,
     ) -> str:
-        """Async search the web using the TinyFish SDK."""
+        """Async search the web using the TinyFish SDK (see ``search``)."""
+        encoded = encode_fetch(fetch)
         client = self._make_async_client()
-        response = await client.search.query(
-            query=query,
-            location=location,
-            language=language,
+        if encoded is None:
+            response = await client.search.query(
+                query=query,
+                location=location,
+                language=language,
+            )
+            return self._dump_json(response)
+        params = search_params(query, encoded, location=location, language=language)
+        pages = await client._get(
+            client.product_url("search"),
+            params=params,
+            cast_to=SearchResponseWithPages,
         )
-        return self._dump_json(response)
+        return self._dump_json(pages)
 
     # -- content fetch -----------------------------------------------------
 

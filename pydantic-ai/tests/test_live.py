@@ -47,3 +47,15 @@ async def test_live_fetch() -> None:
     pages = await fetch(["https://example.com", "https://example.com/not-a-page"])
     assert pages[0]["title"] == "Example Domain"
     assert pages[1]["error"] == "page_not_found"
+
+
+async def test_live_search_with_page_text() -> None:
+    search = (
+        TinyFish(include_domains=["iana.org"])
+        .get_toolset()
+        .tools["tinyfish_search"]
+        .function
+    )
+    results = await search("IANA example domains", fetch=True)
+    assert results
+    assert all("fetch" in r or "fetch_error" in r for r in results)

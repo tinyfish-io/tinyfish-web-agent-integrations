@@ -32,3 +32,11 @@ def test_live_fetch() -> None:
     docs = TinyFishToolSpec().tinyfish_fetch(["https://example.com"])
     assert "documentation examples" in docs[0].text
     assert docs[0].metadata["title"] == "Example Domain"
+
+
+def test_live_search_with_page_text() -> None:
+    docs = TinyFishToolSpec().tinyfish_search(
+        "IANA example domains", include_domains=["iana.org"], fetch=True
+    )
+    assert docs
+    assert any("final_url" in d.metadata or "fetch_error" in d.metadata for d in docs)

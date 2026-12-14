@@ -9,6 +9,7 @@ from functools import cached_property
 from importlib.metadata import PackageNotFoundError, version
 from typing import Any, Literal
 
+from pydantic import ConfigDict
 from pydantic_ai import ModelRetry
 from pydantic_ai.capabilities import AbstractCapability
 from pydantic_ai.tools import AgentDepsT
@@ -25,7 +26,9 @@ from tinyfish import (
     UnprocessableEntityError,
 )
 from tinyfish import APIStatusError as _APIStatusError
-from typing_extensions import TypedDict
+from tinyfish.search import _build_search_params
+from tinyfish.search.types import SearchQueryResponse, SearchResult
+from typing_extensions import NotRequired, TypedDict
 
 __all__ = (
     "TinyFish",
@@ -63,6 +66,12 @@ class TinyFishSearchResult(TypedDict):
     """The site's domain."""
     date: str | None
     """The publication date, when known."""
+    fetch: NotRequired[dict[str, Any] | None]
+    """With `fetch=True`: the page as the API returns it (`text`, `title`,
+    `final_url`, and `description`, `author`, `published_date`, `language` when
+    known), with `text` cut to `max_page_chars`."""
+    fetch_error: NotRequired[Any]
+    """With `fetch=True`: why the page could not be read."""
 
 
 class TinyFishPage(TypedDict):
@@ -87,6 +96,46 @@ class TinyFishAgentResult(TypedDict):
     """The structured result of a completed run."""
     error: str | None
     """Why a run failed."""
+
+
+# The Search API's `fetch` parameter (a JSON-encoded object; "{}" means the
+# API's defaults) adds each result's page content. The SDK's `search.query` has
+# no `fetch` argument yet and its response model drops `results[].fetch` /
+# `fetch_error`, so a search with fetch goes through the same client request
+# method (same retries, timeout and headers) with the SDK's own parameter
+# checks, and keeps every field the API returns.
+_FETCH_DEFAULTS = "{}"
+
+
+class _SearchResultWithPage(SearchResult):
+    model_config = ConfigDict(extra="allow")
+
+
+class _SearchResponseWithPages(SearchQueryResponse):
+    model_config = ConfigDict(extra="allow")
+
+    results: list[_SearchResultWithPage]  # type: ignore[assignment]
+
+
+def _cut(text: str, max_chars: int) -> str:
+    if len(text) > max_chars:
+        return text[:max_chars] + "\n\n[truncated]"
+    return text
+
+
+def _search_result(r: Any, max_chars: int) -> TinyFishSearchResult:
+    out = TinyFishSearchResult(
+        title=r.title, url=r.url, snippet=r.snippet, site_name=r.site_name, date=r.date
+    )
+    extra = r.model_extra or {}
+    if "fetch" in extra:
+        page = extra["fetch"]
+        if isinstance(page, dict) and isinstance(page.get("text"), str):
+            page = {**page, "text": _cut(page["text"], max_chars)}
+        out["fetch"] = page
+    if "fetch_error" in extra:
+        out["fetch_error"] = extra["fetch_error"]
+    return out
 
 
 def _join(domains: Sequence[str] | None) -> str | None:
@@ -250,6 +299,7 @@ class TinyFish(AbstractCapability[AgentDepsT]):
             recency_minutes: int | None = None,
             domain_type: Literal["web", "news", "research_paper"] | None = None,
             page: int | None = None,
+            fetch: bool = False,
         ) -> list[TinyFishSearchResult]:
             """Search the web with TinyFish and get ranked results.
 
@@ -260,6 +310,7 @@ class TinyFish(AbstractCapability[AgentDepsT]):
                 recency_minutes: Only results published in the last N minutes.
                 domain_type: "web" (default), "news" or "research_paper".
                 page: Result page, starting at 0; up to 10 results per page.
+                fetch: Also return each result's page text, saving a fetch call.
             """
             kwargs: dict[str, Any] = {
                 "location": location,
@@ -270,22 +321,22 @@ class TinyFish(AbstractCapability[AgentDepsT]):
                 "include_domains": include,
                 "exclude_domains": exclude,
             }
+            given = {k: v for k, v in kwargs.items() if v is not None}
+            response: SearchQueryResponse
             try:
-                response = await client.search.query(
-                    query, **{k: v for k, v in kwargs.items() if v is not None}
-                )
+                if fetch:
+                    params = _build_search_params(query=query, **given)
+                    params["fetch"] = _FETCH_DEFAULTS
+                    response = await client._get(
+                        client.product_url("search"),
+                        params=params,
+                        cast_to=_SearchResponseWithPages,
+                    )
+                else:
+                    response = await client.search.query(query, **given)
             except (APIConnectionError, _APIStatusError, ValueError) as exc:
                 raise _handle(exc) from exc
-            return [
-                TinyFishSearchResult(
-                    title=r.title,
-                    url=r.url,
-                    snippet=r.snippet,
-                    site_name=r.site_name,
-                    date=r.date,
-                )
-                for r in response.results
-            ]
+            return [_search_result(r, max_chars) for r in response.results]
 
         async def tinyfish_fetch(
             urls: list[str],

@@ -1,0 +1,143 @@
+"""tinyfish_search(fetch=True): page text in the same call.
+
+The real SDK client runs with a mocked HTTP transport, so these tests check the
+query string that goes out and that `fetch` / `fetch_error` survive parsing.
+The fixture is one live search with `fetch={}`, trimmed.
+"""
+
+from __future__ import annotations
+
+import asyncio
+import json
+from pathlib import Path
+from typing import Any, Callable
+
+import httpx
+import pytest
+from pydantic_ai import Agent, ModelRetry
+from pydantic_ai.models.test import TestModel
+
+from pydantic_ai_tinyfish import TinyFish
+
+FIXTURE = json.loads(
+    (Path(__file__).parent / "fixtures" / "search_with_fetch.json").read_text()
+)
+PLAIN = {
+    "query": FIXTURE["query"],
+    "results": [
+        {k: v for k, v in r.items() if k not in ("fetch", "fetch_error")}
+        for r in FIXTURE["results"]
+    ],
+    "total_results": 2,
+    "page": 0,
+}
+
+Handler = Callable[[httpx.Request], httpx.Response]
+
+
+def _ok(body: Any) -> Handler:
+    return lambda request: httpx.Response(200, json=body)
+
+
+class Wire:
+    def __init__(self, handler: Handler, **options: Any) -> None:
+        self.handler = handler
+        self.requests: list[httpx.Request] = []
+        self.capability: TinyFish[Any] = TinyFish(api_key="k", **options)
+        client = self.capability._clients[0]
+        # Keep the headers and timeout the SDK built; only the transport changes.
+        client._client = httpx.AsyncClient(
+            base_url=client._client.base_url,
+            headers=client._client.headers,
+            timeout=client._client.timeout,
+            transport=httpx.MockTransport(self._record),
+        )
+        self.search: Any = (
+            self.capability.get_toolset().tools["tinyfish_search"].function
+        )
+
+    def _record(self, request: httpx.Request) -> httpx.Response:
+        self.requests.append(request)
+        return self.handler(request)
+
+
+def test_fetch_sends_param_and_returns_page() -> None:
+    wire = Wire(_ok(FIXTURE), include_domains=["iana.org"])
+    results = asyncio.run(wire.search("example domain iana", fetch=True))
+
+    (request,) = wire.requests
+    assert request.url.host == "api.search.tinyfish.ai"
+    assert request.headers["X-TF-Client-Name"] == "pydantic-ai"
+    assert dict(request.url.params) == {
+        "query": "example domain iana",
+        "include_domains": "iana.org",
+        "fetch": "{}",
+    }
+    assert results[0]["fetch"] == FIXTURE["results"][0]["fetch"]
+    assert "fetch_error" not in results[0]
+    assert results[1]["fetch_error"] == {
+        "error": "Content fetch temporarily unavailable",
+        "status": 503,
+    }
+    assert "fetch" not in results[1]
+
+
+def test_page_text_is_cut_to_max_page_chars() -> None:
+    wire = Wire(_ok(FIXTURE), max_page_chars=20)
+    results = asyncio.run(wire.search("q", fetch=True))
+
+    page = FIXTURE["results"][0]["fetch"]
+    assert results[0]["fetch"]["text"] == page["text"][:20] + "\n\n[truncated]"
+    assert results[0]["fetch"]["final_url"] == page["final_url"]
+
+
+def test_without_fetch_request_and_results_are_unchanged() -> None:
+    wire = Wire(_ok(PLAIN))
+    results = asyncio.run(wire.search("q", location="US"))
+
+    assert dict(wire.requests[0].url.params) == {"query": "q", "location": "US"}
+    assert results[0] == {
+        "title": "Example Domains",
+        "url": "https://iana.org/domains/example",
+        "snippet": FIXTURE["results"][0]["snippet"],
+        "site_name": "iana.org",
+        "date": "2026-09-27T00:00:00Z",
+    }
+
+
+def test_fetch_checks_params_like_search_query() -> None:
+    wire = Wire(_ok(FIXTURE))
+    with pytest.raises(ModelRetry, match="page must be between 0 and 10"):
+        asyncio.run(wire.search("q", page=11, fetch=True))
+    assert wire.requests == []
+
+
+def test_fetch_api_error_becomes_model_retry() -> None:
+    wire = Wire(lambda request: httpx.Response(400, json={"error": "bad fetch"}))
+    with pytest.raises(ModelRetry, match="TinyFish request failed"):
+        asyncio.run(wire.search("q", fetch=True))
+
+
+def test_fetch_keeps_sdk_retries() -> None:
+    responses = iter(
+        [httpx.Response(503, json={"error": "busy"}), httpx.Response(200, json=FIXTURE)]
+    )
+    wire = Wire(lambda request: next(responses))
+    results = asyncio.run(wire.search("q", fetch=True))
+
+    assert len(wire.requests) == 2
+    assert results[0]["fetch"]["title"] == "Example Domains"
+
+
+def test_fetch_in_the_tool_definition() -> None:
+    model = TestModel(call_tools=[])
+    Agent(model, capabilities=[TinyFish(api_key="k")]).run_sync("hi")
+    params = model.last_model_request_parameters
+    assert params is not None
+    search = next(t for t in params.function_tools if t.name == "tinyfish_search")
+    assert len(search.description or "") <= 1024
+    fetch = search.parameters_json_schema["properties"]["fetch"]
+    assert fetch["type"] == "boolean"
+    assert fetch["default"] is False
+    assert len(fetch.get("description", "")) <= 1024
+    assert search.parameters_json_schema["required"] == ["query"]
