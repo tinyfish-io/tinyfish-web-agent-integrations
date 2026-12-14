@@ -302,8 +302,28 @@ def tinyfish_list_runs(
 # search with fetch goes through the same client request method (same retries,
 # timeout and headers) with the SDK's own parameter checks, and keeps every
 # field the API returns. A search without fetch still calls ``search.query``.
-# The tool's fetch flag sends "{}": page content with the API's defaults.
+# The tool's fetch_page_content flag sends "{}": the API's defaults.
 _FETCH_DEFAULTS = "{}"
+# Each result's page text is cut to this many characters (default 20,000),
+# set with the TINYFISH_MAX_PAGE_CHARS environment variable.
+_MAX_PAGE_CHARS = 20_000
+_TRUNCATED = "\n\n[truncated]"
+
+
+def _max_page_chars() -> int:
+    value = os.environ.get("TINYFISH_MAX_PAGE_CHARS", "").strip()
+    if not value:
+        return _MAX_PAGE_CHARS
+    try:
+        chars = int(value)
+    except ValueError:
+        chars = 0
+    if chars < 1:
+        raise ValueError(
+            f"TINYFISH_MAX_PAGE_CHARS must be a whole number of at least 1, "
+            f"not {value!r}"
+        )
+    return chars
 
 
 class _SearchResultWithPage(SearchResult):
@@ -321,20 +341,27 @@ def _search_with_pages(
 ) -> _SearchResponseWithPages:
     from tinyfish.search import _build_search_params
 
+    max_chars = _max_page_chars()
     params = _build_search_params(query=query, **kwargs)
     params["fetch"] = fetch
-    return client._get(
+    response = client._get(
         client.product_url("search"),
         params=params,
         cast_to=_SearchResponseWithPages,
     )
+    for result in response.results:
+        page = (result.model_extra or {}).get("fetch")
+        text = page.get("text") if isinstance(page, dict) else None
+        if isinstance(text, str) and len(text) > max_chars:
+            setattr(result, "fetch", {**page, "text": text[:max_chars] + _TRUNCATED})
+    return response
 
 
 def tinyfish_search(
     query: str,
     location: str = "",
     language: str = "",
-    fetch: bool = False,
+    fetch_page_content: bool = False,
 ) -> str:
     """Search the web using TinyFish.
 
@@ -343,9 +370,10 @@ def tinyfish_search(
         location: Optional location to scope results, such as
             "United States".
         language: Optional language code, such as "en".
-        fetch: Also return each result's page text in
+        fetch_page_content: Also return each result's page text in
             results[].fetch (results[].fetch_error if a page
-            cannot be read).
+            cannot be read). Slower and much larger output; use it
+            only when snippets are not enough.
 
     Returns:
         JSON string with search query, results, and total result
@@ -360,7 +388,7 @@ def tinyfish_search(
     client = _get_client_safe()
     if isinstance(client, str):
         return client
-    if fetch:
+    if fetch_page_content:
         pages = _safe_call(_search_with_pages, client, query, _FETCH_DEFAULTS, **kwargs)
         if isinstance(pages, str):
             return pages

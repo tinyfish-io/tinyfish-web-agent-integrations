@@ -19,7 +19,11 @@ from pydantic import SecretStr
 from tinyfish import AsyncTinyFish, TinyFish
 
 from langchain_tinyfish import TinyFishAPIWrapper, TinyFishSearch
-from langchain_tinyfish._search_fetch import FETCH_MAX_LENGTH, encode_fetch
+from langchain_tinyfish._search_fetch import (
+    FETCH_MAX_LENGTH,
+    MAX_PAGE_CHARS,
+    encode_fetch,
+)
 
 FIXTURE = json.loads(
     (Path(__file__).parent / "fixtures" / "search_with_fetch.json").read_text()
@@ -92,7 +96,9 @@ class TestEncodeFetch:
 
     @pytest.mark.parametrize("bad", ["{}", 1, ["x"]])
     def test_rejects_non_mapping(self, bad: Any) -> None:
-        with pytest.raises(ValueError, match="fetch must be True or a dict"):
+        with pytest.raises(
+            ValueError, match="fetch_page_content must be True or a dict"
+        ):
             encode_fetch(bad)
 
     @pytest.mark.parametrize("bad", [{"x": object()}, {"x": float("nan")}])
@@ -114,7 +120,9 @@ class TestWrapperSearchFetch:
         seen: List[httpx.Request] = []
         client = _sync_client(_ok(FIXTURE), seen)
         with patch.object(wrapper, "_make_client", return_value=client):
-            out = json.loads(wrapper.search("example domain iana", fetch=True))
+            out = json.loads(
+                wrapper.search("example domain iana", fetch_page_content=True)
+            )
 
         (request,) = seen
         assert request.url.host == "api.search.tinyfish.ai"
@@ -133,7 +141,9 @@ class TestWrapperSearchFetch:
         seen: List[httpx.Request] = []
         client = _sync_client(_ok(FIXTURE), seen)
         with patch.object(wrapper, "_make_client", return_value=client):
-            wrapper.search("q", location="US", language="en", fetch={"a": 1})
+            wrapper.search(
+                "q", location="US", language="en", fetch_page_content={"a": 1}
+            )
 
         assert dict(seen[0].url.params) == {
             "query": "q",
@@ -147,7 +157,7 @@ class TestWrapperSearchFetch:
         seen: List[httpx.Request] = []
         client = _async_client(_ok(FIXTURE), seen)
         with patch.object(wrapper, "_make_async_client", return_value=client):
-            out = json.loads(await wrapper.asearch("q", fetch=True))
+            out = json.loads(await wrapper.asearch("q", fetch_page_content=True))
 
         assert seen[0].url.params["fetch"] == "{}"
         assert out["results"][1]["fetch_error"]["status"] == 503
@@ -173,7 +183,7 @@ class TestWrapperSearchFetch:
         client = _sync_client(_ok(FIXTURE), seen)
         with patch.object(wrapper, "_make_client", return_value=client):
             with pytest.raises(ValueError):
-                wrapper.search("q", fetch=bad)
+                wrapper.search("q", fetch_page_content=bad)
         assert seen == []
 
     def test_empty_query_checked_like_search_query(
@@ -183,7 +193,7 @@ class TestWrapperSearchFetch:
         client = _sync_client(_ok(FIXTURE), seen)
         with patch.object(wrapper, "_make_client", return_value=client):
             with pytest.raises(ValueError, match="query must be a non-empty"):
-                wrapper.search("  ", fetch=True)
+                wrapper.search("  ", fetch_page_content=True)
         assert seen == []
 
     def test_fetch_keeps_sdk_retries(self, wrapper: TinyFishAPIWrapper) -> None:
@@ -196,7 +206,7 @@ class TestWrapperSearchFetch:
         seen: List[httpx.Request] = []
         client = _sync_client(lambda request: next(responses), seen)
         with patch.object(wrapper, "_make_client", return_value=client):
-            out = json.loads(wrapper.search("q", fetch=True))
+            out = json.loads(wrapper.search("q", fetch_page_content=True))
 
         assert len(seen) == 2
         assert out["results"][0]["fetch"]["title"] == "Example Domains"
@@ -208,7 +218,7 @@ class TestSearchToolFetch:
         client = _sync_client(_ok(FIXTURE), seen)
         tool = TinyFishSearch(api_wrapper=wrapper)
         with patch.object(wrapper, "_make_client", return_value=client):
-            out = json.loads(tool.invoke({"query": "q", "fetch": True}))
+            out = json.loads(tool.invoke({"query": "q", "fetch_page_content": True}))
 
         assert seen[0].url.params["fetch"] == "{}"
         assert out["results"][1]["fetch_error"]["status"] == 503
@@ -228,9 +238,63 @@ class TestSearchToolFetch:
         spec = convert_to_openai_tool(TinyFishSearch(api_wrapper=wrapper))["function"]
 
         assert len(spec["description"]) <= 1024
-        fetch = spec["parameters"]["properties"]["fetch"]
+        assert "fetch" not in spec["parameters"]["properties"]
+        fetch = spec["parameters"]["properties"]["fetch_page_content"]
         assert fetch["type"] == "boolean"
         assert fetch["default"] is False
         assert "anyOf" not in fetch
         assert len(fetch["description"]) <= 1024
         assert spec["parameters"]["required"] == ["query"]
+
+
+def _long_pages(n: int = 10, size: int = 35_000) -> dict:
+    result = FIXTURE["results"][0]
+    return {
+        **FIXTURE,
+        "results": [
+            {**result, "fetch": {**result["fetch"], "text": "x" * size}}
+            for _ in range(n)
+        ],
+        "total_results": n,
+    }
+
+
+class TestPageTextCap:
+    def test_default_cap_cuts_each_page(self, wrapper: TinyFishAPIWrapper) -> None:
+        client = _sync_client(_ok(_long_pages()), [])
+        with patch.object(wrapper, "_make_client", return_value=client):
+            raw = wrapper.search("q", fetch_page_content=True)
+
+        out = json.loads(raw)
+        for result in out["results"]:
+            text = result["fetch"]["text"]
+            assert text == "x" * MAX_PAGE_CHARS + "\n\n[truncated]"
+            assert result["fetch"]["final_url"].startswith("http")
+        assert len(raw) < 10 * (MAX_PAGE_CHARS + 1_000)
+
+    @pytest.mark.asyncio
+    async def test_cap_is_configurable_and_short_pages_are_kept(self) -> None:
+        wrapper = TinyFishAPIWrapper(api_key=SecretStr("sk-test"), max_page_chars=50)
+        client = _async_client(_ok(FIXTURE), [])
+        with patch.object(wrapper, "_make_async_client", return_value=client):
+            out = json.loads(await wrapper.asearch("q", fetch_page_content=True))
+
+        page = FIXTURE["results"][0]["fetch"]["text"]
+        assert out["results"][0]["fetch"]["text"] == page[:50] + "\n\n[truncated]"
+        assert out["results"][1]["fetch_error"]["status"] == 503
+
+    def test_cap_must_be_positive(self) -> None:
+        with pytest.raises(ValueError):
+            TinyFishAPIWrapper(api_key=SecretStr("sk-test"), max_page_chars=0)
+
+
+def test_private_sdk_names_used_for_page_content_exist() -> None:
+    # Search with page content relies on these SDK internals; CI runs against the
+    # newest tinyfish release, so a rename fails here first.
+    from tinyfish.search import _build_search_params
+
+    client = TinyFish(api_key="sk-test")
+    assert callable(_build_search_params)
+    assert callable(client._get)
+    assert client.product_url("search") == "https://api.search.tinyfish.ai/"
+    assert callable(AsyncTinyFish(api_key="sk-test")._get)

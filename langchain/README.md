@@ -59,9 +59,9 @@ Supported inputs:
 | `query` | Yes | Search query |
 | `location` | No | Optional location/country scope, such as `"US"` |
 | `language` | No | Optional language code, such as `"en"` |
-| `fetch` | No | `true` to also return each result's page text, so the agent can skip a separate fetch call |
+| `fetch_page_content` | No | `true` to also return each result's page text, so the agent can skip a separate fetch call |
 
-With `fetch`, each result carries `fetch` (`text`, `title`, `final_url`, and `description`, `author`, `published_date` or `language` when known), or `fetch_error` when its page could not be read:
+With `fetch_page_content`, each result carries `fetch` (`text`, `title`, `final_url`, and `description`, `author`, `published_date` or `language` when known), or `fetch_error` when its page could not be read. Each page's text is cut to 20,000 characters and ends with `[truncated]` when cut; set `TinyFishAPIWrapper(max_page_chars=...)` to change that:
 
 ```python
 import json
@@ -69,13 +69,13 @@ import json
 from langchain_tinyfish import TinyFishSearch
 
 search = TinyFishSearch()
-results = json.loads(search.invoke({"query": "IANA example domains", "fetch": True}))
+results = json.loads(search.invoke({"query": "IANA example domains", "fetch_page_content": True}))
 for result in results["results"]:
     page = result.get("fetch")
     print(result["url"], page["text"][:200] if page else result.get("fetch_error"))
 ```
 
-From Python, `TinyFishAPIWrapper().search(query, fetch=...)` also takes a dict of fetch options, sent as JSON (at most 256 characters); `True` sends `{}`, the API's defaults.
+From Python, `TinyFishAPIWrapper().search(query, fetch_page_content=...)` also takes a dict of fetch options, sent as the Search API's `fetch` parameter in JSON (at most 256 characters); `True` sends `{}`, the API's defaults.
 
 ### Fetch
 

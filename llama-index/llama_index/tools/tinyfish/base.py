@@ -16,7 +16,6 @@ from tinyfish import (
     BrowserProfile,
     TinyFish,
 )
-from tinyfish.search import _build_search_params
 from tinyfish.search.types import SearchQueryResponse, SearchResult
 
 _INTEGRATION_NAME = "llamaindex"
@@ -75,6 +74,8 @@ def _join(domains: Optional[List[str]]) -> Optional[str]:
 # same client request method (same retries, timeout and headers) with the SDK's
 # own parameter checks, and keeps every field the API returns.
 _FETCH_DEFAULTS = "{}"
+_MAX_PAGE_CHARS = 20_000
+_TRUNCATED = "\n\n[truncated]"
 _PAGE_METADATA = ("final_url", "description", "language", "author", "published_date")
 
 
@@ -89,12 +90,18 @@ class _SearchResponseWithPages(SearchQueryResponse):
 
 
 def _search_params(query: str, kwargs: Dict[str, Any]) -> Dict[str, str]:
+    # Imported here so that a rename in the SDK can only break page content,
+    # never importing this package.
+    from tinyfish.search import _build_search_params
+
     params = _build_search_params(query=query, **kwargs)
     params["fetch"] = _FETCH_DEFAULTS
     return params
 
 
-def _search_documents(response: Any) -> List[Document]:
+def _search_documents(
+    response: Any, max_page_chars: int = _MAX_PAGE_CHARS
+) -> List[Document]:
     documents = []
     for result in response.results:
         metadata: Dict[str, Any] = {
@@ -112,14 +119,21 @@ def _search_documents(response: Any) -> List[Document]:
         page = getattr(result, "fetch", None)
         failed = getattr(result, "fetch_error", None)
         if isinstance(page, dict):
-            text += f"\n\n{page.get('text') or ''}"
+            page_text = str(page.get("text") or "")
+            if len(page_text) > max_page_chars:
+                page_text = page_text[:max_page_chars] + _TRUNCATED
+            text += f"\n\n{page_text}"
             for key in _PAGE_METADATA:
                 if page.get(key):
                     metadata[key] = page[key]
         elif failed:
+            # Flat metadata: many vector stores reject nested values.
             reason = failed.get("error", failed) if isinstance(failed, dict) else failed
             text += f"\n\nCould not fetch this page: {reason}"
-            metadata["fetch_error"] = failed
+            metadata["fetch_error"] = str(reason)
+            status = failed.get("status") if isinstance(failed, dict) else None
+            if isinstance(status, int):
+                metadata["fetch_status"] = status
         documents.append(Document(text=text, metadata=metadata))
     return documents
 
@@ -179,8 +193,8 @@ class TinyFishToolSpec(BaseToolSpec):
     Three tools for agents that need the live web:
 
     - ``tinyfish_search``: search the web, news or research papers and get
-      ranked results (title, URL, snippet); with ``fetch=True`` each result
-      also carries its page text.
+      ranked results (title, URL, snippet); with ``fetch_page_content=True``
+      each result also carries its page text.
     - ``tinyfish_fetch``: read up to 10 URLs in one call, including pages that
       need JavaScript, as clean markdown or HTML.
     - ``tinyfish_web_agent``: give the TinyFish Web Agent a goal and a URL; it
@@ -202,6 +216,7 @@ class TinyFishToolSpec(BaseToolSpec):
         api_key: Optional[str] = None,
         browser_profile: Literal["lite", "stealth"] = "lite",
         agent_timeout: float = 600.0,
+        max_page_chars: int = _MAX_PAGE_CHARS,
     ) -> None:
         """
         Initialize the TinyFish tools.
@@ -212,6 +227,8 @@ class TinyFishToolSpec(BaseToolSpec):
             browser_profile: Browser profile for web agent runs: ``"lite"``
                 (fast) or ``"stealth"`` (for sites with bot protection).
             agent_timeout: Seconds to wait for a web agent run to finish.
+            max_page_chars: Most characters of each result's page text kept
+                when a search asks for page content.
 
         """
         self.api_key = api_key or os.environ.get("TINYFISH_API_KEY")
@@ -219,6 +236,9 @@ class TinyFishToolSpec(BaseToolSpec):
             raise ValueError(
                 "A TinyFish API key is required: pass api_key or set TINYFISH_API_KEY"
             )
+        if max_page_chars < 1:
+            raise ValueError("max_page_chars must be at least 1")
+        self.max_page_chars = max_page_chars
         self.browser_profile = BrowserProfile(browser_profile)
         self.agent_timeout = agent_timeout
         self.client = _TaggedTinyFish(api_key=self.api_key)
@@ -263,7 +283,7 @@ class TinyFishToolSpec(BaseToolSpec):
         recency_minutes: Optional[int] = None,
         domain_type: Optional[Literal["web", "news", "research_paper"]] = None,
         page: Optional[int] = None,
-        fetch: bool = False,
+        fetch_page_content: bool = False,
     ) -> List[Document]:
         """
         Search the web with TinyFish: ranked results with title, URL and snippet.
@@ -277,7 +297,7 @@ class TinyFishToolSpec(BaseToolSpec):
             recency_minutes: Only results from the last N minutes.
             domain_type: "web" (default), "news" or "research_paper".
             page: Result page from 0, up to 10 results each.
-            fetch: Also return each result's page text.
+            fetch_page_content: Add each page's text; slower, larger.
 
         """
         kwargs = self._search_kwargs(
@@ -289,13 +309,13 @@ class TinyFishToolSpec(BaseToolSpec):
             domain_type,
             page,
         )
-        if fetch:
+        if fetch_page_content:
             pages = self.client._get(
                 self.client.product_url("search"),
                 params=_search_params(query, kwargs),
                 cast_to=_SearchResponseWithPages,
             )
-            return _search_documents(pages)
+            return _search_documents(pages, self.max_page_chars)
         response = self.client.search.query(query, **kwargs)
         return _search_documents(response)
 
@@ -309,7 +329,7 @@ class TinyFishToolSpec(BaseToolSpec):
         recency_minutes: Optional[int] = None,
         domain_type: Optional[Literal["web", "news", "research_paper"]] = None,
         page: Optional[int] = None,
-        fetch: bool = False,
+        fetch_page_content: bool = False,
     ) -> List[Document]:
         """Async version of tinyfish_search."""
         kwargs = self._search_kwargs(
@@ -321,13 +341,13 @@ class TinyFishToolSpec(BaseToolSpec):
             domain_type,
             page,
         )
-        if fetch:
+        if fetch_page_content:
             pages = await self.async_client._get(
                 self.async_client.product_url("search"),
                 params=_search_params(query, kwargs),
                 cast_to=_SearchResponseWithPages,
             )
-            return _search_documents(pages)
+            return _search_documents(pages, self.max_page_chars)
         response = await self.async_client.search.query(query, **kwargs)
         return _search_documents(response)
 

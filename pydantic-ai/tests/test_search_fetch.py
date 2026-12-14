@@ -1,4 +1,4 @@
-"""tinyfish_search(fetch=True): page text in the same call.
+"""tinyfish_search(fetch_page_content=True): page text in the same call.
 
 The real SDK client runs with a mocked HTTP transport, so these tests check the
 query string that goes out and that `fetch` / `fetch_error` survive parsing.
@@ -9,6 +9,8 @@ from __future__ import annotations
 
 import asyncio
 import json
+import subprocess
+import sys
 from pathlib import Path
 from typing import Any, Callable
 
@@ -63,7 +65,7 @@ class Wire:
 
 def test_fetch_sends_param_and_returns_page() -> None:
     wire = Wire(_ok(FIXTURE), include_domains=["iana.org"])
-    results = asyncio.run(wire.search("example domain iana", fetch=True))
+    results = asyncio.run(wire.search("example domain iana", fetch_page_content=True))
 
     (request,) = wire.requests
     assert request.url.host == "api.search.tinyfish.ai"
@@ -84,7 +86,7 @@ def test_fetch_sends_param_and_returns_page() -> None:
 
 def test_page_text_is_cut_to_max_page_chars() -> None:
     wire = Wire(_ok(FIXTURE), max_page_chars=20)
-    results = asyncio.run(wire.search("q", fetch=True))
+    results = asyncio.run(wire.search("q", fetch_page_content=True))
 
     page = FIXTURE["results"][0]["fetch"]
     assert results[0]["fetch"]["text"] == page["text"][:20] + "\n\n[truncated]"
@@ -108,14 +110,14 @@ def test_without_fetch_request_and_results_are_unchanged() -> None:
 def test_fetch_checks_params_like_search_query() -> None:
     wire = Wire(_ok(FIXTURE))
     with pytest.raises(ModelRetry, match="page must be between 0 and 10"):
-        asyncio.run(wire.search("q", page=11, fetch=True))
+        asyncio.run(wire.search("q", page=11, fetch_page_content=True))
     assert wire.requests == []
 
 
 def test_fetch_api_error_becomes_model_retry() -> None:
     wire = Wire(lambda request: httpx.Response(400, json={"error": "bad fetch"}))
     with pytest.raises(ModelRetry, match="TinyFish request failed"):
-        asyncio.run(wire.search("q", fetch=True))
+        asyncio.run(wire.search("q", fetch_page_content=True))
 
 
 def test_fetch_keeps_sdk_retries() -> None:
@@ -123,7 +125,7 @@ def test_fetch_keeps_sdk_retries() -> None:
         [httpx.Response(503, json={"error": "busy"}), httpx.Response(200, json=FIXTURE)]
     )
     wire = Wire(lambda request: next(responses))
-    results = asyncio.run(wire.search("q", fetch=True))
+    results = asyncio.run(wire.search("q", fetch_page_content=True))
 
     assert len(wire.requests) == 2
     assert results[0]["fetch"]["title"] == "Example Domains"
@@ -136,8 +138,29 @@ def test_fetch_in_the_tool_definition() -> None:
     assert params is not None
     search = next(t for t in params.function_tools if t.name == "tinyfish_search")
     assert len(search.description or "") <= 1024
-    fetch = search.parameters_json_schema["properties"]["fetch"]
+    assert "fetch" not in search.parameters_json_schema["properties"]
+    fetch = search.parameters_json_schema["properties"]["fetch_page_content"]
     assert fetch["type"] == "boolean"
     assert fetch["default"] is False
     assert len(fetch.get("description", "")) <= 1024
     assert search.parameters_json_schema["required"] == ["query"]
+
+
+def test_private_sdk_names_used_for_page_content_exist() -> None:
+    # Search with page content relies on these SDK internals (imported only on
+    # that path); CI runs against the newest tinyfish release, so a rename fails
+    # here first.
+    from tinyfish.search import _build_search_params
+
+    client = TinyFish(api_key="k")._clients[0]
+    assert callable(_build_search_params)
+    assert callable(client._get)
+    assert client.product_url("search") == "https://api.search.tinyfish.ai/"
+
+
+def test_package_imports_without_the_private_sdk_name() -> None:
+    code = (
+        "import tinyfish.search as s; del s._build_search_params; "
+        "import pydantic_ai_tinyfish"
+    )
+    subprocess.run([sys.executable, "-c", code], check=True)

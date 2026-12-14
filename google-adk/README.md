@@ -36,7 +36,7 @@ export GOOGLE_API_KEY="your-gemini-key"
 | `tinyfish_queue_run` | Start an automation asynchronously. Returns a `run_id`. |
 | `tinyfish_get_run` | Check status and get results of a run by `run_id`. |
 | `tinyfish_list_runs` | List recent automation runs, optionally filtered by status. |
-| `tinyfish_search` | Search the web and return structured results. With `fetch=True`, each result also carries its page text in `fetch`, or `fetch_error` when the page could not be read. |
+| `tinyfish_search` | Search the web and return structured results. With `fetch_page_content=True`, each result also carries its page text in `fetch` (text cut to 20,000 characters, or to `TINYFISH_MAX_PAGE_CHARS`), or `fetch_error` when the page could not be read. |
 | `tinyfish_fetch` | Fetch clean content from one or more URLs. |
 | `tinyfish_create_browser_session` | Create a remote browser session and return connection URLs. |
 

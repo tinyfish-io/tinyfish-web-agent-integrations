@@ -26,7 +26,6 @@ from tinyfish import (
     UnprocessableEntityError,
 )
 from tinyfish import APIStatusError as _APIStatusError
-from tinyfish.search import _build_search_params
 from tinyfish.search.types import SearchQueryResponse, SearchResult
 from typing_extensions import NotRequired, TypedDict
 
@@ -67,11 +66,11 @@ class TinyFishSearchResult(TypedDict):
     date: str | None
     """The publication date, when known."""
     fetch: NotRequired[dict[str, Any] | None]
-    """With `fetch=True`: the page as the API returns it (`text`, `title`,
+    """With `fetch_page_content=True`: the page as the API returns it (`text`, `title`,
     `final_url`, and `description`, `author`, `published_date`, `language` when
     known), with `text` cut to `max_page_chars`."""
     fetch_error: NotRequired[Any]
-    """With `fetch=True`: why the page could not be read."""
+    """With `fetch_page_content=True`: why the page could not be read."""
 
 
 class TinyFishPage(TypedDict):
@@ -299,7 +298,7 @@ class TinyFish(AbstractCapability[AgentDepsT]):
             recency_minutes: int | None = None,
             domain_type: Literal["web", "news", "research_paper"] | None = None,
             page: int | None = None,
-            fetch: bool = False,
+            fetch_page_content: bool = False,
         ) -> list[TinyFishSearchResult]:
             """Search the web with TinyFish and get ranked results.
 
@@ -310,7 +309,8 @@ class TinyFish(AbstractCapability[AgentDepsT]):
                 recency_minutes: Only results published in the last N minutes.
                 domain_type: "web" (default), "news" or "research_paper".
                 page: Result page, starting at 0; up to 10 results per page.
-                fetch: Also return each result's page text, saving a fetch call.
+                fetch_page_content: Also return each result's page text. Slower
+                    and much larger output; use it only when snippets are not enough.
             """
             kwargs: dict[str, Any] = {
                 "location": location,
@@ -324,7 +324,11 @@ class TinyFish(AbstractCapability[AgentDepsT]):
             given = {k: v for k, v in kwargs.items() if v is not None}
             response: SearchQueryResponse
             try:
-                if fetch:
+                if fetch_page_content:
+                    # Imported here so that a rename in the SDK can only break
+                    # page content, never importing this package.
+                    from tinyfish.search import _build_search_params
+
                     params = _build_search_params(query=query, **given)
                     params["fetch"] = _FETCH_DEFAULTS
                     response = await client._get(

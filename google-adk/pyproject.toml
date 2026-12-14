@@ -1,6 +1,6 @@
 [project]
 name = "tinyfish-adk"
-version = "0.1.3"
+version = "0.1.5"
 description = "TinyFish tools for Google Agent Development Kit (ADK): web search (TinySearch), page fetching (TinyFetch) and a web agent that acts on sites (TinyAgent)"
 readme = "README.md"
 license = { text = "MIT" }

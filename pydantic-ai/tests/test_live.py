@@ -56,6 +56,6 @@ async def test_live_search_with_page_text() -> None:
         .tools["tinyfish_search"]
         .function
     )
-    results = await search("IANA example domains", fetch=True)
+    results = await search("IANA example domains", fetch_page_content=True)
     assert results
     assert all("fetch" in r or "fetch_error" in r for r in results)
