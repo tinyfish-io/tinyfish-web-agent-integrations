@@ -6,9 +6,10 @@ description: "Build a table of many entities found on the web with TinyFish Data
 # TinyFish Datasets
 
 A dataset is a table filled from the web: TinyFish designs the columns from a prompt, then finds and
-fills one row per entity. **Filling takes minutes and costs $0.10 per complete row added**, billed to
-the TinyFish wallet; incomplete, skipped and failed rows are free. An account can have up to 3 runs
-going at once.
+fills one row per entity. **Filling takes minutes and is billed per complete row added** to the
+TinyFish wallet; incomplete, skipped and failed rows are free. A standard rate is $0.10/complete row;
+use `get_wallet` for the account's effective rate. Concurrency depends on the account; a refusal
+states its limit and retry timing.
 
 {{host-tools}}
 
@@ -22,7 +23,8 @@ going at once.
 | Data behind a login | Not a dataset — rows come from the public web. Offer an authenticated run instead; {{authenticated-pointer}} |
 | To know when something changes | `tinyfish-monitor` |
 
-**Before creating one, tell the user the row count and what it can cost.** 100 rows is up to $10.
+**Before creating one, tell the user the row count and what it can cost at their effective rate.**
+For example, 100 completed rows at $0.10/row is $10.
 
 ## Creating one
 

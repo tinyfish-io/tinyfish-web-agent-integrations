@@ -10,7 +10,8 @@ the page, clicks, types, scrolls, waits for dynamic content, and returns a resul
 
 ## Before you start: is automation the right tool?
 
-Automation costs **$0.016 per step**. Search and fetch are free.
+Automation is metered per step; **$0.016/step is a standard rate, not an account quote**.
+Use `get_wallet` for the account's effective rates when estimating a paid task.
 
 | If you need to... | Use |
 |---|---|
