@@ -148,6 +148,38 @@ describe("tinyfish-search page content", () => {
     expect(() => createTinyFishSearchTool({ fetchPageContent: value as Record<string, unknown> })).toThrow(TypeError);
   });
 
+  it.each([
+    ["a Date", () => new Date(0)],
+    ["a Map", () => new Map([["format", "html"]])],
+    ["a class instance", () => new (class Config { format = "html"; })()],
+    ["an object whose toJSON returns an array", () => ({ toJSON: () => [] })],
+  ])("refuses %s as the fetch configuration when the tool is built", (_label, make) => {
+    expect(() => createTinyFishSearchTool({ fetchPageContent: make() as unknown as Record<string, unknown> })).toThrow(
+      TypeError,
+    );
+  });
+
+  it("accepts a plain object, including one without a prototype", () => {
+    expect(encodeFetchConfig({ format: "html" })).toBe('{"format":"html"}');
+    expect(encodeFetchConfig(Object.assign(Object.create(null), { format: "html" }))).toBe('{"format":"html"}');
+  });
+
+  it("does not split an emoji when it caps page text", async () => {
+    const { fetch } = fakeFetch(200, { query: "q", results: [{ url: "https://a.dev", fetch: { text: "😀X" } }] });
+    const out = await run(createTinyFishSearchTool({ apiKey: "k", fetch, maxContentLength: 1 }), {
+      query: "q",
+      fetchPageContent: true,
+    });
+    expect(out.results[0].fetch).toEqual({ text: "", truncated: true });
+
+    const two = fakeFetch(200, { query: "q", results: [{ url: "https://a.dev", fetch: { text: "😀X" } }] });
+    const kept = await run(createTinyFishSearchTool({ apiKey: "k", fetch: two.fetch, maxContentLength: 2 }), {
+      query: "q",
+      fetchPageContent: true,
+    });
+    expect(kept.results[0].fetch).toEqual({ text: "😀", truncated: true });
+  });
+
   it("refuses a fetch configuration that cannot be JSON-encoded", () => {
     const circular: Record<string, unknown> = {};
     circular.self = circular;

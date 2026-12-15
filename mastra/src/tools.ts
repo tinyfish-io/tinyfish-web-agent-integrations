@@ -81,7 +81,14 @@ export const MAX_FETCH_CONFIG_LENGTH = 256;
 export function encodeFetchConfig(value: boolean | TinyFishSearchFetchConfig): string | undefined {
   if (value === false) return undefined;
   if (value === true) return "{}";
-  if (value === null || typeof value !== "object" || Array.isArray(value)) {
+  // Only a plain object literal: a Date, Map, class instance or anything with toJSON would encode
+  // as something other than the object it looks like (a string, {}, an array)
+  const proto = value === null || typeof value !== "object" ? undefined : Object.getPrototypeOf(value);
+  if (
+    proto === undefined ||
+    (proto !== Object.prototype && proto !== null) ||
+    typeof (value as { toJSON?: unknown }).toJSON === "function"
+  ) {
     throw new TypeError("fetchPageContent must be true, false or a plain object");
   }
   let encoded: string;
@@ -89,6 +96,9 @@ export function encodeFetchConfig(value: boolean | TinyFishSearchFetchConfig): s
     encoded = JSON.stringify(value);
   } catch (error) {
     throw new TypeError(`fetchPageContent could not be JSON-encoded: ${String(error)}`);
+  }
+  if (typeof encoded !== "string" || !encoded.startsWith("{")) {
+    throw new TypeError("fetchPageContent must JSON-encode to an object");
   }
   if (encoded.length > MAX_FETCH_CONFIG_LENGTH) {
     throw new RangeError(
@@ -197,7 +207,10 @@ function limit(text: unknown, maxContentLength: number | null): { text: unknown;
   if (maxContentLength === null || text == null) return { text };
   const raw = typeof text === "string" ? text : JSON.stringify(text);
   if (raw.length <= maxContentLength) return { text };
-  return { text: raw.slice(0, maxContentLength), truncated: true };
+  // Do not cut between the two halves of a surrogate pair (an emoji, say).
+  const code = raw.charCodeAt(maxContentLength - 1);
+  const end = code >= 0xd800 && code <= 0xdbff ? maxContentLength - 1 : maxContentLength;
+  return { text: raw.slice(0, end), truncated: true };
 }
 
 export function createTinyFishSearchTool(options: TinyFishSearchToolOptions = {}) {

@@ -171,6 +171,30 @@ describe("tinyfishSearch page content", () => {
     );
   });
 
+  it.each([
+    ["a Date", () => new Date(0)],
+    ["a Map", () => new Map([["format", "html"]])],
+    [
+      "a class instance",
+      () =>
+        new (class Config {
+          format = "html";
+        })(),
+    ],
+    ["an object whose toJSON returns an array", () => ({ toJSON: () => [] })],
+  ])("refuses %s as the fetch configuration when the tool is built", (_label, make) => {
+    expect(() =>
+      tinyfishSearch({ fetchPageContent: make() as unknown as Record<string, unknown> }),
+    ).toThrow(TypeError);
+  });
+
+  it("accepts a plain object, including one without a prototype", () => {
+    expect(encodeFetchConfig({ format: "html" })).toBe('{"format":"html"}');
+    expect(encodeFetchConfig(Object.assign(Object.create(null), { format: "html" }))).toBe(
+      '{"format":"html"}',
+    );
+  });
+
   it("refuses a fetch configuration that cannot be JSON-encoded", () => {
     const circular: Record<string, unknown> = {};
     circular.self = circular;

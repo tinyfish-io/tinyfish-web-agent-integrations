@@ -83,7 +83,15 @@ export const encodeFetchConfig = (
 ): string | undefined => {
   if (value === false) return undefined;
   if (value === true) return "{}";
-  if (value === null || typeof value !== "object" || Array.isArray(value)) {
+  // Only a plain object literal: a Date, Map, class instance or anything with toJSON would encode
+  // as something other than the object it looks like (a string, {}, an array)
+  const proto =
+    value === null || typeof value !== "object" ? undefined : Object.getPrototypeOf(value);
+  if (
+    proto === undefined ||
+    (proto !== Object.prototype && proto !== null) ||
+    typeof (value as { toJSON?: unknown }).toJSON === "function"
+  ) {
     throw new TypeError("fetchPageContent must be true, false or a plain object");
   }
   let encoded: string;
@@ -91,6 +99,9 @@ export const encodeFetchConfig = (
     encoded = JSON.stringify(value);
   } catch (error) {
     throw new TypeError(`fetchPageContent could not be JSON-encoded: ${String(error)}`);
+  }
+  if (typeof encoded !== "string" || !encoded.startsWith("{")) {
+    throw new TypeError("fetchPageContent must JSON-encode to an object");
   }
   if (encoded.length > MAX_FETCH_CONFIG_LENGTH) {
     throw new RangeError(
