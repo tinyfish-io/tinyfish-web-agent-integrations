@@ -4,6 +4,20 @@ import { z } from "zod";
 import { AGENT_URL, FETCH_URL, SEARCH_URL, TinyFishApiError, createClient } from "./client.js";
 import type { TinyFishClientOptions } from "./client.js";
 
+/** True for an absolute http(s) URL with a host. */
+function isHttpUrl(value: string): boolean {
+  try {
+    const { protocol, hostname } = new URL(value);
+    return (protocol === "http:" || protocol === "https:") && hostname !== "";
+  } catch {
+    return false;
+  }
+}
+
+// Not z.string().url(): that emits `format: "uri"`, which some providers' function declarations
+// reject (Gemini among them), and it also accepts file: and javascript: URLs.
+const httpUrl = z.string().refine(isHttpUrl, "Must be a full http:// or https:// URL");
+
 const searchInput = z.object({
   query: z.string().min(1).max(2000).describe("The search query."),
   domainType: z
@@ -50,7 +64,7 @@ const searchResult = z
   .passthrough();
 
 const fetchInput = z.object({
-  urls: z.array(z.string().url()).min(1).max(10).describe("Up to 10 http(s) URLs to read."),
+  urls: z.array(httpUrl).min(1).max(10).describe("Up to 10 http(s) URLs to read."),
   format: z.enum(["markdown", "html", "json"]).optional().describe('"markdown" (default), "html" or "json".'),
   links: z.boolean().optional().describe("Also return the links found on each page."),
 });
@@ -65,7 +79,7 @@ const fetchPage = z.object({
 });
 
 const agentInput = z.object({
-  url: z.string().url().describe("The website the agent starts on."),
+  url: httpUrl.describe("The website the agent starts on, a full http:// or https:// URL."),
   goal: z
     .string()
     .min(1)
