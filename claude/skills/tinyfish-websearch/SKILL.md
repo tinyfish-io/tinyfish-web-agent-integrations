@@ -41,6 +41,17 @@ Never ask for an API key in chat. On a wallet-balance or rate-limit error, say s
 **Never silently fall back to a generic web search tool.** A degraded answer that looks like a
 TinyFish answer is worse than a clear error.
 
+## Rate limits and parallel work
+
+Honor `retry_after_seconds` or the reset time returned by the server. Pause the affected work;
+do not immediately resend the same query or create more workers to bypass the limit. If there is
+no timing, report the limit instead of guessing a retry loop. After the wait, retry the affected
+read at most once; if it is limited again, stop and explain the recovery options the server gives.
+Wallet or access refusals need their stated recovery, not automatic retries.
+
+When delegating search passes, give every child this retry rule. If any child hits a limit, stop
+launching new passes and coordinate retries in the parent rather than letting children retry at once.
+
 ## Dates first
 
 If the question involves time — "last week", "recent", "this quarter", "past 6 months" — compute the
