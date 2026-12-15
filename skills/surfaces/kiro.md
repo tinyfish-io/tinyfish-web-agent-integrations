@@ -122,3 +122,6 @@ missing from Kiro's **Mcp Approved Env Vars** setting, or revoked; tell the user
 restart Kiro. Never ask for an API key in chat. On a wallet-balance or rate-limit error, say so plainly.
 
 <!-- slot: host-tools -->
+
+<!-- slot: research-start-tool -->
+run_deep_research_async
