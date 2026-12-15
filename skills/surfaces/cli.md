@@ -167,3 +167,6 @@ TINYFISH_API_KEY=sk-tinyfish-...`. Keys come from https://agent.tinyfish.ai/api-
 the key in chat. On a wallet-balance or rate-limit error, say so plainly.
 
 <!-- slot: host-tools -->
+
+<!-- slot: research-start-tool -->
+run_deep_research_async

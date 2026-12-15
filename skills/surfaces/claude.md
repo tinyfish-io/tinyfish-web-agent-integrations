@@ -128,3 +128,6 @@ On an auth error, tell the user to run `/tinyfish:doctor`. Never ask for an API 
 wallet-balance or rate-limit error, say so plainly.
 
 <!-- slot: host-tools -->
+
+<!-- slot: research-start-tool -->
+run_deep_research_async
