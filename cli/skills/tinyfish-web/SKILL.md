@@ -20,8 +20,11 @@ is mostly about not paying for the second when the first would do.
 | Click, type, submit, navigate a flow, or extract data that only appears after interaction | `run_web_automation` | $0.016/step | `tinyfish-automation` |
 | Do the above on a site the user is logged into | `run_web_automation` + `use_profile` / `use_vault` | $0.016/step | `tinyfish-authenticated` |
 | Drive a browser from Playwright, Puppeteer, or Selenium code | `create_browser_session` | $0.002/min | `tinyfish-browser` |
-| Watch a page or a topic over time and catch changes | `create_monitor` | $0.005/check | `tinyfish-monitor` |
+| Watch a page or a topic over time and catch changes | `create_monitor` | $0.005/check + underlying Search/Fetch | `tinyfish-monitor` |
 | Build a table of many entities with the same fields, each found on the web | `create_dataset` | $0.10/complete row | `tinyfish-datasets` |
+
+The numeric rates above are standard examples; use `get_wallet` for the account's effective rates
+before estimating a paid task. Search/Fetch allowances and organization billing can differ.
 
 **Balance, pricing, or usage questions** go to `get_wallet` (balance and rates), `get_search_usage`, or
 `list_fetch_usage` (history). They're read-only, and not a way to check whether TinyFish is connected.
