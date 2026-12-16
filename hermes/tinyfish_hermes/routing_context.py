@@ -10,12 +10,18 @@ from .config import browser_cloud_provider, load_config, routing_context_enabled
 from .provider import API_KEY_URL, _api_key
 
 ROUTING_CONTEXT_MARKER = '<tinyfish-routing-context version="2">'
-ROUTING_GUIDANCE = f"""{ROUTING_CONTEXT_MARKER}
+
+
+def _routing_guidance(server_name: str = "tinyfish") -> str:
+    return f"""{ROUTING_CONTEXT_MARKER}
 TinyFish tool-routing guidance:
 - For ordinary web discovery or reading a page, use Hermes `web_search` or `web_extract`; the `tinyfish` provider serves both directly over the TinyFish REST APIs.
-- When the request needs TinyFish-specific controls the generic schemas cannot express—domain/date/language/location/purpose/pagination filters, output formats, link or image extraction, cache TTL, or per-URL timeouts—use the native `search` or `fetch_content` tool registered by the `tinyfish` MCP server, commonly exposed as `mcp__tinyfish__search` and `mcp__tinyfish__fetch_content`.
+- When the request needs TinyFish-specific controls the generic schemas cannot express—domain/date/language/location/purpose/pagination filters, output formats, link or image extraction, cache TTL, or per-URL timeouts—use the native `search` or `fetch_content` tool registered by the `{server_name}` MCP server, commonly exposed as `mcp__{server_name}__search` and `mcp__{server_name}__fetch_content`.
 - For monitors, deep research and datasets, use the plugin's `tinyfish_*` tools, not the MCP server's copies.
 - Infer the choice from the user's plain language. Do not ask them to choose MCP versus the provider, and do not persist per-request controls as configuration. If a required native tool is unavailable, use the generic provider only when it can preserve the requested constraints; otherwise explain which control is unavailable rather than silently dropping it."""
+
+
+ROUTING_GUIDANCE = _routing_guidance()
 
 
 SETUP_CONTEXT_MARKER = '<tinyfish-setup-context version="1">'
@@ -30,20 +36,41 @@ def tinyfish_backend_configured(config: dict[str, Any]) -> bool:
     return routed or browser_cloud_provider(config) == "tinyfish"
 
 
-def tinyfish_mcp_configured(config: dict[str, Any]) -> bool:
-    servers = config.get("mcp_servers") or {}
-    if not isinstance(servers, dict):
+def _is_tinyfish_mcp_url(url: object) -> bool:
+    if not isinstance(url, str):
         return False
-    tinyfish = servers.get("tinyfish") or {}
-    if not isinstance(tinyfish, dict):
+    try:
+        parsed = urlparse(url.strip())
+    except ValueError:
         return False
-    # Any auth mode counts: the first-party MCP entry uses an API-key header, not OAuth.
-    parsed = urlparse(str(tinyfish.get("url") or ""))
     return (
         parsed.scheme == "https"
         and (parsed.hostname or "").lower() == "agent.tinyfish.ai"
         and parsed.path.rstrip("/") == "/mcp"
     )
+
+
+def tinyfish_mcp_server_name(config: Mapping[str, Any]) -> str | None:
+    """Return the configured ``mcp_servers`` key pointing at TinyFish MCP, if any."""
+
+    if not isinstance(config, Mapping):
+        return None
+    servers = config.get("mcp_servers")
+    if not isinstance(servers, Mapping):
+        return None
+    for name, entry in servers.items():
+        if not isinstance(name, str) or not name.strip():
+            continue
+        if not isinstance(entry, Mapping):
+            continue
+        # Any auth mode counts: the first-party MCP entry uses an API-key header, not OAuth.
+        if _is_tinyfish_mcp_url(entry.get("url")):
+            return name
+    return None
+
+
+def tinyfish_mcp_configured(config: Mapping[str, Any]) -> bool:
+    return tinyfish_mcp_server_name(config) is not None
 
 
 def _contains_marker(value: object, marker: str) -> bool:
@@ -88,8 +115,9 @@ def routing_context_hook(**kwargs: Any) -> dict[str, str] | None:
         if routing_guidance_present(history, SETUP_CONTEXT_MARKER):
             return None
         return {"context": SETUP_GUIDANCE}
-    if not tinyfish_mcp_configured(config):
+    server_name = tinyfish_mcp_server_name(config)
+    if server_name is None:
         return None
     if routing_guidance_present(history):
         return None
-    return {"context": ROUTING_GUIDANCE}
+    return {"context": _routing_guidance(server_name)}

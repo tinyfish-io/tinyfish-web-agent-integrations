@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from types import MappingProxyType
 from typing import Any
 
 import pytest
@@ -13,9 +14,9 @@ def _api_key(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(routing, "_api_key", lambda: "tf_test")
 
 
-def _mcp_config(**tinyfish: Any) -> dict[str, Any]:
+def _mcp_config(server_name: str = "tinyfish", **tinyfish: Any) -> dict[str, Any]:
     section = {"url": "https://agent.tinyfish.ai/mcp", **tinyfish}
-    return {"mcp_servers": {"tinyfish": section}}
+    return {"mcp_servers": {server_name: section}}
 
 
 def test_routing_context_injected_when_tinyfish_mcp_configured(
@@ -31,10 +32,131 @@ def test_routing_context_injected_when_tinyfish_mcp_configured(
     assert routing.ROUTING_CONTEXT_MARKER in result["context"]
     assert "`web_search` or `web_extract`" in result["context"]
     assert "`search` or `fetch_content`" in result["context"]
+    assert "`mcp__tinyfish__search`" in result["context"]
+    assert "`mcp__tinyfish__fetch_content`" in result["context"]
     assert "plain language" in result["context"]
     assert "silently dropping" in result["context"]
     assert 'version="2"' in result["context"]
     assert "use the plugin's `tinyfish_*` tools" in result["context"]
+
+
+def test_routing_context_uses_custom_mcp_server_name(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(
+        routing,
+        "load_config",
+        lambda: {
+            "mcp_servers": {
+                "other": {"url": "https://example.com/mcp"},
+                "tinyfish_mcp": {"url": "https://agent.tinyfish.ai/mcp"},
+            }
+        },
+    )
+
+    result = routing.routing_context_hook(
+        user_message="ordinary search", conversation_history=[]
+    )
+
+    assert result is not None
+    assert routing.ROUTING_CONTEXT_MARKER in result["context"]
+    assert "`tinyfish_mcp` MCP server" in result["context"]
+    assert "`mcp__tinyfish_mcp__search`" in result["context"]
+    assert "`mcp__tinyfish_mcp__fetch_content`" in result["context"]
+    assert "mcp__tinyfish__" not in result["context"]
+
+    # Duplicate suppression must still apply to dynamically generated guidance.
+    assert (
+        routing.routing_context_hook(
+            conversation_history=[{"role": "user", "content": result["context"]}]
+        )
+        is None
+    )
+
+
+@pytest.mark.parametrize(
+    ("config", "expected"),
+    [
+        (_mcp_config(), "tinyfish"),
+        (_mcp_config("tinyfish_mcp"), "tinyfish_mcp"),
+        (
+            {
+                "mcp_servers": {
+                    "broken": "not-a-mapping",
+                    "bad_url": {"url": "https://[::1"},
+                    "tinyfish_mcp": {"url": "https://agent.tinyfish.ai/mcp"},
+                }
+            },
+            "tinyfish_mcp",
+        ),
+        (
+            MappingProxyType(
+                {
+                    "mcp_servers": MappingProxyType(
+                        {
+                            "unrelated": MappingProxyType(
+                                {"url": "https://mcp.example.com/mcp"}
+                            ),
+                            "tinyfish_mcp": MappingProxyType(
+                                {"url": "https://AGENT.TINYFISH.AI/mcp/"}
+                            ),
+                        }
+                    )
+                }
+            ),
+            "tinyfish_mcp",
+        ),
+    ],
+    ids=[
+        "default-name",
+        "custom-alias",
+        "skips-malformed-preceding-entries",
+        "mapping-with-unrelated-entry",
+    ],
+)
+def test_tinyfish_mcp_server_name_detects_configured_key(
+    config: Any, expected: str
+) -> None:
+    assert routing.tinyfish_mcp_server_name(config) == expected
+    assert routing.tinyfish_mcp_configured(config) is True
+
+
+@pytest.mark.parametrize(
+    "config",
+    [
+        None,
+        {},
+        {"mcp_servers": None},
+        {"mcp_servers": ["tinyfish"]},
+        {"mcp_servers": {"tinyfish_mcp": None}},
+        {"mcp_servers": {"tinyfish_mcp": "https://agent.tinyfish.ai/mcp"}},
+        {"mcp_servers": {"tinyfish_mcp": {"url": 123}}},
+        {"mcp_servers": {"tinyfish_mcp": {"url": "https://[::1"}}},
+        {"mcp_servers": {"": {"url": "https://agent.tinyfish.ai/mcp"}}},
+        {"mcp_servers": {"other": {"url": "https://mcp.example.com/mcp"}}},
+        {"mcp_servers": {"tinyfish_mcp": {"url": "http://agent.tinyfish.ai/mcp"}}},
+        {"mcp_servers": {"local": {"command": "npx", "args": ["-y", "server"]}}},
+    ],
+    ids=[
+        "none-config",
+        "empty-config",
+        "none-servers",
+        "list-servers",
+        "none-entry",
+        "string-entry",
+        "non-string-url",
+        "malformed-ipv6-url",
+        "empty-server-name",
+        "unrelated-url",
+        "custom-alias-http-rejected",
+        "stdio-server",
+    ],
+)
+def test_tinyfish_mcp_server_name_handles_unconfigured_and_malformed_configs(
+    config: Any,
+) -> None:
+    assert routing.tinyfish_mcp_server_name(config) is None
+    assert routing.tinyfish_mcp_configured(config) is False
 
 
 @pytest.mark.parametrize(
