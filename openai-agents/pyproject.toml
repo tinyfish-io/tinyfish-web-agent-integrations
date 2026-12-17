@@ -1,0 +1,51 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "openai-agents-tinyfish"
+version = "0.1.0"
+description = "OpenAI Agents SDK tools for TinyFish: web search (TinySearch) and page fetching (TinyFetch)"
+readme = "README.md"
+license = { text = "MIT" }
+requires-python = ">=3.10"
+authors = [{ name = "TinyFish", email = "support@tinyfish.io" }]
+keywords = ["openai-agents", "openai-agents-sdk", "tinyfish", "web-search", "search-api", "web-fetch", "ai-agents"]
+classifiers = [
+    "Development Status :: 4 - Beta",
+    "Intended Audience :: Developers",
+    "License :: OSI Approved :: MIT License",
+    "Programming Language :: Python :: 3",
+    "Topic :: Scientific/Engineering :: Artificial Intelligence",
+]
+dependencies = [
+    "openai-agents>=0.2.0",
+    "tinyfish>=0.5.0",
+]
+
+[project.urls]
+Homepage = "https://tinyfish.ai"
+Documentation = "https://docs.tinyfish.ai"
+Repository = "https://github.com/tinyfish-io/tinyfish-web-agent-integrations"
+
+[tool.hatch.build.targets.wheel]
+packages = ["openai_agents_tinyfish"]
+
+[tool.ruff]
+target-version = "py310"
+line-length = 88
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "T201", "W"]
+
+[tool.mypy]
+python_version = "3.12"
+warn_unused_configs = true
+ignore_missing_imports = true
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "--strict-markers --strict-config"
+markers = ["live: calls the real TinyFish API; needs TINYFISH_LIVE_KEY"]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
