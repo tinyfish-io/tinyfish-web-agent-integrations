@@ -31,6 +31,7 @@ Choose your platform below, or follow the [API quick start](https://docs.tinyfis
 | [Vercel AI SDK](./ai-sdk) | `@tiny-fish/ai-sdk`: `tinyfishSearch` and `tinyfishFetch` tools for `generateText`, `streamText`, and agents on AI SDK 5, 6, and 7. |
 | [Pydantic AI](./pydantic-ai) | `pydantic-ai-tinyfish`: a `TinyFish` capability with Search, Fetch, and Web Agent tools and instructions; works in agent specs. |
 | [LlamaIndex](./llama-index) | `llama-index-tools-tinyfish`: `TinyFishToolSpec` with Search, Fetch, and Web Agent tools, sync and async. |
+| [GPT Researcher](./gpt-researcher) | `gpt-researcher-tinyfish`: `tinyfish` and `tinyfish_fetch` retrievers for GPT Researcher deep research runs, installed as a plugin with no change to GPT Researcher. |
 
 ### Backend platforms
 
