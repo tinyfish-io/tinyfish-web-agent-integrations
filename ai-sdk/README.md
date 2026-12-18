@@ -70,7 +70,7 @@ tinyfishSearch({ domainType: "research_paper", excludeDomains: ["pinterest.com"]
 
 ### Page content in search results
 
-By default, search returns snippets and the model calls `tinyfishFetch` to read the pages it picks. To get every result's page text in the same call, set `fetchPageContent`:
+Page content is optional and off by default: search returns snippets, and the model calls `tinyfishFetch` to read the pages it picks. To also return each result's page text with the search results, set `fetchPageContent`:
 
 ```ts
 tinyfishSearch({ fetchPageContent: true, maxResults: 5 });
