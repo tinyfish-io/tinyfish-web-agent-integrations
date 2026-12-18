@@ -22,6 +22,12 @@ export TINYFISH_API_KEY=your-key
 
 ## Agent: search, then read
 
+The agent below uses an OpenAI model, so also set `OPENAI_API_KEY`:
+
+```bash
+export OPENAI_API_KEY=your-openai-key
+```
+
 ```python
 from haystack.components.agents import Agent
 from haystack.components.generators.chat import OpenAIChatGenerator
@@ -84,6 +90,7 @@ Outputs: `documents` (page text as content; `url`, `final_url`, `title`, `descri
 ## Development
 
 ```bash
+cd haystack
 pip install -e . -r requirements-dev.txt
 make lint
 make test
