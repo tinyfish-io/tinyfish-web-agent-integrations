@@ -5,13 +5,15 @@
 - `TinyFishSearch` (`tinyfish_search`) searches the web, news or research papers with TinySearch and returns ranked results as markdown, with title, exact URL and snippet.
 - `TinyFishFetch` (`tinyfish_fetch`) reads up to 10 URLs with TinyFetch and returns each page's main content as markdown. Pages are rendered in a browser, so JavaScript-heavy sites work. A URL that fails is listed with a reason instead of failing the call.
 
-Both are `StructuredTool`s, so they work with `createAgent`, LangGraph's `createReactAgent`, `bindTools` and `ToolNode`. Works with `@langchain/core` 0.3.58 and later, zod 3 or 4, Node 18+.
+Both are `StructuredTool`s, so they work with `createAgent`, LangGraph's `createReactAgent`, `bindTools` and `ToolNode`. Works with `@langchain/core` 0.3.58 and later, zod 3 or 4, Node 20+.
 
 ## Install
 
 ```bash
-npm install @tiny-fish/langchain @langchain/core zod
+npm install @tiny-fish/langchain @langchain/core @langchain/langgraph @langchain/openai zod
 ```
+
+`@langchain/langgraph` and `@langchain/openai` are for the agent example below; `@langchain/openai` needs Node 22+.
 
 Create an API key at [agent.tinyfish.ai/api-keys](https://agent.tinyfish.ai/api-keys) and set it:
 
