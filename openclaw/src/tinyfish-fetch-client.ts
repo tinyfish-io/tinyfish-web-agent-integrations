@@ -149,13 +149,19 @@ export async function runTinyFishFetch(params: {
   const cacheTtl =
     typeof fetchConfig?.cacheTtlSeconds === "number" && fetchConfig.cacheTtlSeconds >= 0
       ? Math.floor(fetchConfig.cacheTtlSeconds)
-      : undefined;
+      : typeof fetchConfig?.maxAgeSeconds === "number" && fetchConfig.maxAgeSeconds >= 0
+        ? Math.floor(fetchConfig.maxAgeSeconds)
+        : undefined;
 
   const request = { apiKey, perUrlTimeoutMs, ...(params.signal ? { signal: params.signal } : {}) };
 
   const appleDataUrl = appleDocsDataUrl(params.url);
   const appleDocs = appleDataUrl
-    ? await requestTinyFishPage({ ...request, url: appleDataUrl })
+    ? await requestTinyFishPage({
+        ...request,
+        url: appleDataUrl,
+        ...(cacheTtl !== undefined ? { ttl: cacheTtl } : {}),
+      })
         .then((page) => (page.text ? renderAppleDocs(page.text) : undefined))
         .catch(() => undefined)
     : undefined;
@@ -198,7 +204,17 @@ export async function runTinyFishFetch(params: {
     );
   }
 
-  const rawText = params.extractMode === "text" ? markdownToText(markdown) : markdown;
+  const capRaw = params.cfg?.tools?.web?.fetch?.maxCharsCap;
+  const maxChars = Math.floor(
+    Math.min(
+      params.maxChars ?? DEFAULT_FETCH_MAX_CHARS,
+      typeof capRaw === "number" && capRaw > 0 ? capRaw : DEFAULT_FETCH_MAX_CHARS,
+    ),
+  );
+  const limit = params.sourceMaxChars ?? maxChars;
+  // Conversion never grows text, so nothing past the output limit can be returned anyway.
+  const rawText =
+    params.extractMode === "text" ? markdownToText(markdown.slice(0, limit)) : markdown;
   const finalUrl = normalizeFinalUrl(result.finalUrl) ?? params.url;
   const page = {
     url: params.url,
@@ -212,13 +228,6 @@ export async function runTinyFishFetch(params: {
     return { ...page, title, ...truncateText(rawText, params.sourceMaxChars) };
   }
 
-  const cap = params.cfg?.tools?.web?.fetch?.maxCharsCap;
-  const maxChars = Math.floor(
-    Math.min(
-      params.maxChars ?? DEFAULT_FETCH_MAX_CHARS,
-      typeof cap === "number" && cap > 0 ? cap : DEFAULT_FETCH_MAX_CHARS,
-    ),
-  );
   const bounded = truncateText(rawText, maxChars);
   const wrappedText = wrapExternalContent(bounded.text, {
     source: "web_fetch",

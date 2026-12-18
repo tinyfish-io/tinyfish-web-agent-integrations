@@ -230,16 +230,17 @@ export function truncateText(text: string, maxChars: number): { text: string; tr
   return { text: text.slice(0, end), truncated: true };
 }
 
+// Every scan stops at the next opener or line end, so hostile input stays linear.
 export function markdownToText(markdown: string): string {
   return markdown
-    .replace(/```[^\n]*\n([\s\S]*?)```/g, "$1")
-    .replace(/!\[([^\]]*)\]\([^)]*\)/g, "$1")
-    .replace(/\[([^\]]+)\]\([^)]*\)/g, "$1")
-    .replace(/^#{1,6}\s+/gm, "")
-    .replace(/^\s*>\s?/gm, "")
-    .replace(/(\*\*|__)(.*?)\1/g, "$2")
-    .replace(/`([^`]+)`/g, "$1")
-    .replace(/\n{3,}/g, "\n\n")
+    .replace(/^[ \t]{0,3}```[^\n]*\n?/gmu, "")
+    .replace(/!?\[([^[\]\n]*)\]\((?:[^()\n]|\([^()\n]*\))*\)/gu, "$1")
+    .replace(/^[ \t]{0,3}#{1,6}[ \t]+/gmu, "")
+    .replace(/^[ \t]{0,3}>[ \t]?/gmu, "")
+    .replace(/^[ \t]*[-*+][ \t]+/gmu, "- ")
+    .replace(/(\*\*|__)(.*?)\1/gu, "$2")
+    .replace(/`([^`]*)`/gu, "$1")
+    .replace(/\n{3,}/gu, "\n\n")
     .trim();
 }
 
@@ -301,7 +302,11 @@ export function readPositiveIntegerParam(
 const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
 
 function isIsoDate(value: string): boolean {
-  return ISO_DATE.test(value) && !Number.isNaN(Date.parse(`${value}T00:00:00Z`));
+  if (!ISO_DATE.test(value)) {
+    return false;
+  }
+  const date = new Date(`${value}T00:00:00Z`);
+  return !Number.isNaN(date.getTime()) && date.toISOString().startsWith(value);
 }
 
 export function parseIsoDateRange(params: {

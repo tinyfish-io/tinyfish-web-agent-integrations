@@ -121,6 +121,9 @@
           },
           "cacheTtlSeconds": {
             "type": "number"
+          },
+          "maxAgeSeconds": {
+            "type": "integer"
           }
         }
       },

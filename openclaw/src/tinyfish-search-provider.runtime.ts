@@ -104,14 +104,18 @@ const wrapped = (value: unknown) => (text(value) ? wrapWebContent(text(value), "
 
 function projectResults(payload: unknown, count: number) {
   const rows = asOptionalObjectRecord(payload)?.results;
-  return (Array.isArray(rows) ? rows.filter(isRecord) : []).slice(0, count).flatMap((row) => {
+  const results: Array<Record<string, unknown>> = [];
+  for (const row of Array.isArray(rows) ? rows.filter(isRecord) : []) {
+    if (results.length >= count) {
+      break;
+    }
     const url = text(row.url);
     if (!url || !isHttpUrl(url)) {
-      return [];
+      continue;
     }
     const details = paperDetails(row);
     const description = [text(row.snippet), details].filter(Boolean).join("\n");
-    return [
+    results.push(
       {
         title: wrapped(row.title || url),
         url,
@@ -119,8 +123,9 @@ function projectResults(payload: unknown, count: number) {
         published: text(row.date) || undefined,
         siteName: text(row.site_name) || resolveSiteName(url) || undefined,
       },
-    ];
-  });
+    );
+  }
+  return results;
 }
 
 async function readJsonBody(res: Response, label: string): Promise<string> {

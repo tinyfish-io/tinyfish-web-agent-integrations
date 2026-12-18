@@ -57,6 +57,9 @@
   },
   "openclaw": {
     "extensions": [
+      "./index.ts"
+    ],
+    "runtimeExtensions": [
       "./dist/index.js"
     ],
     "compat": {

@@ -12,6 +12,9 @@ export function assertTinyFishTargetAllowed(url: string, service: "fetch" | "age
       `Blocked non-HTTP(S) protocol in TinyFish ${service} URL: ${parsed.protocol}`,
     );
   }
+  if (parsed.username || parsed.password) {
+    throw new SsrFBlockedError(`Blocked TinyFish ${service} URL with embedded credentials`);
+  }
   if (isBlockedHostnameOrIp(parsed.hostname)) {
     throw new SsrFBlockedError(
       `Blocked hostname or private/internal IP in TinyFish ${service} URL: ${parsed.hostname}`,
