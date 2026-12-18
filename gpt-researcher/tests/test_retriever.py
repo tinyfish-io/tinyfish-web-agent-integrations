@@ -67,6 +67,13 @@ class FakeClient:
 
         self.search = SimpleNamespace(query=query)
         self.fetch = SimpleNamespace(get_contents=get_contents)
+        self.closed = False
+
+    def __enter__(self) -> "FakeClient":
+        return self
+
+    def __exit__(self, *args: Any) -> None:
+        self.closed = True
 
 
 @pytest.fixture(autouse=True)
@@ -86,8 +93,20 @@ def test_entry_points_resolve_through_gpt_researcher() -> None:
 
 
 def test_client_is_tagged() -> None:
-    headers = mod._TaggedTinyFish(api_key="test-key")._build_default_headers()
+    with mod._TaggedTinyFish(api_key="test-key") as client:
+        headers = client._build_default_headers()
     assert headers["X-TF-Client-Name"] == "gpt-researcher"
+
+
+@pytest.mark.parametrize("retriever", [TinyFishSearch, TinyFishSearchFetch])
+@pytest.mark.parametrize("fail_search", [False, True])
+def test_client_is_closed(
+    monkeypatch: pytest.MonkeyPatch, retriever: type, fail_search: bool
+) -> None:
+    client = FakeClient(fail_search=fail_search)
+    use(monkeypatch, client)
+    retriever("q").search()
+    assert client.closed
 
 
 def test_search_maps_results(monkeypatch: pytest.MonkeyPatch) -> None:

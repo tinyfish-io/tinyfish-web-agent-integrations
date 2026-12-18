@@ -89,11 +89,12 @@ class TinyFishSearch(BaseRetriever):
         client = self._client(timeout=60)
         if client is None:
             return []
-        try:
-            results = self._search(client, max_results)
-        except Exception as e:
-            logger.warning(f"TinyFish search failed: {e}")
-            return []
+        with client:
+            try:
+                results = self._search(client, max_results)
+            except Exception as e:
+                logger.warning(f"TinyFish search failed: {e}")
+                return []
         return [
             {"href": r.url, "title": r.title or "", "body": r.snippet or ""}
             for r in results
@@ -109,21 +110,7 @@ class TinyFishSearchFetch(TinyFishSearch):
 
     requires_scraping = False
 
-    def search(self, max_results: int = 7) -> List[Dict[str, Any]]:
-        if max_results <= 0:
-            return []
-        client = self._client(timeout=150)
-        if client is None:
-            return []
-        try:
-            results = self._search(client, min(max_results, MAX_FETCH_URLS))
-        except Exception as e:
-            logger.warning(f"TinyFish search failed: {e}")
-            return []
-        if not results:
-            return []
-
-        urls = list(dict.fromkeys(r.url for r in results))
+    def _fetch(self, client: TinyFish, urls: List[str]) -> Dict[str, str]:
         pages: Dict[str, str] = {}
         try:
             fetched = client.fetch.get_contents(urls, format="markdown")
@@ -134,6 +121,23 @@ class TinyFishSearchFetch(TinyFishSearch):
                 logger.info(f"TinyFish fetch could not read {error.url}: {error.error}")
         except Exception as e:
             logger.warning(f"TinyFish fetch failed, pages will be scraped: {e}")
+        return pages
+
+    def search(self, max_results: int = 7) -> List[Dict[str, Any]]:
+        if max_results <= 0:
+            return []
+        client = self._client(timeout=150)
+        if client is None:
+            return []
+        with client:
+            try:
+                results = self._search(client, min(max_results, MAX_FETCH_URLS))
+            except Exception as e:
+                logger.warning(f"TinyFish search failed: {e}")
+                return []
+            if not results:
+                return []
+            pages = self._fetch(client, list(dict.fromkeys(r.url for r in results)))
 
         items = []
         for r in results:

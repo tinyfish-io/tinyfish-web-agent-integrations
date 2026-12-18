@@ -42,11 +42,13 @@ asyncio.run(main())
 
 | Variable | Default | Meaning |
 |---|---|---|
-| `TINYFISH_API_KEY` | required | Your TinyFish API key. A `tinyfish_api_key` entry in GPT Researcher's `headers` takes precedence. |
+| `TINYFISH_API_KEY` | required | Your TinyFish API key. GPT Researcher builds plugin retrievers from the query and domains only, so set this variable for research runs. |
 | `TINYFISH_LOCATION` | unset | Country code for localized results, for example `US`. |
 | `TINYFISH_LANGUAGE` | unset | Language code for results, for example `en`. |
 
 Domains in `query_domains` are passed to TinyFish Search as `include_domains`. Each search returns at most 10 results.
+
+When you construct `TinyFishSearch` or `TinyFishSearchFetch` yourself, you can pass the key as `headers={"tinyfish_api_key": "..."}`, which takes precedence over `TINYFISH_API_KEY`.
 
 ## Errors
 
