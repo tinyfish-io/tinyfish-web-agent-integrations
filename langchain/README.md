@@ -59,6 +59,28 @@ Supported inputs:
 | `query` | Yes | Search query |
 | `location` | No | Optional location/country scope, such as `"US"` |
 | `language` | No | Optional language code, such as `"en"` |
+| `fetch_page_content` | No | Only when the tool is built with `fetch_page_content=True`: `false` skips each result's page text |
+
+With page content on, each result carries `fetch` (`text`, `title`, `final_url`, and `description`, `author`, `published_date` or `language` when known), or `fetch_error` when its page could not be read. Each page's text is cut to 20,000 characters and ends with `[truncated]` when cut; set `TinyFishAPIWrapper(max_page_chars=...)` to change that:
+
+```python
+import json
+
+from langchain_tinyfish import TinyFishSearch
+
+search = TinyFishSearch(fetch_page_content=True)
+results = json.loads(search.invoke({"query": "IANA example domains"}))
+for result in results["results"]:
+    page = result.get("fetch")
+    print(result["url"], page["text"][:200] if page else result.get("fetch_error"))
+```
+
+From Python, `TinyFishAPIWrapper().search(query, fetch_page_content=...)` also takes a dict of fetch options, sent as the Search API's `fetch` parameter in JSON (at most 256 characters); `True` sends `{}`, the API's defaults.
+
+Page content is off unless you turn it on for the tool:
+
+- `TinyFishSearch()` (default `None`) or `TinyFishSearch(fetch_page_content=False)`: off. The input is left out of the tool's schema and description, and a value sent anyway is ignored.
+- `TinyFishSearch(fetch_page_content=True)`, or a dict of fetch options: page content is on by default and the model may turn it off.
 
 ### Fetch
 
