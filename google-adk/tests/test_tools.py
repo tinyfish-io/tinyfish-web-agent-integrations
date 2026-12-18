@@ -304,3 +304,67 @@ def test_create_browser_session_uses_sdk_resource() -> None:
         url="https://example.com",
         timeout_seconds=120,
     )
+
+
+# POST /v1/automation/run and run-async have no idempotency key, so a retry
+# starts a second, separate run. These use the real SDK client with a mock
+# transport and count the requests that reach the wire.
+
+
+def _wire_agent_client(monkeypatch: pytest.MonkeyPatch, status: int) -> list:
+    import httpx
+
+    from tinyfish_adk import tools
+
+    monkeypatch.setenv("TINYFISH_API_KEY", "sk-test")
+    monkeypatch.setattr(tools, "_agent_client", None)
+    seen: list = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        seen.append((request.method, request.url.path))
+        return httpx.Response(
+            status, json={"error": {"code": "INTERNAL_ERROR", "message": "x"}}
+        )
+
+    client = tools._get_client(agent=True)
+    # Replace the transport and drop proxy mounts so nothing leaves the test.
+    client._client._transport = httpx.MockTransport(handler)
+    client._client._mounts = {}
+    return seen
+
+
+@pytest.mark.parametrize("status", [500, 503, 429])
+def test_run_automation_sends_one_post(
+    monkeypatch: pytest.MonkeyPatch, status: int
+) -> None:
+    from tinyfish_adk.tools import tinyfish_web_agent
+
+    seen = _wire_agent_client(monkeypatch, status)
+
+    out = tinyfish_web_agent("https://example.com", "Get the title")
+
+    assert out.startswith("Error:")
+    assert seen == [("POST", "/v1/automation/run")]
+
+
+def test_queue_run_sends_one_post(monkeypatch: pytest.MonkeyPatch) -> None:
+    from tinyfish_adk.tools import tinyfish_queue_run
+
+    seen = _wire_agent_client(monkeypatch, 500)
+
+    out = tinyfish_queue_run("https://example.com", "Get the title")
+
+    assert out.startswith("Error:")
+    assert seen == [("POST", "/v1/automation/run-async")]
+
+
+def test_read_client_keeps_sdk_retries(monkeypatch: pytest.MonkeyPatch) -> None:
+    from tinyfish_adk import tools
+
+    monkeypatch.setenv("TINYFISH_API_KEY", "sk-test")
+    monkeypatch.setattr(tools, "_client", None)
+    monkeypatch.setattr(tools, "_agent_client", None)
+
+    assert tools._get_client()._max_retries == 2
+    assert tools._get_client(agent=True)._max_retries == 0
+    assert tools._get_client() is not tools._get_client(agent=True)

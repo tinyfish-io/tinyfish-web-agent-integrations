@@ -131,14 +131,23 @@ class TinyFishAPIWrapper(BaseModel):
             kwargs["proxy_config"] = proxy
         return kwargs
 
-    def _make_client(self) -> TinyFish:
-        """Create a sync TinyFish SDK client."""
+    # POST /v1/automation/run, run-async and run-sse have no idempotency key:
+    # the SDK's default retries (2, on timeouts, network errors, 408, 429 and
+    # 5xx) would start a second, separate run. Calls that start a run pass
+    # ``agent=True`` and get a client with retries off; reads keep them.
+
+    def _make_client(self, agent: bool = False) -> TinyFish:
+        """Create a sync TinyFish SDK client (no retries if ``agent``)."""
         self._ensure_integration_tag()
+        if agent:
+            return TinyFish(api_key=self.api_key.get_secret_value(), max_retries=0)
         return TinyFish(api_key=self.api_key.get_secret_value())
 
-    def _make_async_client(self) -> AsyncTinyFish:
-        """Create an async TinyFish SDK client."""
+    def _make_async_client(self, agent: bool = False) -> AsyncTinyFish:
+        """Create an async TinyFish SDK client (no retries if ``agent``)."""
         self._ensure_integration_tag()
+        if agent:
+            return AsyncTinyFish(api_key=self.api_key.get_secret_value(), max_retries=0)
         return AsyncTinyFish(api_key=self.api_key.get_secret_value())
 
     @staticmethod
@@ -233,7 +242,7 @@ class TinyFishAPIWrapper(BaseModel):
         Raises:
             RuntimeError: If the automation fails.
         """
-        client = self._make_client()
+        client = self._make_client(agent=True)
         result = client.agent.run(url=url, goal=goal, **self._run_kwargs())
         return self._handle_run_result(result)
 
@@ -252,7 +261,7 @@ class TinyFishAPIWrapper(BaseModel):
         Yields:
             Dict with the parsed event data.
         """
-        client = self._make_client()
+        client = self._make_client(agent=True)
         with client.agent.stream(url=url, goal=goal, **self._run_kwargs()) as stream:
             for event in stream:
                 yield self._normalize_event(event)
@@ -272,10 +281,10 @@ class TinyFishAPIWrapper(BaseModel):
         Raises:
             RuntimeError: If the automation fails or is cancelled.
         """
-        client = self._make_async_client()
-        queue_result = await client.agent.queue(
+        queue_result = await self._make_async_client(agent=True).agent.queue(
             url=url, goal=goal, **self._run_kwargs()
         )
+        client = self._make_async_client()
 
         deadline = time.monotonic() + self.timeout
         while True:
@@ -309,7 +318,7 @@ class TinyFishAPIWrapper(BaseModel):
         Yields:
             Dict with the parsed event data.
         """
-        client = self._make_async_client()
+        client = self._make_async_client(agent=True)
         async with client.agent.stream(
             url=url, goal=goal, **self._run_kwargs()
         ) as stream:

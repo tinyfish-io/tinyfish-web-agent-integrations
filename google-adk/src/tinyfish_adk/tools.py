@@ -23,8 +23,13 @@ logger = logging.getLogger(__name__)
 
 _INTEGRATION_NAME = "google-adk"
 
-# Module-level client — created lazily on first use.
+# Module-level clients — created lazily on first use.
 _client: Optional[TinyFish] = None
+# POST /v1/automation/run and run-async have no idempotency key: the SDK's
+# default retries (2, on timeouts, network errors, 408, 429 and 5xx) would
+# start a second, separate run. Calls that start a run use this client, which
+# never retries; reads keep the default client.
+_agent_client: Optional[TinyFish] = None
 
 
 def _ensure_integration_tag() -> None:
@@ -39,25 +44,35 @@ def _ensure_integration_tag() -> None:
     os.environ.setdefault("TF_CLIENT_NAME", _INTEGRATION_NAME)
 
 
-def _get_client() -> TinyFish:
-    """Return a cached TinyFish SDK client."""
-    global _client
+def _get_client(agent: bool = False) -> TinyFish:
+    """Return a cached TinyFish SDK client.
+
+    ``agent=True`` returns the client for calls that start a run, which
+    never retries (see ``_agent_client``).
+    """
+    global _client, _agent_client
     _ensure_integration_tag()
-    if _client is None:
-        key = os.environ.get("TINYFISH_API_KEY")
-        if not key:
-            raise RuntimeError(
-                "TINYFISH_API_KEY is not set. "
-                "Get your key at "
-                "https://agent.tinyfish.ai/api-keys"
-            )
-        _client = TinyFish(api_key=key)
+    if agent and _agent_client is not None:
+        return _agent_client
+    if not agent and _client is not None:
+        return _client
+    key = os.environ.get("TINYFISH_API_KEY")
+    if not key:
+        raise RuntimeError(
+            "TINYFISH_API_KEY is not set. "
+            "Get your key at "
+            "https://agent.tinyfish.ai/api-keys"
+        )
+    if agent:
+        _agent_client = TinyFish(api_key=key, max_retries=0)
+        return _agent_client
+    _client = TinyFish(api_key=key)
     return _client
 
 
-def _get_client_safe() -> TinyFish | str:
+def _get_client_safe(agent: bool = False) -> TinyFish | str:
     """Return a TinyFish client or a tool-friendly error string."""
-    return _safe_call(_get_client)
+    return _safe_call(_get_client, agent)
 
 
 def _run_kwargs(browser_profile: str, proxy_country: str) -> dict[str, Any]:
@@ -148,7 +163,7 @@ def tinyfish_web_agent(
         JSON string with the automation result, or an error
         message.
     """
-    client = _get_client_safe()
+    client = _get_client_safe(agent=True)
     if isinstance(client, str):
         return client
     rk = _run_kwargs(browser_profile, proxy_country)
@@ -195,7 +210,7 @@ def tinyfish_queue_run(
     Returns:
         A message containing the run_id.
     """
-    client = _get_client_safe()
+    client = _get_client_safe(agent=True)
     if isinstance(client, str):
         return client
     rk = _run_kwargs(browser_profile, proxy_country)
