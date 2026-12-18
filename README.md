@@ -57,7 +57,7 @@ Available tools vary by integration:
 
 The MCP tools also support saved browser profiles for tasks on sites you have signed into.
 
-Search and Fetch are free within daily allowances. Automation, browser sessions, and monitor checks draw from your TinyFish wallet. See the [documentation](https://docs.tinyfish.ai/) for current usage details.
+See the [documentation](https://docs.tinyfish.ai/) for usage and billing details.
 
 ## Get started
 

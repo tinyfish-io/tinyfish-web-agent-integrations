@@ -5,10 +5,10 @@
 
 [TinyFish](https://tinyfish.ai) gives AI agents every level of web access through one platform. Four primitives, each built for a different layer:
 
-- **Search**: live web results, structured and ready for LLM consumption. Free.
-- **Fetch**: renders pages in a real browser, returns clean markdown, HTML, or JSON. Token-efficient for LLM pipelines. Free.
-- **Web Agent**: autonomous agents that navigate, authenticate, and extract from real websites. Uses credits.
-- **Browser**: remote Chromium sessions with full CDP access. Bring your own Playwright or Puppeteer scripts. Uses credits.
+- **Search**: live web results, structured and ready for LLM consumption.
+- **Fetch**: renders pages in a real browser, returns clean markdown, HTML, or JSON. Token-efficient for LLM pipelines.
+- **Web Agent**: autonomous agents that navigate, authenticate, and extract from real websites.
+- **Browser**: remote Chromium sessions with full CDP access. Bring your own Playwright or Puppeteer scripts.
 
 This package wraps all four as LangChain tools. [Get your API key ->](https://agent.tinyfish.ai/api-keys)
 
@@ -39,7 +39,7 @@ Tool calls return strings. Successful responses are JSON strings produced from t
 
 ### Search
 
-Search the web and get structured results with titles, snippets, and URLs. Free, no credits required.
+Search the web and get structured results with titles, snippets, and URLs.
 
 ```python
 from langchain_tinyfish import TinyFishSearch
@@ -62,7 +62,7 @@ Supported inputs:
 
 ### Fetch
 
-Extract clean content from up to 10 URLs at once. Returns markdown, HTML, or JSON. Free, no credits required.
+Extract clean content from up to 10 URLs at once. Returns markdown, HTML, or JSON.
 
 ```python
 from langchain_tinyfish import TinyFishFetch
@@ -87,7 +87,7 @@ Supported inputs:
 
 ### Web Agent
 
-Run complex, goal-oriented tasks on live websites. TinyFish handles navigation, anti-bot protection, and returns structured JSON. Uses credits.
+Run complex, goal-oriented tasks on live websites. TinyFish handles navigation, anti-bot protection, and returns structured JSON.
 
 ```python
 from langchain_tinyfish import TinyFishWebAutomation
@@ -111,7 +111,7 @@ When `TinyFishWebAutomation` runs inside a LangGraph execution context, it uses 
 
 ### Browser Session
 
-Launch a remote Chromium browser and get a CDP (Chrome DevTools Protocol) URL to connect with Playwright or Puppeteer. Sessions include remote browser infrastructure for direct CDP control. Uses credits.
+Launch a remote Chromium browser and get a CDP (Chrome DevTools Protocol) URL to connect with Playwright or Puppeteer. Sessions include remote browser infrastructure for direct CDP control.
 
 ```python
 from langchain_tinyfish import TinyFishBrowserSession
