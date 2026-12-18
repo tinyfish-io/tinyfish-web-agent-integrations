@@ -11,7 +11,8 @@ This plugin adds [TinyFish](https://tinyfish.ai) to OpenClaw as two providers:
   clean markdown. TinyFish renders JavaScript-heavy pages in a browser when it
   needs to.
 
-It is an external plugin, published on npm. It registers through
+It is an external plugin, published on
+[ClawHub](https://clawhub.ai/tiny-fish) and npm. It registers through
 OpenClaw's standard `registerWebSearchProvider` and `registerWebFetchProvider`
 contracts and does not add any agent tools of its own.
 
@@ -23,14 +24,18 @@ contracts and does not add any agent tools of its own.
 ## Install
 
 ```bash
-openclaw plugins install npm:@tiny-fish/openclaw-plugin
+openclaw plugins install @tiny-fish/openclaw-plugin
 openclaw gateway restart
 ```
 
-Keep the `npm:` prefix: without it OpenClaw looks on ClawHub, where this plugin
-is not listed, and does not fall back to npm. OpenClaw asks you to review what
+OpenClaw installs it from ClawHub, where it is published by TinyFish
+([@tiny-fish](https://clawhub.ai/tiny-fish)). OpenClaw asks you to review what
 the plugin declares (one web search provider and one web fetch provider); in a
 non-interactive shell, add `--accept-capabilities` after reviewing it.
+
+The same package is on npm. To install from npm instead, use
+`openclaw plugins install npm:@tiny-fish/openclaw-plugin --force`: OpenClaw
+treats npm as outside ClawHub review and cancels the install without `--force`.
 
 ## Configure
 
