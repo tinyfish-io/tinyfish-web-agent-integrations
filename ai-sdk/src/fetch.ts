@@ -49,7 +49,7 @@ const present = (value: string | null | undefined): string | undefined =>
   value != null && value !== "" ? value : undefined;
 
 /** Cut text to at most `max` UTF-16 code units without splitting a surrogate pair (such as an emoji). */
-const truncate = (text: string, max: number): string => {
+export const truncate = (text: string, max: number): string => {
   const code = text.charCodeAt(max - 1);
   return text.slice(0, code >= 0xd800 && code <= 0xdbff ? max - 1 : max);
 };

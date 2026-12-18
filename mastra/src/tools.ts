@@ -35,6 +35,13 @@ const searchInput = z.object({
     .optional()
     .describe("Only results before this date (YYYY-MM-DD)."),
   page: z.number().int().min(0).max(10).optional().describe("Result page, starting from 0."),
+  fetchPageContent: z
+    .boolean()
+    .optional()
+    .describe(
+      "Also return each result's page text (under fetch, or fetch_error if the page could not be read), " +
+        "so no separate fetch is needed. Slower; use it when snippets are not enough.",
+    ),
 });
 
 const searchResult = z
@@ -46,8 +53,59 @@ const searchResult = z
     site_name: z.string().optional(),
     date: z.string().optional(),
     publisher: z.string().optional(),
+    fetch: z.record(z.string(), z.unknown()).nullable().optional(),
+    fetch_error: z.unknown().optional(),
   })
   .passthrough();
+
+/** Fetch configuration sent with a search, JSON-encoded. At most 256 characters once encoded. */
+export type TinyFishSearchFetchConfig = Record<string, unknown>;
+
+export interface TinyFishSearchToolOptions extends TinyFishClientOptions {
+  /**
+   * Also read each result's page and return it under `fetch` (or `fetch_error`). `true` uses the
+   * default fetch settings; an object is sent as the fetch configuration, such as
+   * `{ format: "html" }`. Unset (the default) or `false`: off, and the model is not offered the
+   * input. `true` or an object: on, and the model can turn it off for one call.
+   */
+  fetchPageContent?: boolean | TinyFishSearchFetchConfig;
+  /** Truncate each result's page text to this many characters. Default 20000; `null` keeps full pages. */
+  maxContentLength?: number | null;
+}
+
+/** The Search API's limit on the JSON-encoded `fetch` parameter. */
+export const MAX_FETCH_CONFIG_LENGTH = 256;
+
+/** JSON-encode the fetch setting for the query string, or throw if the API would reject it. */
+export function encodeFetchConfig(value: boolean | TinyFishSearchFetchConfig): string | undefined {
+  if (value === false) return undefined;
+  if (value === true) return "{}";
+  // Only a plain object literal: a Date, Map, class instance or anything with toJSON would encode
+  // as something other than the object it looks like (a string, {}, an array)
+  const proto = value === null || typeof value !== "object" ? undefined : Object.getPrototypeOf(value);
+  if (
+    proto === undefined ||
+    (proto !== Object.prototype && proto !== null) ||
+    typeof (value as { toJSON?: unknown }).toJSON === "function"
+  ) {
+    throw new TypeError("fetchPageContent must be true, false or a plain object");
+  }
+  let encoded: string;
+  try {
+    encoded = JSON.stringify(value);
+  } catch (error) {
+    throw new TypeError(`fetchPageContent could not be JSON-encoded: ${String(error)}`);
+  }
+  if (typeof encoded !== "string" || !encoded.startsWith("{")) {
+    throw new TypeError("fetchPageContent must JSON-encode to an object");
+  }
+  if (encoded.length > MAX_FETCH_CONFIG_LENGTH) {
+    throw new RangeError(
+      `fetchPageContent is ${encoded.length} characters once JSON-encoded; TinyFish Search accepts at most ${MAX_FETCH_CONFIG_LENGTH}`,
+    );
+  }
+  return encoded;
+}
 
 const fetchInput = z.object({
   urls: z.array(z.string().url()).min(1).max(10).describe("Up to 10 http(s) URLs to read."),
@@ -148,18 +206,34 @@ function limit(text: unknown, maxContentLength: number | null): { text: unknown;
   if (maxContentLength === null || text == null) return { text };
   const raw = typeof text === "string" ? text : JSON.stringify(text);
   if (raw.length <= maxContentLength) return { text };
-  return { text: raw.slice(0, maxContentLength), truncated: true };
+  // Do not cut between the two halves of a surrogate pair (an emoji, say).
+  const code = raw.charCodeAt(maxContentLength - 1);
+  const end = code >= 0xd800 && code <= 0xdbff ? maxContentLength - 1 : maxContentLength;
+  return { text: raw.slice(0, end), truncated: true };
 }
 
-export function createTinyFishSearchTool(options: TinyFishClientOptions = {}) {
+export function createTinyFishSearchTool(options: TinyFishSearchToolOptions = {}) {
   const client = createClient(options);
+  const maxContentLength = options.maxContentLength === undefined ? 20_000 : options.maxContentLength;
+  // Checked here so a bad developer setting fails when the tool is built, not mid-conversation.
+  const developerFetch =
+    options.fetchPageContent === undefined ? undefined : encodeFetchConfig(options.fetchPageContent);
+  const configuredFetch = typeof options.fetchPageContent === "object" ? developerFetch : undefined;
+  // Opt-in: unless the developer turns it on, the model is not offered the input.
+  const fetchLocked = options.fetchPageContent === undefined || options.fetchPageContent === false;
   return createTool({
     id: "tinyfish-search",
     description:
       "Search the web, news or research papers with TinyFish and get ranked results (title, url, snippet). " +
-      "Use it to find pages about a topic; use the TinyFish fetch tool (tinyfishFetch) to read the pages you found.",
-    inputSchema: searchInput,
-    outputSchema: z.object({ query: z.string(), results: z.array(searchResult) }),
+      (fetchLocked
+        ? "Use it to find pages about a topic; use the TinyFish fetch tool (tinyfishFetch) to read the pages you found."
+        : "Use it to find pages about a topic; set fetchPageContent to also get each result's page text, or use the " +
+          "TinyFish fetch tool (tinyfishFetch) to read the pages you found."),
+    // Same runtime shape without the field; zod drops it if a model sends it anyway.
+    inputSchema: fetchLocked
+      ? (searchInput.omit({ fetchPageContent: true }) as unknown as typeof searchInput)
+      : searchInput,
+    outputSchema: z.object({ query: z.string(), results: z.array(searchResult), request_id: z.string().optional() }),
     execute: async (input, context) => {
       if (input.recencyMinutes !== undefined && (input.afterDate || input.beforeDate)) {
         throw new Error("Use either recencyMinutes or afterDate/beforeDate, not both.");
@@ -175,13 +249,39 @@ export function createTinyFishSearchTool(options: TinyFishClientOptions = {}) {
       if (dateFilters && input.beforeDate) params.set("before_date", input.beforeDate);
       if (input.includeDomains?.length) params.set("include_domains", input.includeDomains.join(","));
       if (input.excludeDomains?.length) params.set("exclude_domains", input.excludeDomains.join(","));
+      // The model's choice wins for this call; turning it on keeps the developer's configuration.
+      const fetchParam = fetchLocked
+        ? undefined
+        : input.fetchPageContent === undefined
+          ? developerFetch
+          : input.fetchPageContent
+            ? (configuredFetch ?? "{}")
+            : undefined;
+      if (fetchParam !== undefined) params.set("fetch", fetchParam);
 
-      const data = await client.request<{ query?: string; results?: z.infer<typeof searchResult>[] }>(
-        "Search",
-        `${SEARCH_URL}?${params}`,
-        { method: "GET", timeoutMs: 30_000, signal: context?.abortSignal },
-      );
-      return { query: data.query ?? input.query, results: data.results ?? [] };
+      const data = await client.request<{
+        query?: string;
+        results?: z.infer<typeof searchResult>[];
+        request_id?: string;
+      }>("Search", `${SEARCH_URL}?${params}`, {
+        method: "GET",
+        // Reading the pages takes longer, so a search with page content gets the fetch tool's 120 s.
+        timeoutMs: fetchParam === undefined ? 30_000 : 120_000,
+        signal: context?.abortSignal,
+      });
+      const results = data.results ?? [];
+      return {
+        query: data.query ?? input.query,
+        results:
+          fetchParam === undefined
+            ? results
+            : results.map((result) =>
+                result.fetch && typeof result.fetch === "object"
+                  ? { ...result, fetch: { ...result.fetch, ...limit(result.fetch.text, maxContentLength) } }
+                  : result,
+              ),
+        ...(fetchParam !== undefined && typeof data.request_id === "string" ? { request_id: data.request_id } : {}),
+      };
     },
   });
 }
@@ -325,7 +425,9 @@ export function createTinyFishAgentTool(options: TinyFishAgentToolOptions = {}) 
 }
 
 /** All three TinyFish tools, keyed for `new Agent({ tools })`. */
-export function createTinyFishTools(options: TinyFishFetchToolOptions & TinyFishAgentToolOptions = {}) {
+export function createTinyFishTools(
+  options: TinyFishSearchToolOptions & TinyFishFetchToolOptions & TinyFishAgentToolOptions = {},
+) {
   return {
     tinyfishSearch: createTinyFishSearchTool(options),
     tinyfishFetch: createTinyFishFetchTool(options),
