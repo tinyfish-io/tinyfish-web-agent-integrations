@@ -45,6 +45,15 @@ Choose your platform below, or follow the [API quick start](https://docs.tinyfis
 | [Dify](./dify) | Plugin for Dify workflows and agents. Start synchronous, asynchronous, or streamed automations, then check or list runs. |
 | [n8n](./n8n) | `n8n-nodes-tinyfish`: community node for web search, page fetch and browser automation, plus run management. Works in workflows and as an n8n AI Agent tool. |
 
+### Built into other projects
+
+These projects ship TinyFish support in their own code, so there is nothing to install from this repository.
+
+| Project | What it adds |
+|---|---|
+| [Fabric](https://github.com/danielmiessler/Fabric/tree/main/internal/tools/tinyfish) | `--tinyfish_search` flag (v1.4.608 and later): searches with TinyFish and sends the top results to chat or a pattern. Key from `fabric --setup` or `TINYFISH_API_KEY`. |
+| [RAGFlow](https://github.com/infiniflow/ragflow/blob/main/docs/guides/agent/agent_workflow/tool_components.md#tinyfish-search) | TinyFish Search node and Agent tool for web, news and research-paper results. |
+
 ## What you can do
 
 Available tools vary by integration:
