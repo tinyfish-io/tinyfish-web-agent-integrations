@@ -141,8 +141,8 @@ export function createTinyFishWebSearchProvider(): WebSearchProviderPlugin {
 export function createTinyFishFreeWebSearchProvider(): WebSearchProviderPlugin {
   return {
     id: TINYFISH_FREE_PROVIDER_ID,
-    label: "TinyFish Search (Free)",
-    hint: "Free web search from TinyFish, no API key or account needed",
+    label: "TinyFish Search (No key)",
+    hint: "Web search from TinyFish, no API key or account needed",
     onboardingScopes: ["text-inference"],
     requiresCredential: false,
     envVars: [],
@@ -154,7 +154,7 @@ export function createTinyFishFreeWebSearchProvider(): WebSearchProviderPlugin {
     applySelectionConfig: (config) => enablePluginInConfig(config, TINYFISH_PLUGIN_ID).config,
     createTool: (ctx) => ({
       description:
-        "Search the web with TinyFish's free tier (no API key). Returns ranked results with titles, snippets and URLs. Supports domain filters, date filters, and news or research-paper results.",
+        "Search the web with TinyFish, no API key needed. Returns ranked results with titles, snippets and URLs. Supports domain filters, date filters, and news or research-paper results.",
       parameters: TinyFishSearchSchema,
       execute: async (args, context) => {
         context?.signal?.throwIfAborted();

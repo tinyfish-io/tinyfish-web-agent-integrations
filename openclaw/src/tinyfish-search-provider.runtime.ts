@@ -167,7 +167,7 @@ async function searchTinyFishRest(params: {
 }
 
 const KEYLESS_NUMERIC_PARAMS = new Set(["recency_minutes", "pub_year_min", "pub_year_max"]);
-const KEYLESS_UPGRADE_HINT = `Free TinyFish Search is shared and rate limited. For higher limits, page fetching and web agents, create an API key at ${TINYFISH_SIGNUP_URL}.`;
+const KEYLESS_UPGRADE_HINT = `Keyless TinyFish Search is shared and rate limited. For higher limits, page fetching and web agents, create an API key at ${TINYFISH_SIGNUP_URL}.`;
 
 function parseMcpEnvelope(text: string): Record<string, unknown> {
   const trimmed = text.trim();
@@ -187,7 +187,7 @@ function parseMcpEnvelope(text: string): Record<string, unknown> {
       continue;
     }
   }
-  throw new Error("Free TinyFish Search returned a malformed response.");
+  throw new Error("Keyless TinyFish Search returned a malformed response.");
 }
 
 async function searchTinyFishKeyless(params: {
@@ -234,7 +234,7 @@ async function searchTinyFishKeyless(params: {
           ? new Error(`${error.message} ${KEYLESS_UPGRADE_HINT}`, { cause: error })
           : error;
       }
-      return parseMcpEnvelope(await readJsonBody(res, "Free TinyFish Search"));
+      return parseMcpEnvelope(await readJsonBody(res, "Keyless TinyFish Search"));
     },
   );
   const rpcError = isRecord(envelope.error) ? envelope.error : undefined;
@@ -243,7 +243,7 @@ async function searchTinyFishKeyless(params: {
   const body = typeof content?.text === "string" ? content.text : "";
   if (rpcError || result?.isError === true) {
     const detail = (typeof rpcError?.message === "string" ? rpcError.message : body).slice(0, 300);
-    throw new Error(`Free TinyFish Search failed: ${detail || "request rejected"} ${KEYLESS_UPGRADE_HINT}`);
+    throw new Error(`Keyless TinyFish Search failed: ${detail || "request rejected"} ${KEYLESS_UPGRADE_HINT}`);
   }
   if (isRecord(result?.structuredContent)) {
     return result.structuredContent;
@@ -251,7 +251,7 @@ async function searchTinyFishKeyless(params: {
   try {
     return JSON.parse(body);
   } catch (cause) {
-    throw new Error("Free TinyFish Search returned malformed JSON", { cause });
+    throw new Error("Keyless TinyFish Search returned malformed JSON", { cause });
   }
 }
 

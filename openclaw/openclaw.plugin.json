@@ -1,7 +1,7 @@
 {
   "id": "tinyfish",
   "name": "TinyFish",
-  "description": "Web search (free tier included), page fetching and web agents for OpenClaw, powered by TinyFish",
+  "description": "Web search (no API key needed), page fetching and web agents for OpenClaw, powered by TinyFish",
   "categories": [
     "web"
   ],

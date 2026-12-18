@@ -279,7 +279,7 @@ describe("filters the model can actually send", () => {
   });
 });
 
-describe("TinyFish Search (Free)", () => {
+describe("TinyFish Search (No key)", () => {
   const rpc = (result: unknown) => json({ jsonrpc: "2.0", id: 1, result });
   const noKey = async <T>(run: () => Promise<T>) => {
     const previous = process.env.TINYFISH_API_KEY;

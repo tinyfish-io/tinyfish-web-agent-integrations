@@ -8,7 +8,7 @@
 | `web_fetch` | Clean Markdown from pages OpenClaw can't read on its own, such as ones that need JavaScript, read in a real browser |
 | `tinyfish_agent` | A web agent that completes a goal on a live site: navigates, clicks, fills forms and returns structured data |
 
-Search and Fetch are free within daily allowances. Web agent runs use TinyFish credits. See [docs.tinyfish.ai](https://docs.tinyfish.ai) for current limits.
+Search works without a key to start. Fetch and web agent runs use your TinyFish API key. See [docs.tinyfish.ai](https://docs.tinyfish.ai) for details.
 
 ## Install
 
@@ -20,7 +20,7 @@ There are three levels, and each works on its own:
 
 | Setup | What you get |
 | ----- | ------------ |
-| Nothing | **TinyFish Search (Free)**: pick it in `openclaw configure` (Web search) or set `tools.web.search.provider: "tinyfish-free"`. No key, no account. Shared and rate limited. |
+| Nothing | **TinyFish Search (No key)**: pick it in `openclaw configure` (Web search) or set `tools.web.search.provider: "tinyfish-free"`. No key, no account. Shared and rate limited. |
 | An API key | Full search with higher limits, `web_fetch`, and `tinyfish_agent`. Create a key at [agent.tinyfish.ai/api-keys](https://agent.tinyfish.ai/api-keys?source=openclaw) and set `TINYFISH_API_KEY` in the Gateway environment. With the key in place and no other search provider configured, OpenClaw picks TinyFish for `web_search` and `web_fetch` on its own. |
 | Sign in | Saved website sign-ins, deep research and monitors, through TinyFish's hosted MCP server. Use **Settings → MCP → Sign in**, run `openclaw mcp login tinyfish`, or ask the agent to connect TinyFish in a direct chat. |
 
@@ -97,7 +97,7 @@ Sandboxed agents only use providers bundled with OpenClaw, so they keep the defa
 `tinyfish_agent` takes a `url` and a plain-language `goal`, runs a TinyFish web agent in a remote browser, and returns the result as JSON. Optional arguments: `browser_profile` (`lite` or `stealth` for sites with bot protection), `proxy_country_code`, and `use_profile` or `profile_id` to run signed in with a browser profile saved at [agent.tinyfish.ai](https://agent.tinyfish.ai).
 
 - **Approval.** Runs that use a saved browser profile act as you on that site, so OpenClaw asks before each one, showing the site and the goal. Other runs start without asking, like `web_fetch` and the browser tool. Set `webAgent.approval` to `"ask"` to approve every run or `"allow"` to never ask. Scheduled and other unattended runs have nobody to approve them, so signed-in runs there need `"allow"`.
-- **Long runs.** The tool waits up to `maxWaitSeconds`. A run that is still going is not cancelled; the tool returns its `runId`, and `tinyfish_agent_status` reads the result later or cancels it. Status checks are free.
+- **Long runs.** The tool waits up to `maxWaitSeconds`. A run that is still going is not cancelled; the tool returns its `runId`, and `tinyfish_agent_status` reads the result later or cancels it.
 - **Stopping.** Cancelling the tool call in OpenClaw cancels the run on TinyFish.
 - **Results** are wrapped as untrusted external content, like search and fetch results.
 - **Tool profiles.** The agent tools are part of the `coding`, `messaging` and `full` profiles. With a stricter allowlist, add `tools.alsoAllow: ["tinyfish"]`; sandboxed sessions need it under `tools.sandbox.tools.alsoAllow`.
