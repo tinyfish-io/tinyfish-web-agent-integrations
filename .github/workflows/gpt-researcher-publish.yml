@@ -120,6 +120,8 @@ jobs:
     needs: build
     if: needs.build.outputs.version-exists == 'false'
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
     steps:
       - name: Download distributions
         uses: actions/download-artifact@v8
