@@ -8,7 +8,7 @@ version = "0.1.0"
 description = "smolagents tools for TinyFish: web search (TinySearch) and page fetching (TinyFetch)"
 readme = "README.md"
 license = { text = "MIT" }
-requires-python = ">=3.10"
+requires-python = ">=3.11"
 authors = [{ name = "TinyFish", email = "support@tinyfish.io" }]
 keywords = ["smolagents", "tinyfish", "web-search", "search-api", "web-fetch", "ai-agents"]
 classifiers = [
@@ -20,7 +20,7 @@ classifiers = [
 ]
 dependencies = [
     "smolagents>=1.21.0",
-    "tinyfish>=0.5.0",
+    "tinyfish>=0.11.1,<0.12",
 ]
 
 [project.urls]

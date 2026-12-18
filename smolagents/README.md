@@ -64,6 +64,7 @@ Both tools send `X-TF-Client-Name: smolagents`.
 ## Development
 
 ```bash
+cd smolagents
 pip install -e . -r requirements-dev.txt
 make lint
 make test
