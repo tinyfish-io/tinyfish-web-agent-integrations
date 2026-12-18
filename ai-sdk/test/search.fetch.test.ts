@@ -48,7 +48,7 @@ describe("tinyfishSearch page content", () => {
 
   it("sends fetch={} when the model asks, and returns page text and fetch errors", async () => {
     const { client, sent, fetchMock } = stubbedClient();
-    const output = await run(tinyfishSearch({ client }), {
+    const output = await run(tinyfishSearch({ client, fetchPageContent: true }), {
       query: "example domain iana",
       fetchPageContent: true,
       domainType: "web",
@@ -120,9 +120,30 @@ describe("tinyfishSearch page content", () => {
     expect(output.results[0]).not.toHaveProperty("fetch");
   });
 
+  it("keeps page content off by default: the input is not offered and is ignored if sent", async () => {
+    const { client, sent } = stubbedClient();
+    const search = tinyfishSearch({ client });
+
+    const schema = (await asSchema(search.inputSchema).jsonSchema) as {
+      properties: Record<string, unknown>;
+    };
+    expect(schema.properties).not.toHaveProperty("fetchPageContent");
+    expect(search.description).not.toContain("fetchPageContent");
+
+    // A model that sends it anyway: the schema drops the field and execute ignores it
+    const parsed = await asSchema(search.inputSchema).validate!({
+      query: "q",
+      fetchPageContent: true,
+    });
+    expect(parsed.success && parsed.value).toEqual({ query: "q" });
+    const output = await run(search, { query: "q", fetchPageContent: true });
+    expect(sent().searchParams.has("fetch")).toBe(false);
+    expect(output.results[0]).not.toHaveProperty("fetch");
+  });
+
   it("cuts long page text to maxCharacters and marks it truncated", async () => {
     const { client } = stubbedClient();
-    const output = await run(tinyfishSearch({ client, maxCharacters: 10 }), {
+    const output = await run(tinyfishSearch({ client, fetchPageContent: true, maxCharacters: 10 }), {
       query: "q",
       fetchPageContent: true,
     });
@@ -133,7 +154,7 @@ describe("tinyfishSearch page content", () => {
 
   it("keeps all page text with maxCharacters 0", async () => {
     const { client } = stubbedClient();
-    const output = await run(tinyfishSearch({ client, maxCharacters: 0 }), {
+    const output = await run(tinyfishSearch({ client, fetchPageContent: true, maxCharacters: 0 }), {
       query: "q",
       fetchPageContent: true,
     });
@@ -144,7 +165,7 @@ describe("tinyfishSearch page content", () => {
 
   it("returns the request id when the response has one", async () => {
     const { client } = stubbedClient({ ...fixture, request_id: "req-1" });
-    const output = await run(tinyfishSearch({ client }), { query: "q", fetchPageContent: true });
+    const output = await run(tinyfishSearch({ client, fetchPageContent: true }), { query: "q", fetchPageContent: true });
 
     expect(output.requestId).toBe("req-1");
   });
@@ -156,7 +177,7 @@ describe("tinyfishSearch page content", () => {
     );
 
     await expect(
-      run(tinyfishSearch({ client }), { query: "q", fetchPageContent: true }),
+      run(tinyfishSearch({ client, fetchPageContent: true }), { query: "q", fetchPageContent: true }),
     ).rejects.toThrow();
   });
 
@@ -218,7 +239,7 @@ describe("tinyfishSearch page content", () => {
   });
 
   it("rejects a non-boolean fetchPageContent from the model", async () => {
-    const schema = asSchema(tinyfishSearch().inputSchema);
+    const schema = asSchema(tinyfishSearch({ fetchPageContent: true }).inputSchema);
     const bad = await schema.validate!({ query: "q", fetchPageContent: "yes" });
     expect(bad.success).toBe(false);
     const good = await schema.validate!({ query: "q", fetchPageContent: true });
@@ -226,7 +247,7 @@ describe("tinyfishSearch page content", () => {
   });
 
   it("emits a model-friendly JSON schema: a plain optional boolean, no format keywords", async () => {
-    const tool = tinyfishSearch();
+    const tool = tinyfishSearch({ fetchPageContent: true });
     const schema = (await asSchema(tool.inputSchema).jsonSchema) as {
       properties: Record<string, Record<string, unknown>>;
       required: string[];

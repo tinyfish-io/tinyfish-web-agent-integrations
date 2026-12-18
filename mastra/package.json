@@ -1,6 +1,6 @@
 {
   "name": "@tiny-fish/mastra",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "TinyFish for Mastra: web search, page fetch and web agent tools, plus a TinyFish remote browser for Mastra agents.",
   "keywords": [
     "mastra",

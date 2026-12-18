@@ -177,7 +177,6 @@ describe("tinyfishSearch", () => {
       "includeDomains",
       "excludeDomains",
       "page",
-      "fetchPageContent",
     ]);
   });
 });

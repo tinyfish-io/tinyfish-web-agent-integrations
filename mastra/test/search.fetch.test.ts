@@ -32,7 +32,7 @@ describe("tinyfish-search page content", () => {
 
   it("sends fetch={} when the model asks, and passes fetch and fetch_error through", async () => {
     const { fetch, urls } = fakeFetch(200, fixture);
-    const out = await run(createTinyFishSearchTool({ apiKey: "k", fetch }), {
+    const out = await run(createTinyFishSearchTool({ apiKey: "k", fetchPageContent: true, fetch }), {
       query: "example domain iana",
       fetchPageContent: true,
     });
@@ -80,12 +80,26 @@ describe("tinyfish-search page content", () => {
     expect(urls[0]!.searchParams.has("fetch")).toBe(false);
   });
 
+  it("keeps page content off by default: the input is not offered and is ignored if sent", async () => {
+    const { fetch, urls } = fakeFetch(200, fixture);
+    const tool = createTinyFishSearchTool({ apiKey: "k", fetch });
+
+    const schema = zodToJsonSchema(tool.inputSchema) as { properties: Record<string, unknown> };
+    expect(schema.properties).not.toHaveProperty("fetchPageContent");
+    expect(tool.description).not.toContain("fetchPageContent");
+
+    const parsed = await tool.inputSchema!["~standard"].validate({ query: "q", fetchPageContent: true });
+    expect((parsed as { value: unknown }).value).toEqual({ query: "q" });
+    await run(tool, { query: "q", fetchPageContent: true });
+    expect(urls[0]!.searchParams.has("fetch")).toBe(false);
+  });
+
   it("gives a search with page content the fetch tool's 120 s, and keeps 30 s without it", async () => {
     const timeout = vi.spyOn(AbortSignal, "timeout");
     try {
       const { fetch } = fakeFetch(200, fixture);
-      const tool = createTinyFishSearchTool({ apiKey: "k", fetch });
-      await run(tool, { query: "q" });
+      const tool = createTinyFishSearchTool({ apiKey: "k", fetchPageContent: true, fetch });
+      await run(tool, { query: "q", fetchPageContent: false });
       expect(timeout).toHaveBeenLastCalledWith(30_000);
       await run(tool, { query: "q", fetchPageContent: true });
       expect(timeout).toHaveBeenLastCalledWith(120_000);
@@ -96,14 +110,14 @@ describe("tinyfish-search page content", () => {
 
   it("caps page text at maxContentLength, and keeps it all with null", async () => {
     const capped = fakeFetch(200, fixture);
-    const out = await run(createTinyFishSearchTool({ apiKey: "k", fetch: capped.fetch, maxContentLength: 10 }), {
+    const out = await run(createTinyFishSearchTool({ apiKey: "k", fetchPageContent: true, fetch: capped.fetch, maxContentLength: 10 }), {
       query: "q",
       fetchPageContent: true,
     });
     expect(out.results[0].fetch).toMatchObject({ text: "# Example ", truncated: true, title: "Example Domains" });
 
     const full = fakeFetch(200, fixture);
-    const all = await run(createTinyFishSearchTool({ apiKey: "k", fetch: full.fetch, maxContentLength: null }), {
+    const all = await run(createTinyFishSearchTool({ apiKey: "k", fetchPageContent: true, fetch: full.fetch, maxContentLength: null }), {
       query: "q",
       fetchPageContent: true,
     });
@@ -120,13 +134,13 @@ describe("tinyfish-search page content", () => {
 
   it("returns request_id when the response has one", async () => {
     const { fetch } = fakeFetch(200, { ...fixture, request_id: "req-1" });
-    const out = await run(createTinyFishSearchTool({ apiKey: "k", fetch }), { query: "q", fetchPageContent: true });
+    const out = await run(createTinyFishSearchTool({ apiKey: "k", fetchPageContent: true, fetch }), { query: "q", fetchPageContent: true });
     expect(out.request_id).toBe("req-1");
   });
 
   it("passes Mastra's output validation with fetch and fetch_error present", async () => {
     const { fetch } = fakeFetch(200, fixture);
-    const tool = createTinyFishSearchTool({ apiKey: "k", fetch });
+    const tool = createTinyFishSearchTool({ apiKey: "k", fetchPageContent: true, fetch });
     const out = await run(tool, { query: "q", fetchPageContent: true });
     const result = await tool.outputSchema!["~standard"].validate(out);
     expect(result.issues).toBeUndefined();
@@ -135,7 +149,7 @@ describe("tinyfish-search page content", () => {
   it("reports an API error from a search with page content", async () => {
     const { fetch } = fakeFetch(400, { error: { code: "INVALID_INPUT" } });
     await expect(
-      run(createTinyFishSearchTool({ apiKey: "k", fetch }), { query: "q", fetchPageContent: true }),
+      run(createTinyFishSearchTool({ apiKey: "k", fetchPageContent: true, fetch }), { query: "q", fetchPageContent: true }),
     ).rejects.toThrow(/Search error 400/);
   });
 
@@ -166,14 +180,14 @@ describe("tinyfish-search page content", () => {
 
   it("does not split an emoji when it caps page text", async () => {
     const { fetch } = fakeFetch(200, { query: "q", results: [{ url: "https://a.dev", fetch: { text: "😀X" } }] });
-    const out = await run(createTinyFishSearchTool({ apiKey: "k", fetch, maxContentLength: 1 }), {
+    const out = await run(createTinyFishSearchTool({ apiKey: "k", fetchPageContent: true, fetch, maxContentLength: 1 }), {
       query: "q",
       fetchPageContent: true,
     });
     expect(out.results[0].fetch).toEqual({ text: "", truncated: true });
 
     const two = fakeFetch(200, { query: "q", results: [{ url: "https://a.dev", fetch: { text: "😀X" } }] });
-    const kept = await run(createTinyFishSearchTool({ apiKey: "k", fetch: two.fetch, maxContentLength: 2 }), {
+    const kept = await run(createTinyFishSearchTool({ apiKey: "k", fetchPageContent: true, fetch: two.fetch, maxContentLength: 2 }), {
       query: "q",
       fetchPageContent: true,
     });
@@ -197,13 +211,13 @@ describe("tinyfish-search page content", () => {
   });
 
   it("rejects a non-boolean fetchPageContent from the model", async () => {
-    const validate = createTinyFishSearchTool({ apiKey: "k" }).inputSchema!["~standard"].validate;
+    const validate = createTinyFishSearchTool({ apiKey: "k", fetchPageContent: true }).inputSchema!["~standard"].validate;
     expect((await validate({ query: "q", fetchPageContent: "yes" })).issues).toBeDefined();
     expect((await validate({ query: "q", fetchPageContent: true })).issues).toBeUndefined();
   });
 
   it("emits a model-friendly JSON schema: a plain optional boolean, no format keywords", () => {
-    const tool = createTinyFishSearchTool({ apiKey: "k" });
+    const tool = createTinyFishSearchTool({ apiKey: "k", fetchPageContent: true });
     const schema = zodToJsonSchema(tool.inputSchema) as {
       properties: Record<string, Record<string, unknown>>;
       required: string[];

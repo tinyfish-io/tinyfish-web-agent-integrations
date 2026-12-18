@@ -65,9 +65,8 @@ export interface TinyFishSearchToolOptions extends TinyFishClientOptions {
   /**
    * Also read each result's page and return it under `fetch` (or `fetch_error`). `true` uses the
    * default fetch settings; an object is sent as the fetch configuration, such as
-   * `{ format: "html" }`. Unset (the default): off, but the model can turn it on for one call.
-   * `true` or an object: on, and the model can turn it off for one call. `false`: always off, and
-   * the model is not offered the input.
+   * `{ format: "html" }`. Unset (the default) or `false`: off, and the model is not offered the
+   * input. `true` or an object: on, and the model can turn it off for one call.
    */
   fetchPageContent?: boolean | TinyFishSearchFetchConfig;
   /** Truncate each result's page text to this many characters. Default 20000; `null` keeps full pages. */
@@ -220,8 +219,8 @@ export function createTinyFishSearchTool(options: TinyFishSearchToolOptions = {}
   const developerFetch =
     options.fetchPageContent === undefined ? undefined : encodeFetchConfig(options.fetchPageContent);
   const configuredFetch = typeof options.fetchPageContent === "object" ? developerFetch : undefined;
-  // An explicit `false` is a hard off: the model is not offered the input and cannot turn it on.
-  const fetchLocked = options.fetchPageContent === false;
+  // Opt-in: unless the developer turns it on, the model is not offered the input.
+  const fetchLocked = options.fetchPageContent === undefined || options.fetchPageContent === false;
   return createTool({
     id: "tinyfish-search",
     description:

@@ -43,7 +43,7 @@ The model searches, picks the results worth reading, fetches them, and answers f
 
 ## `tinyfishSearch(options?)`
 
-The model chooses `query` and, when useful, `timeRange` (`day`, `week`, `month`, `year`), `domainType` (`web`, `news`, `research_paper`), `location` (two-letter country code), `includeDomains`, `excludeDomains`, `page` and `fetchPageContent`. TinyFish Search takes no date or recency filter for research papers, so `timeRange` is ignored when the result type is `research_paper`.
+The model chooses `query` and, when useful, `timeRange` (`day`, `week`, `month`, `year`), `domainType` (`web`, `news`, `research_paper`), `location` (two-letter country code), `includeDomains`, `excludeDomains` and `page`, plus `fetchPageContent` when you turn page content on. TinyFish Search takes no date or recency filter for research papers, so `timeRange` is ignored when the result type is `research_paper`.
 
 Options you set in code:
 
@@ -59,7 +59,7 @@ Options you set in code:
 | `includeDomains` | Only search these domains. The model cannot widen this list.   |
 | `excludeDomains` | Never return these domains. Combined with any the model adds.  |
 | `purpose`        | Why you are searching. Helps TinyFish tailor results.          |
-| `fetchPageContent` | Also return each result's page text. `true`, or a fetch configuration object such as `{ format: "html" }` (at most 256 characters once JSON-encoded). Unset: off, and the model can turn it on for one call. `true` or an object: on, and the model can turn it off for one call. `false`: always off, and the model is not offered the input. |
+| `fetchPageContent` | Also return each result's page text. `true`, or a fetch configuration object such as `{ format: "html" }` (at most 256 characters once JSON-encoded). Unset or `false`: off, and the model is not offered the input. `true` or an object: on, and the model can turn it off for one call. |
 | `maxCharacters`  | Most characters of page text per result when page content is returned. Longer pages are cut and marked `truncated: true`. Default 20000. `0` for no limit. |
 
 For example, a research assistant that only reads papers:
@@ -76,7 +76,7 @@ By default, search returns snippets and the model calls `tinyfishFetch` to read 
 tinyfishSearch({ fetchPageContent: true, maxResults: 5 });
 ```
 
-If you leave it unset, the model can still set `fetchPageContent: true` on a single search. To make sure it never does, set `fetchPageContent: false`: the model is then not offered the input.
+Left unset (or `false`), it stays off and the model is not offered the input.
 
 A search with page content takes longer than one without. Each result then has `fetch` with the page text, or `fetchError` when that page could not be read; the other results are unaffected.
 
