@@ -30,6 +30,7 @@
     }
   },
   "files": [
+    "assets/icon.png",
     "dist/",
     "!dist/**/*.test.*",
     "index.ts",
