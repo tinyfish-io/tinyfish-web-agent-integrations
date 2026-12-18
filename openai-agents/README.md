@@ -78,6 +78,7 @@ Both tools send `X-TF-Client-Name: openai-agents`.
 ## Development
 
 ```bash
+cd openai-agents
 pip install -e . -r requirements-dev.txt
 make lint
 make test

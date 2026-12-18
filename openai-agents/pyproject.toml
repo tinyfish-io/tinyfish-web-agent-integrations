@@ -8,7 +8,7 @@ version = "0.1.0"
 description = "OpenAI Agents SDK tools for TinyFish: web search (TinySearch) and page fetching (TinyFetch)"
 readme = "README.md"
 license = { text = "MIT" }
-requires-python = ">=3.10"
+requires-python = ">=3.11"
 authors = [{ name = "TinyFish", email = "support@tinyfish.io" }]
 keywords = ["openai-agents", "openai-agents-sdk", "tinyfish", "web-search", "search-api", "web-fetch", "ai-agents"]
 classifiers = [
@@ -20,7 +20,7 @@ classifiers = [
 ]
 dependencies = [
     "openai-agents>=0.2.0",
-    "tinyfish>=0.5.0",
+    "tinyfish>=0.11.1,<0.12",
 ]
 
 [project.urls]
