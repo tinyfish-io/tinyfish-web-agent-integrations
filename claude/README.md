@@ -4,15 +4,15 @@ The complete web toolkit for your agent — search, fetch, browser automation, h
 
 ## Skills
 
-The six `tinyfish-*` skills are built on TinyFish's hosted MCP server (bundled via `.mcp.json`). No install, no CLI needed — first use triggers an OAuth sign-in to your TinyFish account, or set an API key (see Authentication). Search and fetch are free; automation, browser sessions, and monitor checks are billed to your TinyFish wallet, and new users get $8 in sign-up credits. They work in any environment, including sandboxed surfaces without terminal access, except `tinyfish-browser`, which needs code execution to drive the browser.
+The six `tinyfish-*` skills are built on TinyFish's hosted MCP server (bundled via `.mcp.json`). No install, no CLI needed — first use triggers an OAuth sign-in to your TinyFish account, or set an API key (see Authentication). Automation, browser sessions, monitor checks, datasets and deep research runs are billed to your TinyFish wallet. They work in any environment, including sandboxed surfaces without terminal access, except `tinyfish-browser`, which needs code execution to drive the browser.
 
 - **`/tinyfish:tinyfish-web`** — picks the right TinyFish tool when a web task could go several ways
-- **`/tinyfish:tinyfish-websearch`** — free web search with recency/date, domain, and news/research-paper filters, free page fetching as clean markdown from up to 10 URLs at once, and deep research runs when you ask for them
+- **`/tinyfish:tinyfish-websearch`** — web search with recency/date, domain, and news/research-paper filters, page fetching as clean markdown from up to 10 URLs at once, and deep research runs when you ask for them
 - **`/tinyfish:tinyfish-automation`** — browser automation billed to your wallet: natural-language goals that click, fill forms, and extract data in a live cloud browser
 - **`/tinyfish:tinyfish-authenticated`** — automation on sites you're signed into, with saved Browser Context Profiles and Vault credentials
 - **`/tinyfish:tinyfish-browser`** — a remote stealth Chrome session over CDP for Playwright, Puppeteer, or Selenium
-- **`/tinyfish:tinyfish-monitor`** — recurring checks on a page or a search topic: $0.005 per completed check, failed checks are free
-- **`/tinyfish:tinyfish-datasets`** — tables of many entities filled from the web, such as companies, products, or places with the same columns: $0.10 per complete row
+- **`/tinyfish:tinyfish-monitor`** — recurring checks on a page or a search topic, billed per completed check
+- **`/tinyfish:tinyfish-datasets`** — tables of many entities filled from the web, such as companies, products, or places with the same columns, billed per complete row
 
 These skills are generated from the shared source in [`skills/`](../skills); edit there and run `make skills`, not here.
 

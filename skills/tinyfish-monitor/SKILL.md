@@ -6,9 +6,9 @@ description: "Watch a web page or a web topic over time with TinyFish Monitors. 
 # TinyFish Monitors
 
 A monitor re-checks a public page (`fetch`) or a search topic (`search`) on a cron schedule. **Each
-completed check, including the baseline taken at creation, bills $0.005 to the TinyFish wallet plus
-its underlying Search or Fetch at the account's effective rate; failed checks are free.**
-Use `get_wallet` for effective rates before quoting a total.
+completed check, including the baseline taken at creation, is billed to the TinyFish wallet, plus
+its underlying Search or Fetch; failed checks are not billed.**
+Use `get_wallet` for the account's rates before quoting a total.
 
 {{host-tools}}
 
@@ -16,7 +16,7 @@ Use `get_wallet` for effective rates before quoting a total.
 
 | The user wants to... | Use |
 |---|---|
-| Read a page once | `fetch_content` — free. See `tinyfish-websearch` |
+| Read a page once | `fetch_content`. See `tinyfish-websearch` |
 | Know when a public page changes | `create_monitor` with `type: "fetch"` |
 | Know when new pages or news appear on a topic | `create_monitor` with `type: "search"` |
 | Watch a page behind a login | Not a monitor — fetch monitors need a public URL. Offer a one-off authenticated run instead; {{authenticated-pointer}} |
@@ -51,7 +51,7 @@ Use `get_wallet` for effective rates before quoting a total.
 ```
 
 **Before creating one, tell the user the schedule and what it costs.** An hourly schedule is 24 checks
-a day: $0.12/day in check fees, plus any underlying Search/Fetch charges. Creating a monitor returns
+a day: 24 check fees at the account's rate, plus any underlying Search/Fetch charges. Creating a monitor returns
 its baseline result immediately.
 
 ## Managing monitors
