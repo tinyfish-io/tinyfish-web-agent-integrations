@@ -1,142 +1,117 @@
 # TinyFish for OpenClaw
 
-This plugin adds [TinyFish](https://tinyfish.ai) to OpenClaw as two providers:
+`@tiny-fish/openclaw-plugin` is the first-party TinyFish plugin for [OpenClaw](https://github.com/openclaw/openclaw). It adds TinyFish as a provider behind OpenClaw's own `web_search` and `web_fetch` tools, so agents keep using the tools they already know, and a `tinyfish_agent` tool for tasks that need a real browser.
 
-- **Web search** (`tools.web.search.provider: "tinyfish"`): ranked web, news and
-  research-paper results from TinyFish Search, with country, language, recency,
-  date-range and domain filters.
-- **Web fetch** (`tools.web.fetch.provider: "tinyfish"`): when OpenClaw's own
-  `web_fetch` cannot read a page (blocked request, a document format, or a page
-  that only renders with JavaScript), it asks TinyFish Fetch for the page as
-  clean markdown. TinyFish renders JavaScript-heavy pages in a browser when it
-  needs to.
+| Tool | What TinyFish adds |
+| ---- | ------------------ |
+| `web_search` | Live web, news and research-paper results, with date, domain, country and language filters |
+| `web_fetch` | Clean Markdown from pages OpenClaw can't read on its own, such as ones that need JavaScript, read in a real browser |
+| `tinyfish_agent` | A web agent that completes a goal on a live site: navigates, clicks, fills forms and returns structured data |
 
-It is an external plugin, published on npm. It registers through
-OpenClaw's standard `registerWebSearchProvider` and `registerWebFetchProvider`
-contracts and does not add any agent tools of its own.
-
-## Requirements
-
-- OpenClaw 2026.12.6 or later
-- A TinyFish API key from <https://agent.tinyfish.ai/api-keys>
+Search and Fetch are free within daily allowances. Web agent runs use TinyFish credits. See [docs.tinyfish.ai](https://docs.tinyfish.ai) for current limits.
 
 ## Install
 
 ```bash
 openclaw plugins install npm:@tiny-fish/openclaw-plugin
-openclaw gateway restart
 ```
 
-Keep the `npm:` prefix: without it OpenClaw looks on ClawHub, where this plugin
-is not listed, and does not fall back to npm. OpenClaw asks you to review what
-the plugin declares (one web search provider and one web fetch provider); in a
-non-interactive shell, add `--accept-capabilities` after reviewing it.
+There are three levels, and each works on its own:
 
-## Configure
+| Setup | What you get |
+| ----- | ------------ |
+| Nothing | **TinyFish Search (Free)**: pick it in `openclaw configure` (Web search) or set `tools.web.search.provider: "tinyfish-free"`. No key, no account. Shared and rate limited. |
+| An API key | Full search with higher limits, `web_fetch`, and `tinyfish_agent`. Create a key at [agent.tinyfish.ai/api-keys](https://agent.tinyfish.ai/api-keys?source=openclaw) and set `TINYFISH_API_KEY` in the Gateway environment. With the key in place and no other search provider configured, OpenClaw picks TinyFish for `web_search` and `web_fetch` on its own. |
+| Sign in | Saved website sign-ins, deep research and monitors, through TinyFish's hosted MCP server. Use **Settings → MCP → Sign in**, run `openclaw mcp login tinyfish`, or ask the agent to connect TinyFish in a direct chat. |
 
-Select TinyFish for search, fetch, or both:
+## Authentication
 
-```bash
-openclaw config set tools.web.search.provider tinyfish
-openclaw config set tools.web.fetch.provider tinyfish
-```
+Keys are resolved in this order:
 
-Selecting TinyFish Search in `openclaw configure` also makes TinyFish the
-fetch provider, unless you already chose one.
+| Source | Where |
+| ------ | ----- |
+| Plugin config | `plugins.entries.tinyfish.config.webSearch.apiKey`, `.webFetch.apiKey` or `.webAgent.apiKey` (a SecretRef works too) |
+| Another TinyFish key | Search, fetch and the web agent fall back to each other's key, so one key covers all three |
+| Environment | `TINYFISH_API_KEY` in the Gateway environment |
 
-Give OpenClaw your key in one of these ways. The plugin checks them in this
-order:
-
-1. `plugins.entries.tinyfish.config.webSearch.apiKey` (for search) or
-   `plugins.entries.tinyfish.config.webFetch.apiKey` (for fetch)
-2. the other scope's key, so one key covers both providers
-3. the `TINYFISH_API_KEY` environment variable of the Gateway
-
-Both config fields accept a SecretRef, so the key does not have to sit in the
-config file:
+## Configuration
 
 ```json5
 {
+  tools: {
+    web: {
+      search: { provider: "tinyfish" },
+      fetch: { provider: "tinyfish" },
+    },
+  },
   plugins: {
     entries: {
       tinyfish: {
         enabled: true,
         config: {
-          webSearch: {
-            apiKey: { source: "env", provider: "default", id: "TINYFISH_API_KEY" },
-          },
+          webSearch: { apiKey: "${TINYFISH_API_KEY}" },
           webFetch: {
-            timeoutSeconds: 60, // optional, default 60
-            maxAgeSeconds: 3600, // optional: accept a TinyFish cached copy up to 1 hour old; 0 prefers a live fetch
+            timeoutSeconds: 60,   // per page, including browser rendering; at most 110
+            cacheTtlSeconds: 300, // oldest cached copy to accept; 0 prefers a live fetch
+          },
+          webAgent: {
+            approval: "signed-in", // or "ask" for every run, "allow" for none
+            maxWaitSeconds: 300,  // then the run id is handed back; at most 900
           },
         },
       },
     },
   },
-  tools: {
-    web: {
-      search: { provider: "tinyfish", maxResults: 5 },
-      fetch: { provider: "tinyfish" },
-    },
-  },
 }
-```
-
-Check the result with:
-
-```bash
-openclaw infer web providers --json
-openclaw infer web search --query "OpenClaw plugins" --json
 ```
 
 ## Search parameters
 
-The agent calls OpenClaw's `web_search` tool. This provider accepts OpenClaw's
-shared arguments and TinyFish's own names:
+The agent calls `web_search` with OpenClaw's standard arguments, and TinyFish maps them:
 
-| Argument                                                          | TinyFish parameter                   | Notes                                                                                                                                   |
-| ----------------------------------------------------------------- | ------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------- |
-| `query`                                                           | `query`                              | Required, up to 2,000 characters                                                                                                        |
-| `count`                                                           | none                                 | 1 to 10. TinyFish returns about 10 results per page; the plugin keeps the first `count` (default `tools.web.search.maxResults`, else 5) |
-| `country` or `location`                                           | `location`                           | Country code such as `US` or `DE`                                                                                                       |
-| `language`                                                        | `language`                           | Language code such as `en` or `ja`                                                                                                      |
-| `freshness` (`day`, `week`, `month`, `year`) or `recency_minutes` | `recency_minutes`                    | Cannot be combined with a date range                                                                                                    |
-| `date_after` / `after_date`, `date_before` / `before_date`        | `after_date`, `before_date`          | `YYYY-MM-DD`                                                                                                                            |
-| `domain_filter`                                                   | `include_domains`, `exclude_domains` | Plain entries include, `-example.com` excludes                                                                                          |
-| `include_domains`, `exclude_domains`                              | same                                 | Arrays of domains; sent to TinyFish as one comma-separated string                                                                       |
-| `domain_type`                                                     | `domain_type`                        | `web` (default), `news`, or `research_paper`                                                                                            |
-| `pub_year_min`, `pub_year_max`                                    | same                                 | Only with `research_paper`                                                                                                              |
-| `page`                                                            | `page`                               | Starts at 0, up to 10                                                                                                                   |
-| `purpose`                                                         | `purpose`                            | Optional note on why the agent is searching                                                                                             |
+| Argument | TinyFish |
+| -------- | -------- |
+| `query`, `count` (1 to 10) | Query and result count |
+| `freshness`: `day`, `week`, `month`, `year` | Recency window |
+| `date_after`, `date_before` (YYYY-MM-DD) | Date window; not combined with `freshness` |
+| `domain_filter`, e.g. `["github.com", "-pinterest.com"]` | Only these domains; a leading `-` excludes one |
+| `country`, `language` | Location and language |
 
-Results are cached in memory for `tools.web.search.cacheTtlMinutes` (default 15;
-0 turns the cache off).
+Plugins and scripts that call the provider directly can also pass `type` (`web`, `news`, `research_paper`), `include_domains` and `exclude_domains`. For research papers, date windows become publication years, and authors, venue, year, citation count and the PDF link are added to each snippet.
 
-## Fetch behavior
+## Fetch behaviour
 
-OpenClaw decides when to call a fetch provider. It fetches the page itself
-first and turns to TinyFish when that fails. The plugin sends one URL per call
-to TinyFish Fetch with `format: "markdown"` and returns the page text, title
-and final URL. `extractMode: "text"` turns the markdown into plain text.
+OpenClaw reads a page itself first. It calls TinyFish when it can't: the site blocks it or returns an error, and, in OpenClaw releases after 2026.12.8, when the page only shows its content with JavaScript. TinyFish reads the page in a real browser and returns Markdown (or plain text in `text` mode), wrapped as untrusted external content like OpenClaw's other providers. Private and local addresses are refused before any request leaves the Gateway. When a page still can't be read, the error says why in plain words (bot challenge, sign-in required, not found, timeout), so the agent can try another route such as the browser tool.
 
-TinyFish per-URL failures (for example `page_not_found`, `bot_blocked` or
-`timeout`) come back as an error naming the TinyFish code, so OpenClaw can
-report or fall back.
+A few things happen before a fetch is reported as failed:
 
-## Security
+- A proxy error, timeout or unreachable site is tried once more.
+- If `cacheTtlSeconds` asked for a live copy and the site blocked it, TinyFish's cached copy is used instead.
+- Apple developer pages (`developer.apple.com/documentation` and the Human Interface Guidelines) are JavaScript shells, so the plugin reads Apple's own page data file and renders it to Markdown.
+- A short result that is only a "turn on JavaScript" notice counts as a failure.
 
-- The API key is only sent to `https://api.search.tinyfish.ai` and
-  `https://api.fetch.tinyfish.ai`. There is no base URL setting. Requests go
-  through OpenClaw's SSRF guard pinned to those hosts, over HTTPS, with
-  redirects refused.
-- URLs that point at private, loopback, link-local or cloud metadata addresses,
-  non-HTTP(S) schemes, or URLs with embedded credentials are refused before
-  any request.
-- Search results, page text and error details are treated as untrusted external
-  content and wrapped the way OpenClaw's own providers wrap them. Error messages
-  never include the API key.
-- Settings redact both `apiKey` fields; they are declared as secret inputs in
-  the manifest.
+Sandboxed agents only use providers bundled with OpenClaw, so they keep the default search and fetch.
+
+## Web agent
+
+`tinyfish_agent` takes a `url` and a plain-language `goal`, runs a TinyFish web agent in a remote browser, and returns the result as JSON. Optional arguments: `browser_profile` (`lite` or `stealth` for sites with bot protection), `proxy_country_code`, and `use_profile` or `profile_id` to run signed in with a browser profile saved at [agent.tinyfish.ai](https://agent.tinyfish.ai).
+
+- **Approval.** Runs that use a saved browser profile act as you on that site, so OpenClaw asks before each one, showing the site and the goal. Other runs start without asking, like `web_fetch` and the browser tool. Set `webAgent.approval` to `"ask"` to approve every run or `"allow"` to never ask. Scheduled and other unattended runs have nobody to approve them, so signed-in runs there need `"allow"`.
+- **Long runs.** The tool waits up to `maxWaitSeconds`. A run that is still going is not cancelled; the tool returns its `runId`, and `tinyfish_agent_status` reads the result later or cancels it. Status checks are free.
+- **Stopping.** Cancelling the tool call in OpenClaw cancels the run on TinyFish.
+- **Results** are wrapped as untrusted external content, like search and fetch results.
+- **Tool profiles.** The agent tools are part of the `coding`, `messaging` and `full` profiles. With a stricter allowlist, add `tools.alsoAllow: ["tinyfish"]`; sandboxed sessions need it under `tools.sandbox.tools.alsoAllow`.
+
+## Signed-in tools
+
+Signing in adds a small set of TinyFish MCP tools that the API-key tools do not cover:
+
+- **Browser profiles** (`list_profiles`, `start_profile_setup_session`, `save_profile_setup_session`): save a website sign-in once, then pass its `profile_id` to `tinyfish_agent`.
+- **Deep research** (`run_deep_research_async`, `get_deep_research`): a cited report from many sources.
+- **Monitors** (`create_monitor`, `list_monitors`, and friends): watch a page or topic on a schedule.
+- `get_wallet`: remaining credits.
+
+The server is declared by the plugin, so there is nothing to add to `mcp.servers`. To turn it off, set `mcp.servers.tinyfish.enabled: false`.
 
 ## Development
 
@@ -144,19 +119,14 @@ report or fall back.
 npm install
 npm run typecheck
 npm test
-npm run build
-npm pack
-openclaw plugins install npm-pack:./tiny-fish-openclaw-plugin-0.1.0.tgz --accept-capabilities
-openclaw plugins inspect tinyfish --runtime --json
+npm pack   # builds dist/ through prepack
+openclaw plugins install npm-pack:./tiny-fish-openclaw-plugin-<version>.tgz --force --accept-capabilities
+openclaw infer web search --provider tinyfish --query "openclaw"
+openclaw infer web fetch --provider tinyfish --url https://docs.tinyfish.ai
+openclaw plugins inspect tinyfish --runtime   # lists tinyfish_agent and the approval hook
 ```
 
-Tests mock HTTP at OpenClaw's guarded-fetch boundary and check the exact
-requests sent to TinyFish.
-
-## Support
-
-Report issues at <https://github.com/tinyfish-io/tinyfish-web-agent-integrations/issues>.
-TinyFish API documentation: <https://docs.tinyfish.ai>.
+Tests mock the network and need no key. The two `infer` commands make real calls and need `TINYFISH_API_KEY`.
 
 ## License
 

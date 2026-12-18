@@ -1,15 +1,14 @@
 {
   "compilerOptions": {
     "target": "ES2023",
-    "lib": ["ES2023", "DOM"],
     "module": "NodeNext",
     "moduleResolution": "NodeNext",
     "strict": true,
-    "noUncheckedIndexedAccess": false,
-    "esModuleInterop": true,
     "skipLibCheck": true,
-    "types": ["node"],
-    "noEmit": true
+    "esModuleInterop": true,
+    "outDir": "dist",
+    "declaration": false,
+    "types": ["node"]
   },
-  "include": ["index.ts", "src/**/*.ts", "test/**/*.ts", "vitest.config.ts"]
+  "include": ["index.ts", "src/**/*.ts"]
 }

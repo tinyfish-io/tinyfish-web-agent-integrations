@@ -1,16 +1,27 @@
 import { definePluginEntry } from "openclaw/plugin-sdk/plugin-entry";
-import { TINYFISH_PLUGIN_ID } from "./src/config.js";
+import { buildTinyFishAgentApproval, createTinyFishAgentTools } from "./src/tinyfish-agent-tool.js";
+import { TINYFISH_AGENT_TOOL_NAME } from "./src/tinyfish-config.js";
+import { createTinyFishWebFetchProvider } from "./src/tinyfish-fetch-provider.js";
 import {
-  createTinyFishWebFetchProvider,
+  createTinyFishFreeWebSearchProvider,
   createTinyFishWebSearchProvider,
-} from "./src/providers.js";
+} from "./src/tinyfish-search-provider.js";
 
 export default definePluginEntry({
-  id: TINYFISH_PLUGIN_ID,
+  id: "tinyfish",
   name: "TinyFish",
-  description: "TinyFish web search and web fetch providers",
+  description: "Web search, page fetching and web agents, powered by TinyFish",
   register(api) {
     api.registerWebSearchProvider(createTinyFishWebSearchProvider());
+    api.registerWebSearchProvider(createTinyFishFreeWebSearchProvider());
     api.registerWebFetchProvider(createTinyFishWebFetchProvider());
+    for (const tool of createTinyFishAgentTools(api)) {
+      api.registerTool(tool);
+    }
+    api.on("before_tool_call", (event) =>
+      event.toolName === TINYFISH_AGENT_TOOL_NAME
+        ? buildTinyFishAgentApproval(api, event.params)
+        : undefined,
+    );
   },
 });
