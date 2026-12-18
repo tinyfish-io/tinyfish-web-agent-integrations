@@ -64,18 +64,10 @@ class TinyFishSearchInput(BaseModel):
         default=None,
         description="Optional language code for results, such as 'en'",
     )
-    fetch_page_content: bool = Field(
-        default=False,
-        description=(
-            "Also return each result's page text in results[].fetch "
-            "(results[].fetch_error if a page cannot be read). Slower and much "
-            "larger output; use it only when snippets are not enough"
-        ),
-    )
 
 
 class _TinyFishSearchPageOnInput(TinyFishSearchInput):
-    """Search input when the developer turns page content on by default."""
+    """Search input when the developer turns page content on."""
 
     fetch_page_content: bool = Field(
         default=True,
@@ -84,20 +76,6 @@ class _TinyFishSearchPageOnInput(TinyFishSearchInput):
             "(results[].fetch_error if a page cannot be read). Set false when "
             "snippets are enough; page text is slower and much larger"
         ),
-    )
-
-
-class _TinyFishSearchNoPageInput(BaseModel):
-    """Search input when the developer turns page content off."""
-
-    query: str = Field(description="The web search query to run")
-    location: Optional[str] = Field(
-        default=None,
-        description="Optional location to scope results, such as 'United States'",
-    )
-    language: Optional[str] = Field(
-        default=None,
-        description="Optional language code for results, such as 'en'",
     )
 
 
@@ -309,47 +287,37 @@ class TinyFishSearch(BaseTool):
     description: str = (
         "Search the web using TinyFish and return structured search results. "
         "Use this when an agent needs to discover relevant URLs or current "
-        "web pages before fetching content or running browser automation. "
-        "Set fetch_page_content to true to get each result's page text in the "
-        "same call."
+        "web pages before fetching content or running browser automation."
     )
     args_schema: Type[BaseModel] = TinyFishSearchInput
     api_wrapper: TinyFishAPIWrapper = Field(default_factory=TinyFishAPIWrapper)
     fetch_page_content: Union[bool, Dict[str, Any], None] = None
-    """Developer setting for page content. ``None`` (default): the model may
-    turn it on. ``True`` or a dict of fetch options: on by default, the model
-    may turn it off. ``False``: off; the input is left out of the schema and
-    description, and a value sent anyway is ignored."""
+    """Developer setting for page content. ``None`` (default) or ``False``:
+    off; the input is left out of the schema and description, and a value sent
+    anyway is ignored. ``True`` or a dict of fetch options: on by default, and
+    the model may turn it off."""
 
     @model_validator(mode="after")
     def _apply_page_content_setting(self) -> "TinyFishSearch":
         encode_fetch(self.fetch_page_content)  # fails early on a bad dict
-        if self.fetch_page_content is None:
-            return self
+        if self.fetch_page_content is None or self.fetch_page_content is False:
+            return self  # off: the default schema has no page-content input
         if "args_schema" not in self.model_fields_set:
-            self.args_schema = (
-                _TinyFishSearchNoPageInput
-                if self.fetch_page_content is False
-                else _TinyFishSearchPageOnInput
-            )
+            self.args_schema = _TinyFishSearchPageOnInput
         if "description" not in self.model_fields_set:
-            base = self.description.split(" Set fetch_page_content")[0]
-            if self.fetch_page_content is False:
-                self.description = base
-            else:
-                self.description = (
-                    base + " Each result includes its page text unless "
-                    "fetch_page_content is set to false."
-                )
+            self.description += (
+                " Each result includes its page text unless "
+                "fetch_page_content is set to false."
+            )
         return self
 
     def _page_kwargs(self, requested: Optional[bool]) -> Dict[str, Any]:
         """What to pass the wrapper, from the setting and the model's input."""
         setting = self.fetch_page_content
-        if setting is False:
+        if setting is None or setting is False:
             return {}
         if requested is None:
-            requested = setting is not None
+            requested = True
         if not requested:
             return {}
         return {"fetch_page_content": setting if isinstance(setting, dict) else True}

@@ -66,7 +66,7 @@ class Wire:
 
 
 def test_fetch_sends_param_and_returns_page() -> None:
-    wire = Wire(_ok(FIXTURE), include_domains=["iana.org"])
+    wire = Wire(_ok(FIXTURE), include_domains=["iana.org"], fetch_page_content=True)
     results = asyncio.run(wire.search("example domain iana", fetch_page_content=True))
 
     (request,) = wire.requests
@@ -87,7 +87,7 @@ def test_fetch_sends_param_and_returns_page() -> None:
 
 
 def test_page_text_is_cut_to_max_page_chars() -> None:
-    wire = Wire(_ok(FIXTURE), max_page_chars=20)
+    wire = Wire(_ok(FIXTURE), max_page_chars=20, fetch_page_content=True)
     results = asyncio.run(wire.search("q", fetch_page_content=True))
 
     page = FIXTURE["results"][0]["fetch"]
@@ -110,14 +110,17 @@ def test_without_fetch_request_and_results_are_unchanged() -> None:
 
 
 def test_fetch_checks_params_like_search_query() -> None:
-    wire = Wire(_ok(FIXTURE))
+    wire = Wire(_ok(FIXTURE), fetch_page_content=True)
     with pytest.raises(ModelRetry, match="page must be between 0 and 10"):
         asyncio.run(wire.search("q", page=11, fetch_page_content=True))
     assert wire.requests == []
 
 
 def test_fetch_api_error_becomes_model_retry() -> None:
-    wire = Wire(lambda request: httpx.Response(400, json={"error": "bad fetch"}))
+    wire = Wire(
+        lambda request: httpx.Response(400, json={"error": "bad fetch"}),
+        fetch_page_content=True,
+    )
     with pytest.raises(ModelRetry, match="TinyFish request failed"):
         asyncio.run(wire.search("q", fetch_page_content=True))
 
@@ -126,7 +129,7 @@ def test_fetch_keeps_sdk_retries() -> None:
     responses = iter(
         [httpx.Response(503, json={"error": "busy"}), httpx.Response(200, json=FIXTURE)]
     )
-    wire = Wire(lambda request: next(responses))
+    wire = Wire(lambda request: next(responses), fetch_page_content=True)
     results = asyncio.run(wire.search("q", fetch_page_content=True))
 
     assert len(wire.requests) == 2
@@ -135,7 +138,8 @@ def test_fetch_keeps_sdk_retries() -> None:
 
 def test_fetch_in_the_tool_definition() -> None:
     model = TestModel(call_tools=[])
-    Agent(model, capabilities=[TinyFish(api_key="k")]).run_sync("hi")
+    capability = TinyFish(api_key="k", fetch_page_content=True)
+    Agent(model, capabilities=[capability]).run_sync("hi")
     params = model.last_model_request_parameters
     assert params is not None
     search = next(t for t in params.function_tools if t.name == "tinyfish_search")
@@ -143,7 +147,7 @@ def test_fetch_in_the_tool_definition() -> None:
     assert "fetch" not in search.parameters_json_schema["properties"]
     fetch = search.parameters_json_schema["properties"]["fetch_page_content"]
     assert fetch["type"] == "boolean"
-    assert fetch["default"] is False
+    assert fetch["default"] is True
     assert len(fetch.get("description", "")) <= 1024
     assert search.parameters_json_schema["required"] == ["query"]
 
@@ -206,15 +210,12 @@ def test_on_by_default_and_model_may_turn_it_off(setting: Any, sent: str) -> Non
     assert "fetch" not in off.url.params
 
 
-def test_default_setting_lets_the_model_turn_it_on() -> None:
-    wire = Wire(_ok(FIXTURE))
+def test_page_content_is_off_by_default() -> None:
+    wire = Wire(_ok(PLAIN))
     tool = _run_with_model_args(wire, {"query": "q", "fetch_page_content": True})
 
-    assert (
-        tool.parameters_json_schema["properties"]["fetch_page_content"]["default"]
-        is False
-    )
-    assert wire.requests[0].url.params["fetch"] == "{}"
+    assert "fetch_page_content" not in tool.parameters_json_schema["properties"]
+    assert "fetch" not in wire.requests[0].url.params
 
 
 @pytest.mark.parametrize(

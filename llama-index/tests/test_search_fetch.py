@@ -65,7 +65,7 @@ class Wire:
 def tool(monkeypatch: pytest.MonkeyPatch) -> TinyFishToolSpec:
     for name in ("TF_API_INTEGRATION", "TF_CLIENT_NAME", "TF_CLIENT_VERSION"):
         monkeypatch.delenv(name, raising=False)
-    return TinyFishToolSpec(api_key="test-key")
+    return TinyFishToolSpec(api_key="test-key", fetch_page_content=True)
 
 
 def test_fetch_sends_param_and_adds_page_text(tool: TinyFishToolSpec) -> None:
@@ -116,7 +116,7 @@ async def test_async_fetch(tool: TinyFishToolSpec) -> None:
 
 def test_without_fetch_request_is_unchanged(tool: TinyFishToolSpec) -> None:
     wire = Wire(tool, _ok(PLAIN))
-    docs = tool.tinyfish_search("q", location="US")
+    docs = tool.tinyfish_search("q", location="US", fetch_page_content=False)
 
     assert dict(wire.requests[0].url.params) == {"query": "q", "location": "US"}
     assert docs[0].text == (
@@ -151,10 +151,21 @@ def test_fetch_in_the_tool_schema(tool: TinyFishToolSpec) -> None:
     properties = spec["function"]["parameters"]["properties"]
     assert "fetch" not in properties
     assert properties["fetch_page_content"] == {
-        "default": False,
+        "default": True,
         "title": "Fetch Page Content",
         "type": "boolean",
     }
+
+
+def test_page_content_is_off_by_default() -> None:
+    spec = TinyFishToolSpec(api_key="test-key")
+    search = spec.to_tool_list()[0]
+    tool_spec: Any = search.metadata.to_openai_tool()
+    assert "fetch_page_content" not in tool_spec["function"]["parameters"]["properties"]
+    assert "fetch_page_content" not in search.metadata.description
+    wire = Wire(spec, _ok(PLAIN))
+    spec.tinyfish_search("q", fetch_page_content=True)
+    assert "fetch" not in wire.requests[0].url.params
 
 
 def _long_pages(n: int = 10, size: int = 35_000) -> Dict[str, Any]:
@@ -179,7 +190,9 @@ def test_page_text_is_cut_by_default(tool: TinyFishToolSpec) -> None:
 
 
 def test_page_text_cap_is_configurable() -> None:
-    tool = TinyFishToolSpec(api_key="test-key", max_page_chars=50)
+    tool = TinyFishToolSpec(
+        api_key="test-key", max_page_chars=50, fetch_page_content=True
+    )
     Wire(tool, _ok(FIXTURE))
     docs = tool.tinyfish_search("q", fetch_page_content=True)
 

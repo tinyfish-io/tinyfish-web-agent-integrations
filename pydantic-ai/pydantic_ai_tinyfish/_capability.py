@@ -268,10 +268,9 @@ class TinyFish(AbstractCapability[AgentDepsT]):
     """Replace the default instructions; `''` adds none."""
 
     fetch_page_content: bool | Mapping[str, Any] | None = None
-    """Page content in `tinyfish_search`. `None`: the model may turn it on.
-    `True` or a dict of fetch options: on by default, the model may turn it off.
-    `False`: off; the input is left out of the tool's schema and a value sent
-    anyway is ignored."""
+    """Page content in `tinyfish_search`. `None` (default) or `False`: off; the
+    input is left out of the tool's schema and a value sent anyway is ignored.
+    `True` or a dict of fetch options: on by default, the model may turn it off."""
 
     client: AsyncTinyFish | None = None
     """A ready `AsyncTinyFish` client for search and fetch, e.g. to share one.
@@ -330,8 +329,8 @@ class TinyFish(AbstractCapability[AgentDepsT]):
         profile = BrowserProfile(self.browser_profile)
         page_setting = self.fetch_page_content
         page_fetch = _encode_fetch(page_setting)
-        page_allowed = page_setting is not False
-        page_default = page_setting is not None and page_allowed
+        page_allowed = page_setting is not None and page_setting is not False
+        page_default = page_allowed
 
         async def tinyfish_search(
             query: str,
@@ -483,11 +482,7 @@ class TinyFish(AbstractCapability[AgentDepsT]):
                 properties["fetch_page_content"]["description"] = _PAGE_ON_DESCRIPTION
             return replace(tool_def, parameters_json_schema=schema)
 
-        search_tool: Any = (
-            tinyfish_search
-            if page_setting is None
-            else Tool(tinyfish_search, prepare=prepare_search)
-        )
+        search_tool: Any = Tool(tinyfish_search, prepare=prepare_search)
         tools: list[Any] = [search_tool, tinyfish_fetch]
         if self.include_web_agent:
             tools.append(tinyfish_web_agent)

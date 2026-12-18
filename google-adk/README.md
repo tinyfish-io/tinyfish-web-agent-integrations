@@ -36,7 +36,7 @@ export GOOGLE_API_KEY="your-gemini-key"
 | `tinyfish_queue_run` | Start an automation asynchronously. Returns a `run_id`. |
 | `tinyfish_get_run` | Check status and get results of a run by `run_id`. |
 | `tinyfish_list_runs` | List recent automation runs, optionally filtered by status. |
-| `tinyfish_search` | Search the web and return structured results. With `fetch_page_content=True`, each result also carries its page text in `fetch` (text cut to 20,000 characters, or to `TINYFISH_MAX_PAGE_CHARS`), or `fetch_error` when the page could not be read. |
+| `tinyfish_search` | Search the web and return structured results. With `make_tinyfish_search(fetch_page_content=True)`, each result also carries its page text in `fetch` (text cut to 20,000 characters, or to `TINYFISH_MAX_PAGE_CHARS`), or `fetch_error` when the page could not be read. |
 | `tinyfish_fetch` | Fetch clean content from one or more URLs. |
 | `tinyfish_create_browser_session` | Create a remote browser session and return connection URLs. |
 
@@ -119,9 +119,8 @@ search_text_only = make_tinyfish_search(fetch_page_content=False)
 search_with_pages = make_tinyfish_search(fetch_page_content=True)
 ```
 
-- `None` (default): the plain `tinyfish_search`; the model may turn page content on.
+- `None` (default) or `False`: the plain `tinyfish_search`, with no page-content input.
 - `True`, or a dict of fetch options sent as the Search API's `fetch` parameter (at most 256 characters of JSON): page content is on by default and the model may turn it off.
-- `False`: the `fetch_page_content` input is left out of the tool's schema and description, and a value sent anyway is ignored.
 
 Both are still named `tinyfish_search`. `TINYFISH_MAX_PAGE_CHARS` sets the most
 characters kept of each page's text (default 20,000).

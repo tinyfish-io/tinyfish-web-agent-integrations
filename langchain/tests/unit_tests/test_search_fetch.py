@@ -216,7 +216,7 @@ class TestSearchToolFetch:
     def test_tool_passes_fetch_true(self, wrapper: TinyFishAPIWrapper) -> None:
         seen: List[httpx.Request] = []
         client = _sync_client(_ok(FIXTURE), seen)
-        tool = TinyFishSearch(api_wrapper=wrapper)
+        tool = TinyFishSearch(api_wrapper=wrapper, fetch_page_content=True)
         with patch.object(wrapper, "_make_client", return_value=client):
             out = json.loads(tool.invoke({"query": "q", "fetch_page_content": True}))
 
@@ -239,9 +239,17 @@ class TestSearchToolFetch:
 
         assert len(spec["description"]) <= 1024
         assert "fetch" not in spec["parameters"]["properties"]
+        # Page content is opt-in: the default tool never shows the input.
+        assert "fetch_page_content" not in spec["parameters"]["properties"]
+        assert "page text" not in spec["description"]
+        assert spec["parameters"]["required"] == ["query"]
+
+        spec = convert_to_openai_tool(
+            TinyFishSearch(api_wrapper=wrapper, fetch_page_content=True)
+        )["function"]
         fetch = spec["parameters"]["properties"]["fetch_page_content"]
         assert fetch["type"] == "boolean"
-        assert fetch["default"] is False
+        assert fetch["default"] is True
         assert "anyOf" not in fetch
         assert len(fetch["description"]) <= 1024
         assert spec["parameters"]["required"] == ["query"]
@@ -350,12 +358,11 @@ class TestPageContentSetting:
         seen = self._invoke(wrapper, tool, {"query": "q"})
         assert seen[0].url.params["fetch"] == '{"a":1}'
 
-    def test_default_setting_keeps_the_original_schema(
-        self, wrapper: TinyFishAPIWrapper
-    ) -> None:
+    def test_default_setting_is_off(self, wrapper: TinyFishAPIWrapper) -> None:
         tool = TinyFishSearch(api_wrapper=wrapper)
         assert tool.args_schema is TinyFishSearchInput
-        seen = self._invoke(wrapper, tool, {"query": "q"})
+        assert "fetch_page_content" not in TinyFishSearchInput.model_fields
+        seen = self._invoke(wrapper, tool, {"query": "q", "fetch_page_content": True})
         assert "fetch" not in seen[0].url.params
 
     def test_bad_dict_setting_fails_at_construction(

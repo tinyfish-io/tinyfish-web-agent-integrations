@@ -21,6 +21,8 @@ from tinyfish import TinyFish
 from tinyfish_adk import make_tinyfish_search, tinyfish_search
 from tinyfish_adk.tools import _MAX_PAGE_CHARS
 
+_paged = make_tinyfish_search(fetch_page_content=True)
+
 FIXTURE = json.loads(
     (Path(__file__).parent / "fixtures" / "search_with_fetch.json").read_text()
 )
@@ -72,9 +74,7 @@ def plain() -> Iterator[Wire]:
 
 
 def test_fetch_sends_param_and_keeps_page_fields(with_pages: Wire) -> None:
-    out = json.loads(
-        tinyfish_search("example domain iana", language="en", fetch_page_content=True)
-    )
+    out = json.loads(_paged("example domain iana", language="en"))
 
     (request,) = with_pages.requests
     assert request.url.host == "api.search.tinyfish.ai"
@@ -101,13 +101,13 @@ def test_fetch_errors_become_tool_error_text(with_pages: Wire) -> None:
     with_pages.handler = lambda request: httpx.Response(
         400, json={"error": "bad fetch"}
     )
-    out = tinyfish_search("q", fetch_page_content=True)
+    out = _paged("q")
 
     assert out.startswith("Error:")
 
 
 def test_fetch_checks_query_like_search_query(with_pages: Wire) -> None:
-    out = tinyfish_search("   ", fetch_page_content=True)
+    out = _paged("   ")
 
     assert out == "Error: query must be a non-empty string"
     assert with_pages.requests == []
@@ -118,7 +118,7 @@ def test_fetch_keeps_sdk_retries(with_pages: Wire) -> None:
         [httpx.Response(503, json={"error": "busy"}), httpx.Response(200, json=FIXTURE)]
     )
     with_pages.handler = lambda request: next(responses)
-    out = json.loads(tinyfish_search("q", fetch_page_content=True))
+    out = json.loads(_paged("q"))
 
     assert len(with_pages.requests) == 2
     assert out["results"][0]["fetch"]["title"] == "Example Domains"
@@ -130,11 +130,8 @@ def test_declaration_sent_to_the_model() -> None:
     assert len(declaration.description) <= 1024
     schema = declaration.parameters_json_schema
     assert "fetch" not in schema["properties"]
-    assert schema["properties"]["fetch_page_content"] == {
-        "default": False,
-        "title": "Fetch Page Content",
-        "type": "boolean",
-    }
+    # Page content is opt-in: the default tool never shows the input.
+    assert "fetch_page_content" not in schema["properties"]
     assert schema["required"] == ["query"]
 
 
@@ -155,7 +152,7 @@ def test_page_text_is_cut_by_default(
 ) -> None:
     monkeypatch.delenv("TINYFISH_MAX_PAGE_CHARS", raising=False)
     with_pages.handler = lambda request: httpx.Response(200, json=_long_pages())
-    raw = tinyfish_search("q", fetch_page_content=True)
+    raw = _paged("q")
 
     for result in json.loads(raw)["results"]:
         assert result["fetch"]["text"] == "x" * _MAX_PAGE_CHARS + "\n\n[truncated]"
@@ -166,7 +163,7 @@ def test_page_text_cap_from_env(
     with_pages: Wire, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     monkeypatch.setenv("TINYFISH_MAX_PAGE_CHARS", "50")
-    out = json.loads(tinyfish_search("q", fetch_page_content=True))
+    out = json.loads(_paged("q"))
 
     page = FIXTURE["results"][0]["fetch"]["text"]
     assert out["results"][0]["fetch"]["text"] == page[:50] + "\n\n[truncated]"
@@ -178,7 +175,7 @@ def test_bad_page_text_cap_is_an_error(
     with_pages: Wire, monkeypatch: pytest.MonkeyPatch, bad: str
 ) -> None:
     monkeypatch.setenv("TINYFISH_MAX_PAGE_CHARS", bad)
-    out = tinyfish_search("q", fetch_page_content=True)
+    out = _paged("q")
 
     assert out.startswith("Error: TINYFISH_MAX_PAGE_CHARS must be")
     assert with_pages.requests == []
@@ -203,6 +200,7 @@ def _run_tool(tool: FunctionTool, args: dict[str, Any]) -> Any:
 
 def test_make_search_default_is_the_plain_tool() -> None:
     assert make_tinyfish_search() is tinyfish_search
+    assert make_tinyfish_search(fetch_page_content=False) is tinyfish_search
 
 
 def test_hard_off_removes_input_and_ignores_it(plain: Wire) -> None:

@@ -315,11 +315,10 @@ class TinyFishToolSpec(BaseToolSpec):
             agent_timeout: Seconds to wait for a web agent run to finish.
             max_page_chars: Most characters of each result's page text kept
                 when a search asks for page content.
-            fetch_page_content: ``None`` (default): the model may turn page
-                content on in ``tinyfish_search``. ``True`` or a dict of fetch
-                options: on by default, the model may turn it off. ``False``:
-                off; the input is left out of the tool's schema and
-                description, and a value sent anyway is ignored.
+            fetch_page_content: ``None`` (default) or ``False``: off; the
+                input is left out of ``tinyfish_search``'s schema and
+                description, and a value sent anyway is ignored. ``True`` or a
+                dict of fetch options: on by default, the model may turn it off.
 
         """
         self.api_key = api_key or os.environ.get("TINYFISH_API_KEY")
@@ -331,15 +330,14 @@ class TinyFishToolSpec(BaseToolSpec):
             raise ValueError("max_page_chars must be at least 1")
         self.max_page_chars = max_page_chars
         self._page_fetch = _encode_fetch(fetch_page_content)
-        self._page_allowed = fetch_page_content is not False
-        if fetch_page_content is not None:
-            on = fetch_page_content is not False
-            self.tinyfish_search = _with_page_setting(  # type: ignore[method-assign]
-                self.tinyfish_search, on
-            )
-            self.atinyfish_search = _with_page_setting(  # type: ignore[method-assign]
-                self.atinyfish_search, on
-            )
+        on = fetch_page_content is not None and fetch_page_content is not False
+        self._page_allowed = on
+        self.tinyfish_search = _with_page_setting(  # type: ignore[method-assign]
+            self.tinyfish_search, on
+        )
+        self.atinyfish_search = _with_page_setting(  # type: ignore[method-assign]
+            self.atinyfish_search, on
+        )
         self.browser_profile = BrowserProfile(browser_profile)
         self.agent_timeout = agent_timeout
         self.client = _TaggedTinyFish(api_key=self.api_key)

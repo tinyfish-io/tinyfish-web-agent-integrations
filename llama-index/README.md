@@ -4,7 +4,7 @@
 
 | Tool | Use it for |
 | --- | --- |
-| `tinyfish_search` | Pages about a topic, news, or research papers. Returns ranked results with title, URL and snippet, with filters for country, language, domains, recency and result type; `fetch_page_content=True` adds each result's page text. |
+| `tinyfish_search` | Pages about a topic, news, or research papers. Returns ranked results with title, URL and snippet, with filters for country, language, domains, recency and result type; page text is off unless you turn it on with `fetch_page_content`. |
 | `tinyfish_fetch` | The content of URLs you already have. Reads up to 10 URLs per call, including pages that need JavaScript, as clean markdown or HTML. |
 | `tinyfish_web_agent` | Something done on a site: a form, a multi-step flow, or data that only appears after clicking. Give it a URL and a goal; it runs a real browser and returns JSON. |
 
@@ -93,8 +93,8 @@ Every tool has an async version (`atinyfish_search`, `atinyfish_fetch`, `atinyfi
 - `api_key`: defaults to `TINYFISH_API_KEY`.
 - `browser_profile`: `"lite"` for speed, `"stealth"` for sites with bot protection (web agent only).
 - `agent_timeout`: seconds to wait for a web agent run.
-- `max_page_chars`: most characters of each result's page text kept when a search uses `fetch_page_content=True`.
-- `fetch_page_content`: `None` lets the model turn page content on in `tinyfish_search`. `True`, or a dict of fetch options sent as the Search API's `fetch` parameter (at most 256 characters of JSON), turns it on by default and the model may turn it off. `False` leaves the input out of the tool's schema and description, and a value sent anyway is ignored.
+- `max_page_chars`: most characters of each result's page text kept when page content is on.
+- `fetch_page_content`: `None` (default) or `False` keeps page content off: the input is left out of `tinyfish_search`'s schema and description, and a value sent anyway is ignored. `True`, or a dict of fetch options sent as the Search API's `fetch` parameter (at most 256 characters of JSON), turns it on by default and the model may turn it off.
 
 ### `tinyfish_search`
 
@@ -107,17 +107,17 @@ Every tool has an async version (`atinyfish_search`, `atinyfish_fetch`, `atinyfi
 | `recency_minutes` | Only results from the last N minutes |
 | `domain_type` | `"web"` (default), `"news"` or `"research_paper"` |
 | `page` | Result page, starting at 0; up to 10 results per page |
-| `fetch_page_content` | `True` to also return each result's page text in the same call |
+| `fetch_page_content` | Only with `TinyFishToolSpec(fetch_page_content=True)`: `False` skips each result's page text |
 
 Each document's text starts with the title and URL, so the agent can cite and fetch them; the metadata has `url`, `title`, `site_name`, `position` and, when known, `date`.
 
-With `fetch_page_content=True`, each document's text continues with the page as markdown, cut to `max_page_chars` (default 20,000) and ending with `[truncated]` when cut, and the metadata adds `final_url` and, when known, `description`, `language`, `author` and `published_date`. When a page could not be read, the text says why and the metadata has `fetch_error` (the reason) and, when known, `fetch_status`:
+With page content on, each document's text continues with the page as markdown, cut to `max_page_chars` (default 20,000) and ending with `[truncated]` when cut, and the metadata adds `final_url` and, when known, `description`, `language`, `author` and `published_date`. When a page could not be read, the text says why and the metadata has `fetch_error` (the reason) and, when known, `fetch_status`:
 
 ```python
 from llama_index.tools.tinyfish import TinyFishToolSpec
 
-tinyfish = TinyFishToolSpec()
-for doc in tinyfish.tinyfish_search("IANA example domains", fetch_page_content=True):
+tinyfish = TinyFishToolSpec(fetch_page_content=True)
+for doc in tinyfish.tinyfish_search("IANA example domains"):
     print(doc.metadata["url"], doc.metadata.get("fetch_error") or len(doc.text))
 ```
 

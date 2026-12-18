@@ -423,7 +423,6 @@ def tinyfish_search(
     query: str,
     location: str = "",
     language: str = "",
-    fetch_page_content: bool = False,
 ) -> str:
     """Search the web using TinyFish.
 
@@ -432,17 +431,12 @@ def tinyfish_search(
         location: Optional location to scope results, such as
             "United States".
         language: Optional language code, such as "en".
-        fetch_page_content: Also return each result's page text in
-            results[].fetch (results[].fetch_error if a page
-            cannot be read). Slower and much larger output; use it
-            only when snippets are not enough.
 
     Returns:
         JSON string with search query, results, and total result
         count, or an error message.
     """
-    fetch = _FETCH_DEFAULTS if fetch_page_content else None
-    return _search(query, location, language, fetch)
+    return _search(query, location, language, None)
 
 
 def make_tinyfish_search(
@@ -451,42 +445,16 @@ def make_tinyfish_search(
     """Return a ``tinyfish_search`` tool with a developer page-content setting.
 
     Args:
-        fetch_page_content: ``None`` (default): the plain ``tinyfish_search``,
-            where the model may turn page content on. ``True`` or a dict of
-            fetch options: on by default, and the model may turn it off.
-            ``False``: off; the input is left out of the tool's schema and
-            description, and a value sent anyway is ignored.
+        fetch_page_content: ``None`` (default) or ``False``: the plain
+            ``tinyfish_search``, with no page-content input. ``True`` or a dict
+            of fetch options: on by default, and the model may turn it off.
 
     Raises:
         ValueError: the setting is not None, a bool or a dict, or the dict is
             not JSON-serializable or encodes to more than 256 characters.
     """
-    if fetch_page_content is None:
+    if fetch_page_content is None or fetch_page_content is False:
         return tinyfish_search
-    if fetch_page_content is False:
-
-        def tinyfish_search_text_only(
-            query: str,
-            location: str = "",
-            language: str = "",
-        ) -> str:
-            """Search the web using TinyFish.
-
-            Args:
-                query: Search query.
-                location: Optional location to scope results, such as
-                    "United States".
-                language: Optional language code, such as "en".
-
-            Returns:
-                JSON string with search query, results, and total result
-                count, or an error message.
-            """
-            return _search(query, location, language, None)
-
-        tinyfish_search_text_only.__name__ = "tinyfish_search"
-        tinyfish_search_text_only.__qualname__ = "tinyfish_search"
-        return tinyfish_search_text_only
 
     encoded = _encode_fetch(fetch_page_content)
 
