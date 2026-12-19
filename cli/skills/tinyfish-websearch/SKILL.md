@@ -1,6 +1,6 @@
 ---
 name: tinyfish-websearch
-description: "Free web search and page reading with TinyFish search and fetch_content. Use for any question needing current web information, reading known URLs, or multi-source research such as competitive analysis, literature reviews, lead generation, or deep dives, including phrases like 'research this', 'find everything about', 'find me all', or 'deep dive on'. Starts a billed TinyFish deep research run only when the user explicitly asks for deep research, a comprehensive or cited report, a literature review, a survey, or a landscape."
+description: "Web search and page reading with TinyFish search and fetch_content. Use for any question needing current web information, reading known URLs, or multi-source research such as competitive analysis, literature reviews, lead generation, or deep dives, including phrases like 'research this', 'find everything about', 'find me all', or 'deep dive on'. Starts a billed TinyFish deep research run only when the user explicitly asks for deep research, a comprehensive or cited report, a literature review, a survey, or a landscape."
 ---
 
 # TinyFish Web Search
@@ -9,14 +9,14 @@ You are the orchestrator. Understand the question, decide how much work it deser
 passes, then compile and deliver. If you have a subagent tool, see "Fanning out" for when to delegate
 instead.
 
-Two tools do most of the work, and **both are free**, so search-and-fetch depth costs latency and
-context — never money. Deep research runs, below, are the exception: each is billed.
+Two tools do most of the work, and neither runs automation steps, so go as deep with search and
+fetch as the task needs. Deep research runs, below, are billed per run.
 
 - **`search`** — ranked web results with titles, snippets, URLs. Filters for recency, date range,
   domain include/exclude, news, and research papers.
 - **`fetch_content`** — up to **10 URLs per call**, rendered and returned as clean markdown.
 
-Do not use `run_web_automation` for research. It costs $0.016 per step and is for *acting* on
+Do not use `run_web_automation` for research. It is metered per step and is for *acting* on
 sites, not reading them. The only exception is a page that requires a login to read; for that, see `tinyfish-authenticated`.
 
 ## Deep research runs

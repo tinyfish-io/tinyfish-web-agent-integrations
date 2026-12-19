@@ -7,8 +7,8 @@ description: "Build a table of many entities found on the web with TinyFish Data
 
 A dataset is a table filled from the web: TinyFish designs the columns from a prompt, then finds and
 fills one row per entity. **Filling takes minutes and is billed per complete row added** to the
-TinyFish wallet; incomplete, skipped and failed rows are free. A standard rate is $0.10/complete row;
-use `get_wallet` for the account's effective rate. Concurrency depends on the account; a refusal
+TinyFish wallet; incomplete, skipped and failed rows are not billed. Use `get_wallet` for the
+account's rate. Concurrency depends on the account; a refusal
 states its limit and retry timing.
 
 **In Hermes, every tool this skill names is the plugin's `tinyfish_<name>`**: `create_monitor` is
@@ -20,14 +20,14 @@ configured, use the `tinyfish_*` tools, not its copies.
 
 | The user wants to... | Use |
 |---|---|
-| One fact, one page, or a short answer | `search` / `fetch_content` — free. See `tinyfish-websearch` |
-| A few rows from pages they already named | `fetch_content` on those URLs — free |
+| One fact, one page, or a short answer | `search` / `fetch_content`. See `tinyfish-websearch` |
+| A few rows from pages they already named | `fetch_content` on those URLs |
 | A table of many entities with the same fields, sources not yet known | `create_dataset` |
 | Data behind a login | Not a dataset — rows come from the public web. Offer an authenticated run instead; run `tinyfish_agent` with a `profile_id` from `tinyfish_list_profiles` |
 | To know when something changes | `tinyfish-monitor` |
 
 **Before creating one, tell the user the row count and what it can cost at their effective rate.**
-For example, 100 completed rows at $0.10/row is $10.
+For example, 100 completed rows cost 100 times the account's per-row rate.
 
 ## Creating one
 

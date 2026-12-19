@@ -6,7 +6,7 @@ you're logged into — from the [Pi coding agent](https://pi.dev).
 This package connects Pi to [TinyFish](https://www.tinyfish.ai), a web agent built for AI. Where
 search tools stop at retrieval, TinyFish also *acts*: it puts an agent in a real browser that clicks,
 fills forms, navigates flows, and works inside applications using saved sessions and password-manager
-credentials. Search and page extraction are free.
+credentials.
 
 ## Install
 
@@ -36,13 +36,13 @@ Either path works. Pick one — you don't need both.
 
 | Skill | What it does |
 |---|---|
-| `tinyfish-web` | Router — picks the right tool for a web task, and keeps free reads from being done as metered automations |
+| `tinyfish-web` | Router — picks the right tool for a web task, and keeps reads from being done as metered automations |
 | `tinyfish-websearch` | Research orchestrator: plans the work, runs it in passes, compiles deduplicated cited results |
 | `tinyfish-automation` | Goal-driven automation: goal writing, structured output, and diagnosing bot detection |
 | `tinyfish-authenticated` | Automating logged-in sites with Browser Context Profiles and Vault credentials |
 | `tinyfish-browser` | Remote browser sessions driven over CDP from your own code |
 | `tinyfish-monitor` | Recurring monitors on a page or search topic — price drops, restocks, new listings, news |
-| `tinyfish-datasets` | Tables of many entities filled from the web — plan the columns, create, poll, page through rows; $0.10 per complete row |
+| `tinyfish-datasets` | Tables of many entities filled from the web — plan the columns, create, poll, page through rows, billed per complete row |
 
 Each is also available on demand as `/skill:tinyfish-web`, and so on.
 

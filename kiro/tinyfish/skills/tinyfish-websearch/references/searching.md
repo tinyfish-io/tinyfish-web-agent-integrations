@@ -1,7 +1,7 @@
 # Querying TinyFish search
 
 `search` returns ranked web results — `position`, `site_name`, `title`, `snippet`, `url`, and `date`
-when known. It is free, so run as many as the task needs.
+when known. Run as many as the task needs.
 
 > **Full reference:** <https://docs.tinyfish.ai/api-reference/search-the-web> documents every
 > parameter, range, and response field. **The tool schema is authoritative** for what's callable

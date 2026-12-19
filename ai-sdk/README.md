@@ -6,7 +6,7 @@ Web search, page fetch and web agent tools for the [Vercel AI SDK](https://ai-sd
 - **`tinyfishFetch`** reads up to 10 pages at once. Each page is rendered in a real browser, so JavaScript-heavy sites work, and comes back as clean Markdown.
 - **`tinyfishWebAgent`** runs a goal on a website with the TinyFish Web Agent: it drives a real browser to click, type, fill forms and page through results, and returns structured JSON.
 
-Works with AI SDK 5, 6 and 7. Search and Fetch are free within daily allowances.
+Works with AI SDK 5, 6 and 7.
 
 ## Install
 

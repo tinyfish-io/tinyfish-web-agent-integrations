@@ -20,7 +20,7 @@ TinyFish tool-routing guidance:
 
 SETUP_CONTEXT_MARKER = '<tinyfish-setup-context version="1">'
 SETUP_GUIDANCE = f"""{SETUP_CONTEXT_MARKER}
-TinyFish is installed but has no API key, so its web search, fetch, and browser tools are unavailable. If the user needs web access, tell them to create a free key at {API_KEY_URL} and run `hermes tinyfish setup`."""
+TinyFish is installed but has no API key, so its web search, fetch, and browser tools are unavailable. If the user needs web access, tell them to create a key at {API_KEY_URL} and run `hermes tinyfish setup`."""
 
 
 def tinyfish_backend_configured(config: dict[str, Any]) -> bool:

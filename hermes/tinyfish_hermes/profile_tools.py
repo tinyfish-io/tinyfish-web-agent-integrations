@@ -41,15 +41,15 @@ LIST_SCHEMA = schema(
     f"List the user's TinyFish Browser Context Profiles. {PROFILE_TERM} For a site "
     "that needs sign-in, pass the profile_id whose signed_in_sites covers it (an "
     "entry covers its subdomains) to tinyfish_agent; if signed_in_sites is absent, "
-    "match by name and ask the user. Free.",
+    "match by name and ask the user.",
     {},
     [],
 )
 CREATE_SCHEMA = schema(
     "tinyfish_create_profile",
     "Create a TinyFish Browser Context Profile and get the link where the user "
-    f"signs in. {PROFILE_TERM} Name one per account, e.g. 'Amazon Personal'. Free "
-    "until the user opens the link.",
+    f"signs in. {PROFILE_TERM} Name one per account, e.g. 'Amazon Personal'. Nothing "
+    "is billed until the user opens the link.",
     {
         "name": {"type": "string", "description": "Profile name, 1-100 characters."},
         "site": _SITE,
@@ -64,8 +64,8 @@ CREATE_SCHEMA = schema(
 SIGN_IN_SCHEMA = schema(
     "tinyfish_profile_sign_in",
     "Get a link where the user signs in to a site on an existing TinyFish Browser "
-    "Context Profile, to add a site or refresh an expired sign-in. Free until the "
-    "user opens it.",
+    "Context Profile, to add a site or refresh an expired sign-in. Nothing is "
+    "billed until the user opens it.",
     {"profile_id": _PROFILE_ID, "site": _SITE},
     ["profile_id"],
 )
