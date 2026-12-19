@@ -164,19 +164,59 @@
         "messaging",
         "full"
       ],
-      "sideEffecting": true
+      "sideEffecting": true,
+      "authSignals": [
+        {
+          "provider": "tinyfish"
+        }
+      ],
+      "configSignals": [
+        {
+          "rootPath": "plugins.entries.tinyfish.config",
+          "requiredAny": [
+            "webAgent.apiKey",
+            "webSearch.apiKey",
+            "webFetch.apiKey"
+          ]
+        }
+      ]
     },
     "tinyfish_agent_status": {
       "profiles": [
         "coding",
         "messaging",
         "full"
+      ],
+      "authSignals": [
+        {
+          "provider": "tinyfish"
+        }
+      ],
+      "configSignals": [
+        {
+          "rootPath": "plugins.entries.tinyfish.config",
+          "requiredAny": [
+            "webAgent.apiKey",
+            "webSearch.apiKey",
+            "webFetch.apiKey"
+          ]
+        }
       ]
     }
   },
   "configContracts": {
     "secretInputs": {
       "paths": [
+        {
+          "path": "webSearch.apiKey",
+          "expected": "string",
+          "ownerKind": "capability"
+        },
+        {
+          "path": "webFetch.apiKey",
+          "expected": "string",
+          "ownerKind": "capability"
+        },
         {
           "path": "webAgent.apiKey",
           "expected": "string",
@@ -187,6 +227,7 @@
   },
   "mcpServers": {
     "tinyfish": {
+      "enabled": false,
       "transport": "streamable-http",
       "url": "https://agent.tinyfish.ai/mcp",
       "auth": "oauth",

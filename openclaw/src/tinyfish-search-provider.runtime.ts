@@ -101,6 +101,21 @@ function paperDetails(row: Record<string, unknown>): string {
 
 const text = (value: unknown) => (typeof value === "string" ? value : "");
 const wrapped = (value: unknown) => (text(value) ? wrapWebContent(text(value), "web_search") : "");
+const PUBLISHED_DATE_RE =
+  /^\d{4}-\d{2}-\d{2}(?:[T ]\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?(?:Z|[+-]\d{2}:?\d{2})?)?$/;
+
+function normalizePublishedDate(value: unknown): string | undefined {
+  const raw = text(value).trim();
+  if (!raw || !PUBLISHED_DATE_RE.test(raw)) {
+    return undefined;
+  }
+  const datePart = raw.slice(0, 10);
+  const day = new Date(`${datePart}T00:00:00Z`);
+  if (Number.isNaN(day.getTime()) || !day.toISOString().startsWith(datePart)) {
+    return undefined;
+  }
+  return Number.isNaN(Date.parse(raw)) ? undefined : raw;
+}
 
 function projectResults(payload: unknown, count: number) {
   const rows = asOptionalObjectRecord(payload)?.results;
@@ -120,8 +135,9 @@ function projectResults(payload: unknown, count: number) {
         title: wrapped(row.title || url),
         url,
         description: wrapped(description),
-        published: text(row.date) || undefined,
-        siteName: text(row.site_name) || resolveSiteName(url) || undefined,
+        published: normalizePublishedDate(row.date),
+        // The API's site_name is page-supplied text; the validated URL's host is not.
+        siteName: new URL(url).hostname,
       },
     );
   }
@@ -242,8 +258,11 @@ async function searchTinyFishKeyless(params: {
   const content = Array.isArray(result?.content) ? result.content.find(isRecord) : undefined;
   const body = typeof content?.text === "string" ? content.text : "";
   if (rpcError || result?.isError === true) {
-    const detail = (typeof rpcError?.message === "string" ? rpcError.message : body).slice(0, 300);
-    throw new Error(`Keyless TinyFish Search failed: ${detail || "request rejected"} ${KEYLESS_UPGRADE_HINT}`);
+    const detail = (typeof rpcError?.message === "string" ? rpcError.message : body)
+      .trim()
+      .slice(0, 300);
+    const safeDetail = detail ? wrapWebContent(detail, "web_search") : "request rejected";
+    throw new Error(`Keyless TinyFish Search failed: ${safeDetail} ${KEYLESS_UPGRADE_HINT}`);
   }
   if (isRecord(result?.structuredContent)) {
     return result.structuredContent;

@@ -13,7 +13,7 @@ Search works without a key to start. Fetch and web agent runs use your TinyFish 
 ## Install
 
 ```bash
-openclaw plugins install npm:@tiny-fish/openclaw-plugin
+openclaw plugins install @tiny-fish/openclaw-plugin
 ```
 
 There are three levels, and each works on its own:

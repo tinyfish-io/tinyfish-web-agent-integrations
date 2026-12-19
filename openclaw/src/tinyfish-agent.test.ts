@@ -201,10 +201,10 @@ describe("tinyfish_agent", () => {
     expect(calls[0]!.body).not.toHaveProperty("profile_id");
   });
 
-  it("explains an empty wallet", async () => {
+  it("explains an empty wallet with wrapped server error text", async () => {
     replies = [() => json({ error: { code: "INSUFFICIENT_CREDITS", message: "Wallet empty" } }, 402)];
     await expect(runTinyFishAgent(base)).rejects.toThrow(
-      /TinyFish Agent failed \(402\): Wallet empty\. The TinyFish account is out of/,
+      /TinyFish Agent failed \(402\):[\s\S]*EXTERNAL_UNTRUSTED_CONTENT[\s\S]*Wallet empty[\s\S]*The TinyFish account is out of/,
     );
   });
 
@@ -292,14 +292,34 @@ describe("approval and tool wiring", () => {
     expect(approval?.requireApproval.allowedDecisions).toEqual(["allow-once", "deny"]);
   });
 
-  it("says so when the goal is too long to show in full", () => {
-    const approval = buildTinyFishAgentApproval(api(cfg), {
+  it("blocks a goal longer than the approval card can show in full", () => {
+    const blocked = buildTinyFishAgentApproval(api(cfg), {
       url: "https://a.com",
       goal: "x".repeat(900),
       use_profile: true,
     }) as any;
-    expect(approval.requireApproval.description).toContain("900 characters in total");
-    expect(approval.requireApproval.description.length).toBeLessThanOrEqual(512);
+    expect(blocked.block).toBe(true);
+    expect(blocked.blockReason).toContain("380 characters");
+  });
+
+  it("reads api.runtime.config.current() for rotated keys and updated approval mode", async () => {
+    let liveCfg: unknown = {
+      plugins: { entries: { tinyfish: { config: { webAgent: { apiKey: "tf-old-key", approval: "signed-in" } } } } },
+    };
+    const dynamicApi = {
+      config: liveCfg,
+      runtime: { config: { current: () => liveCfg } },
+    } as never;
+    liveCfg = {
+      plugins: { entries: { tinyfish: { config: { webAgent: { apiKey: "tf-rotated-key", approval: "ask" } } } } },
+    };
+    expect(
+      buildTinyFishAgentApproval(dynamicApi, { url: "https://a.com", goal: "g" }),
+    ).toHaveProperty("requireApproval");
+    const [, statusTool] = createTinyFishAgentTools(dynamicApi) as any[];
+    replies = [() => json({ run_id: "run_rot", status: "COMPLETED", result: "ok" })];
+    await statusTool.execute("tc1", { run_id: "run_rot" });
+    expect(calls[0]!.headers["X-API-Key"]).toBe("tf-rotated-key");
   });
 
   it("blocks an over-long goal before asking anyone", () => {

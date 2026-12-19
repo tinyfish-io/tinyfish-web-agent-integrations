@@ -1,4 +1,8 @@
-import type { AnyAgentTool, OpenClawPluginApi } from "openclaw/plugin-sdk/plugin-entry";
+import type {
+  AnyAgentTool,
+  OpenClawConfig,
+  OpenClawPluginApi,
+} from "openclaw/plugin-sdk/plugin-entry";
 import {
   readTinyFishAgentRun,
   resolveTinyFishAgentMaxWaitMs,
@@ -68,6 +72,23 @@ function readString(params: Record<string, unknown>, key: string): string {
   return typeof value === "string" ? value.trim() : "";
 }
 
+const GATED_TINYFISH_MCP_TOOLS: Record<string, string> = {
+  start_profile_setup_session: "Start a TinyFish browser profile setup session.",
+  save_profile_setup_session: "Save a signed-in TinyFish browser profile.",
+  cancel_profile_setup_session: "Cancel a TinyFish browser profile setup session.",
+  run_deep_research_async: "Start a TinyFish deep research run.",
+  create_monitor: "Create a recurring TinyFish monitor.",
+  pause_monitor: "Pause a TinyFish monitor.",
+  resume_monitor: "Resume a TinyFish monitor.",
+  cancel_monitor: "Cancel a TinyFish monitor.",
+};
+
+const TINYFISH_MCP_TOOL_RE = /^(?:(?:mcp__)?tinyfish__)?([a-z0-9_]+)$/;
+
+export function currentTinyFishConfig(api: OpenClawPluginApi): OpenClawConfig {
+  return (api.runtime?.config?.current?.() as OpenClawConfig | undefined) ?? api.config;
+}
+
 function toolResult(payload: Record<string, unknown>) {
   return { content: [{ type: "text" as const, text: JSON.stringify(payload) }], details: payload };
 }
@@ -81,7 +102,7 @@ export function createTinyFishAgentTools(api: OpenClawPluginApi): AnyAgentTool[]
       "Hand a whole website task to a TinyFish web agent: it navigates, clicks, fills forms and extracts data across pages in a cloud browser, then returns the result as JSON. Use it when web_fetch cannot read a page (bot protection, sign-in, content behind clicks or forms), when no local browser is available, or to get structured data from a site in one call. Set browser_profile to stealth for sites that block bots. Ask the user before buying, posting, sending, or changing account settings. Uses TinyFish credits.",
     parameters: TinyFishAgentSchema,
     getExecutionTimeoutMs: () =>
-      APPROVAL_TIMEOUT_MS + resolveTinyFishAgentMaxWaitMs(api.config) + EXECUTION_SLACK_MS,
+      APPROVAL_TIMEOUT_MS + resolveTinyFishAgentMaxWaitMs(currentTinyFishConfig(api)) + EXECUTION_SLACK_MS,
     execute: async (
       _toolCallId: string,
       rawParams: Record<string, unknown>,
@@ -101,7 +122,7 @@ export function createTinyFishAgentTools(api: OpenClawPluginApi): AnyAgentTool[]
       const profileId = readString(rawParams, "profile_id");
       return toolResult(
         await runTinyFishAgent({
-          cfg: api.config,
+          cfg: currentTinyFishConfig(api),
           url,
           goal,
           ...(browserProfile === "stealth" || browserProfile === "lite" ? { browserProfile } : {}),
@@ -137,7 +158,7 @@ export function createTinyFishAgentTools(api: OpenClawPluginApi): AnyAgentTool[]
     ) =>
       toolResult(
         await readTinyFishAgentRun({
-          cfg: api.config,
+          cfg: currentTinyFishConfig(api),
           runId: readString(rawParams, "run_id"),
           ...(rawParams.cancel === true ? { cancel: true } : {}),
           ...(signal ? { signal } : {}),
@@ -148,8 +169,27 @@ export function createTinyFishAgentTools(api: OpenClawPluginApi): AnyAgentTool[]
 }
 
 export function tinyFishAgentApprovalMode(api: OpenClawPluginApi): "ask" | "signed-in" | "allow" {
-  const configured = readTinyFishScopeConfig(api.config, "webAgent")?.approval;
+  const configured = readTinyFishScopeConfig(currentTinyFishConfig(api), "webAgent")?.approval;
   return configured === "ask" || configured === "allow" ? configured : "signed-in";
+}
+
+export function buildTinyFishMcpApproval(toolName: string) {
+  const match = TINYFISH_MCP_TOOL_RE.exec(toolName);
+  const action = match?.[1];
+  const summary = action ? GATED_TINYFISH_MCP_TOOLS[action] : undefined;
+  if (!action || !summary) {
+    return undefined;
+  }
+  return {
+    requireApproval: {
+      title: `Run TinyFish MCP tool ${action}`.slice(0, 80),
+      description: summary,
+      severity: "warning" as const,
+      allowedDecisions: ["allow-once" as const, "deny" as const],
+      timeoutMs: APPROVAL_TIMEOUT_MS,
+      timeoutReason: `Nobody approved TinyFish ${action} in time, so it did not run.`,
+    },
+  };
 }
 
 export function buildTinyFishAgentApproval(api: OpenClawPluginApi, params: Record<string, unknown>) {
@@ -162,7 +202,7 @@ export function buildTinyFishAgentApproval(api: OpenClawPluginApi, params: Recor
       blockReason: error instanceof Error ? error.message : "tinyfish_agent URL is not allowed.",
     };
   }
-  if (!resolveTinyFishApiKey(api.config, "webAgent")) {
+  if (!resolveTinyFishApiKey(currentTinyFishConfig(api), "webAgent")) {
     return { block: true, blockReason: missingTinyFishApiKeyMessage(TINYFISH_AGENT_TOOL_NAME) };
   }
   const goal = readString(params, "goal");
@@ -174,14 +214,16 @@ export function buildTinyFishAgentApproval(api: OpenClawPluginApi, params: Recor
   if (mode === "allow" || (mode === "signed-in" && !signedIn)) {
     return undefined;
   }
-  const shownGoal =
-    goal.length > APPROVAL_GOAL_MAX_CHARS
-      ? `${goal.slice(0, APPROVAL_GOAL_MAX_CHARS)}… (${goal.length} characters in total; the rest is not shown)`
-      : goal;
+  if (goal.length > APPROVAL_GOAL_MAX_CHARS) {
+    return {
+      block: true,
+      blockReason: `goal must be at most ${APPROVAL_GOAL_MAX_CHARS} characters when approval is required so the full goal can be shown.`,
+    };
+  }
   return {
     requireApproval: {
       title: `Run TinyFish web agent on ${host}`.slice(0, 80),
-      description: `${signedIn ? "Signed in with your saved TinyFish profile. " : ""}Uses TinyFish credits. Goal: ${shownGoal}`,
+      description: `${signedIn ? "Signed in with your saved TinyFish profile. " : ""}Uses TinyFish credits. Goal: ${goal}`,
       severity: "warning" as const,
       allowedDecisions: ["allow-once" as const, "deny" as const],
       timeoutMs: APPROVAL_TIMEOUT_MS,

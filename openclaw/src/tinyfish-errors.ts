@@ -1,7 +1,12 @@
 import { redactSensitiveText } from "openclaw/plugin-sdk/security-runtime";
 import { asOptionalRecord } from "openclaw/plugin-sdk/string-coerce-runtime";
 import { TINYFISH_SIGNUP_URL } from "./tinyfish-config.js";
-import { readResponseTextWithLimit, TinyFishApiError } from "./tinyfish-runtime.js";
+import {
+  readResponseTextWithLimit,
+  TinyFishApiError,
+  wrapExternalContent,
+  wrapWebContent,
+} from "./tinyfish-runtime.js";
 
 const ERROR_BODY_LIMIT_BYTES = 8 * 1024;
 const ERROR_DETAIL_MAX_CHARS = 500;
@@ -61,9 +66,14 @@ export async function tinyFishHttpError(params: {
   ]
     .filter(Boolean)
     .join(" ");
-  const sentence = hint && !/[.!?]$/.test(detail) ? `${detail}.` : detail;
+  const wrappedDetail =
+    params.service === "Search"
+      ? wrapWebContent(detail, "web_search")
+      : params.service === "Fetch"
+        ? wrapWebContent(detail, "web_fetch")
+        : wrapExternalContent(detail, { source: "browser", includeWarning: false });
   return new TinyFishApiError(
-    `TinyFish ${params.service} failed (${response.status}): ${sentence}${hint ? ` ${hint}` : ""}`,
+    `TinyFish ${params.service} failed (${response.status}): ${wrappedDetail}${hint ? ` ${hint}` : ""}`,
     {
       status: response.status,
       ...(parsed.code ? { code: parsed.code } : {}),

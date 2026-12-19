@@ -94,6 +94,42 @@ describe("TinyFish web_fetch", () => {
     expect(result.truncated).toBe(true);
   });
 
+  it("marks text mode truncated when markdown is sliced before conversion", async () => {
+    nextResponse = () => json({ results: [{ ...page, text: "# Heading\n\n" + "a ".repeat(200) }] });
+    const result = await runTinyFishFetch({ cfg, url: page.url, extractMode: "text", maxChars: 50 });
+    expect(result.truncated).toBe(true);
+    const sourceResult = await runTinyFishFetch({
+      cfg,
+      url: page.url,
+      extractMode: "text",
+      sourceMaxChars: 50,
+    });
+    expect(sourceResult.truncated).toBe(true);
+  });
+
+  it("shares one timeout deadline and skips retry when the budget is spent", async () => {
+    const nowSpy = vi.spyOn(Date, "now");
+    let clock = 1_000_000;
+    nowSpy.mockImplementation(() => clock);
+    try {
+      const tightCfg = {
+        plugins: {
+          entries: { tinyfish: { config: { webFetch: { apiKey: "tf-test-key", timeoutSeconds: 5 } } } },
+        },
+      } as never;
+      nextResponse = () => {
+        clock += 5_000;
+        return json({ results: [], errors: [{ url: page.url, error: "timeout" }] });
+      };
+      await expect(runTinyFishFetch({ cfg: tightCfg, url: page.url, extractMode: "markdown" })).rejects.toThrow(
+        /too long/,
+      );
+      expect(calls).toHaveLength(1);
+    } finally {
+      nowSpy.mockRestore();
+    }
+  });
+
   it("explains per-URL failures in plain words", async () => {
     nextResponse = () =>
       json({ results: [], errors: [{ url: page.url, error: "bot_blocked", status: 403 }] });
@@ -102,10 +138,10 @@ describe("TinyFish web_fetch", () => {
     );
   });
 
-  it("surfaces API errors with the server message", async () => {
+  it("surfaces API errors with wrapped server error text", async () => {
     nextResponse = () => json({ error: { code: "INSUFFICIENT_CREDITS", message: "Top up your wallet" } }, 402);
     await expect(runTinyFishFetch({ cfg, url: page.url, extractMode: "markdown" })).rejects.toThrow(
-      /TinyFish Fetch failed \(402\): Top up your wallet\. The TinyFish account is out of free allowance/,
+      /TinyFish Fetch failed \(402\):[\s\S]*EXTERNAL_UNTRUSTED_CONTENT[\s\S]*Top up your wallet[\s\S]*The TinyFish account is out of free allowance/,
     );
   });
 

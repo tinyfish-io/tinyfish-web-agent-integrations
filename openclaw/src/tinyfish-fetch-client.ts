@@ -153,25 +153,36 @@ export async function runTinyFishFetch(params: {
         ? Math.floor(fetchConfig.maxAgeSeconds)
         : undefined;
 
-  const request = { apiKey, perUrlTimeoutMs, ...(params.signal ? { signal: params.signal } : {}) };
+  const deadline = Date.now() + perUrlTimeoutMs;
+  const remainingTimeoutMs = () => Math.max(0, Math.min(perUrlTimeoutMs, deadline - Date.now()));
+  const baseRequest = { apiKey, ...(params.signal ? { signal: params.signal } : {}) };
 
   const appleDataUrl = appleDocsDataUrl(params.url);
-  const appleDocs = appleDataUrl
-    ? await requestTinyFishPage({
-        ...request,
-        url: appleDataUrl,
-        ...(cacheTtl !== undefined ? { ttl: cacheTtl } : {}),
-      })
-        .then((page) => (page.text ? renderAppleDocs(page.text) : undefined))
-        .catch(() => undefined)
-    : undefined;
+  const appleDocs =
+    appleDataUrl && remainingTimeoutMs() > 0
+      ? await requestTinyFishPage({
+          ...baseRequest,
+          perUrlTimeoutMs: remainingTimeoutMs(),
+          url: appleDataUrl,
+          ...(cacheTtl !== undefined ? { ttl: cacheTtl } : {}),
+        })
+          .then((page) => (page.text ? renderAppleDocs(page.text) : undefined))
+          .catch(() => undefined)
+      : undefined;
 
   let result: TinyFishPage;
   if (appleDocs) {
     result = { text: appleDocs.markdown, title: appleDocs.title, finalUrl: params.url };
   } else {
+    const mainBudgetMs = remainingTimeoutMs();
+    if (mainBudgetMs <= 0) {
+      throw new Error(
+        `TinyFish fetch failed: ${FETCH_ERROR_HINTS.timeout}.${FETCH_NEXT_STEPS.timeout}`,
+      );
+    }
     result = await requestTinyFishPage({
-      ...request,
+      ...baseRequest,
+      perUrlTimeoutMs: mainBudgetMs,
       url: params.url,
       ...(cacheTtl !== undefined ? { ttl: cacheTtl } : {}),
     });
@@ -179,9 +190,14 @@ export async function runTinyFishFetch(params: {
       result.errorCode !== undefined &&
       (TRANSIENT_ERRORS.has(result.errorCode) ||
         (cacheTtl !== undefined && CACHE_FALLBACK_ERRORS.has(result.errorCode)));
-    if (retryable) {
+    const retryBudgetMs = remainingTimeoutMs();
+    if (retryable && retryBudgetMs >= 1_000) {
       params.signal?.throwIfAborted();
-      const second = await requestTinyFishPage({ ...request, url: params.url });
+      const second = await requestTinyFishPage({
+        ...baseRequest,
+        perUrlTimeoutMs: retryBudgetMs,
+        url: params.url,
+      });
       if (second.text) {
         result = second;
       }
@@ -213,6 +229,7 @@ export async function runTinyFishFetch(params: {
   );
   const limit = params.sourceMaxChars ?? maxChars;
   // Conversion never grows text, so nothing past the output limit can be returned anyway.
+  const cut = params.extractMode === "text" && markdown.length > limit;
   const rawText =
     params.extractMode === "text" ? markdownToText(markdown.slice(0, limit)) : markdown;
   const finalUrl = normalizeFinalUrl(result.finalUrl) ?? params.url;
@@ -225,7 +242,8 @@ export async function runTinyFishFetch(params: {
   };
   const title = result.title || undefined;
   if (params.sourceMaxChars !== undefined) {
-    return { ...page, title, ...truncateText(rawText, params.sourceMaxChars) };
+    const sourceBounded = truncateText(rawText, params.sourceMaxChars);
+    return { ...page, title, text: sourceBounded.text, truncated: sourceBounded.truncated || cut };
   }
 
   const bounded = truncateText(rawText, maxChars);
@@ -233,7 +251,7 @@ export async function runTinyFishFetch(params: {
     source: "web_fetch",
     includeWarning: false,
   });
-  let truncated = bounded.truncated;
+  let truncated = bounded.truncated || cut;
   const wrappedTitle = title
     ? (() => {
         const boundedTitle = truncateText(title, FETCH_METADATA_MAX_CHARS);

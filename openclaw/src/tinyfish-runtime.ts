@@ -61,7 +61,11 @@ export async function withTinyFishEndpoint<T>(
       maxRedirects: 0,
       timeoutMs: params.timeoutSeconds * 1000,
       ...(params.signal ? { signal: params.signal } : {}),
-      policy: { hostnameAllowlist: [endpoint.hostname] },
+      policy: {
+        hostnameAllowlist: [endpoint.hostname],
+        allowRfc2544BenchmarkRange: true,
+        allowIpv6UniqueLocalRange: true,
+      },
       capture: { sensitiveRequestHeaderNames: sensitiveHeaders },
       auditContext: "tinyfish",
       init: params.init,
