@@ -264,7 +264,8 @@ def test_reset_always_asks_and_names_the_dataset(
     sized = pre_tool_call_policy(
         "tinyfish_populate_dataset", {**args, "target_rows": 500}
     )
-    assert sized is not None and "Fills up to 500 rows, billed per complete row" in sized["message"]
+    assert sized is not None
+    assert "Fills up to 500 rows, billed per complete row" in sized["message"]
     assert (
         pre_tool_call_policy("tinyfish_populate_dataset", {"dataset_id": "d1"}) is None
     )
