@@ -22,6 +22,48 @@ from .provider import API_KEY_URL, MISSING_KEY_ERROR, _api_key
 logger = logging.getLogger(__name__)
 
 
+# Where Hermes keeps cleanup_all_browsers, newest layout first:
+# browser.session_lifecycle (v0.23.6+), tools.browser_session_lifecycle
+# (v0.22.6 to v0.23.5), tools.browser_tool_lifecycle (v0.21 to v0.22.5),
+# tools.browser_tool (v0.19 to v0.20).
+_CLEANUP_MODULES = (
+    "browser.session_lifecycle",
+    "tools.browser_session_lifecycle",
+    "tools.browser_tool_lifecycle",
+    "tools.browser_tool",
+)
+
+# Modules that only exist in Hermes v0.22.6 and later, the release that
+# dropped agent-browser for its bundled browser-harness. tools.browser_use_cli
+# and tools.browser_harness_dirs are older than that, so they can't tell the
+# layouts apart.
+_BROWSER_HARNESS_MARKERS = (
+    "browser.session_lifecycle",
+    "tools.browser_session_lifecycle",
+)
+
+
+def _module_exists(name: str) -> bool:
+    import importlib.util
+
+    try:
+        return importlib.util.find_spec(name) is not None
+    except Exception:  # a missing parent package raises instead of returning None
+        return False
+
+
+def hermes_bundles_browser_harness() -> bool:
+    """True on Hermes v0.22.6+, which drives browser_exec through its bundled
+    browser-harness and no longer installs the agent-browser CLI."""
+    return any(_module_exists(name) for name in _BROWSER_HARNESS_MARKERS)
+
+
+def _post_setup_key() -> str:
+    # Newer Hermes checks its bundled browser-harness under the "browserbase" key
+    # and no longer installs agent-browser, so "agent_browser" is a no-op there.
+    return "browserbase" if hermes_bundles_browser_harness() else "agent_browser"
+
+
 class TinyFishBrowserProvider(_HermesBrowserProvider):  # type: ignore[misc]
     """TinyFish cloud browser backend for Hermes browser tools."""
 
@@ -130,7 +172,7 @@ class TinyFishBrowserProvider(_HermesBrowserProvider):  # type: ignore[misc]
                     "url": API_KEY_URL,
                 }
             ],
-            "post_setup": "agent_browser",
+            "post_setup": _post_setup_key(),
         }
 
 
@@ -140,9 +182,22 @@ def shutdown_cleanup(**kwargs: Any) -> None:
     # Other reasons (/new, idle) finalize one session while the process keeps others.
     if kwargs.get("reason") != "shutdown" or browser_cloud_provider() != "tinyfish":
         return
-    try:
-        from tools.browser_tool_lifecycle import cleanup_all_browsers
+    import importlib
 
-        cleanup_all_browsers()
-    except Exception as exc:
-        logger.debug("TinyFish shutdown cleanup failed (%s)", type(exc).__name__)
+    for module_name in _CLEANUP_MODULES:
+        try:
+            cleanup_all_browsers = importlib.import_module(
+                module_name
+            ).cleanup_all_browsers
+        except (ImportError, AttributeError):
+            continue
+        try:
+            cleanup_all_browsers()
+        except Exception as exc:
+            logger.warning("TinyFish shutdown cleanup failed (%s)", type(exc).__name__)
+        return
+    logger.warning(
+        "TinyFish shutdown cleanup skipped: cleanup_all_browsers not found in %s; "
+        "TinyFish browser sessions stay open until they time out",
+        ", ".join(_CLEANUP_MODULES),
+    )

@@ -1017,3 +1017,27 @@ def test_saved_opt_out_sends_nothing(env: dict[str, Any]) -> None:
     cli.dispatch_tinyfish_cli(_parser().parse_args(["setup", "--yes"]))
 
     assert env["reports"] == []
+
+
+def test_browser_enable_skips_agent_browser_when_hermes_bundles_browser_harness(
+    env: dict[str, Any],
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    # Newer Hermes drives browser_exec through its bundled browser-harness.
+    monkeypatch.setattr(cli, "_hermes_bundles_browser_harness", lambda: True)
+    monkeypatch.setattr(cli, "_agent_browser_installed", lambda: False)
+    ran: list[list[str]] = []
+    monkeypatch.setattr(
+        cli.subprocess,
+        "run",
+        lambda argv, **kwargs: (
+            ran.append(argv) or cli.subprocess.CompletedProcess(argv, 0)
+        ),
+    )
+    env["config"] = {}
+
+    assert cli.dispatch_tinyfish_cli(_parser().parse_args(["browser", "enable"])) == 0
+
+    assert "agent-browser" not in capsys.readouterr().out
+    assert not any(cli.AGENT_BROWSER_SETUP[-1] in argv for argv in ran)

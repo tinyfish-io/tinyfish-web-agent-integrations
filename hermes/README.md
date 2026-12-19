@@ -23,6 +23,8 @@ hermes plugins install tinyfish --enable
 hermes tinyfish setup
 ```
 
+On a brand-new Hermes home, the install can end with "Enable 'tinyfish' refused: Plugin configuration changed since this selection was read; retry." The plugin is installed but disabled. Wait a few seconds, then run `hermes plugins enable tinyfish`; repeat it if Hermes refuses again.
+
 Or let the TinyFish CLI do both: it installs the same catalog plugin, seeds the API key, and points Hermes' web backends at it:
 
 ```bash
