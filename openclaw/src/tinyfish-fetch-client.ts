@@ -158,23 +158,22 @@ export async function runTinyFishFetch(params: {
   const baseRequest = { apiKey, ...(params.signal ? { signal: params.signal } : {}) };
 
   const appleDataUrl = appleDocsDataUrl(params.url);
-  const appleDocs =
-    appleDataUrl && remainingTimeoutMs() > 0
-      ? await requestTinyFishPage({
-          ...baseRequest,
-          perUrlTimeoutMs: remainingTimeoutMs(),
-          url: appleDataUrl,
-          ...(cacheTtl !== undefined ? { ttl: cacheTtl } : {}),
-        })
-          .then((page) => (page.text ? renderAppleDocs(page.text) : undefined))
-          .catch(() => undefined)
-      : undefined;
+  const appleDocs = appleDataUrl
+    ? await requestTinyFishPage({
+        ...baseRequest,
+        perUrlTimeoutMs,
+        url: appleDataUrl,
+        ...(cacheTtl !== undefined ? { ttl: cacheTtl } : {}),
+      })
+        .then((page) => (page.text ? renderAppleDocs(page.text) : undefined))
+        .catch(() => undefined)
+    : undefined;
 
   let result: TinyFishPage;
   if (appleDocs) {
     result = { text: appleDocs.markdown, title: appleDocs.title, finalUrl: params.url };
   } else {
-    const mainBudgetMs = remainingTimeoutMs();
+    const mainBudgetMs = appleDataUrl ? remainingTimeoutMs() : perUrlTimeoutMs;
     if (mainBudgetMs <= 0) {
       throw new Error(
         `TinyFish fetch failed: ${FETCH_ERROR_HINTS.timeout}.${FETCH_NEXT_STEPS.timeout}`,
