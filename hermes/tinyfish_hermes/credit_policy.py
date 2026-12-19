@@ -157,11 +157,11 @@ def _charge_scope(tool_name: str, params: dict[str, Any]) -> str:
         case "tinyfish_resume_monitor":
             return " Its scheduled checks bill again until paused or cancelled."
         case "tinyfish_create_dataset":
-            return f" Fills up to {rows or 100} rows, $0.10 per complete row."
+            return f" Fills up to {rows or 100} rows, billed per complete row."
         case "tinyfish_populate_dataset":
             # Populate has no fixed default target, so an omitted one stays unnamed.
             target = f"up to {rows} rows" if rows else "an unspecified number of rows"
-            return f" Fills {target}, $0.10 per complete row."
+            return f" Fills {target}, billed per complete row."
     return ""
 
 

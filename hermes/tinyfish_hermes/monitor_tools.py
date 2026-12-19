@@ -42,9 +42,9 @@ CREATE_SCHEMA = schema(
     "Use when the user asks to monitor a webpage for changes or subscribe to "
     "updates about a web topic. Set type to fetch for a known URL or search for a "
     "topic. Creates the recurring Monitor and immediately returns its baseline "
-    "result. Each completed run, including the baseline, is billed $0.005 to the "
-    "wallet plus its one Search or Fetch, billed like a direct call; failed runs "
-    "are free. For a one-time read, use web_extract instead.",
+    "result. Each completed run, including the baseline, is billed to the wallet, "
+    "plus its one Search or Fetch, billed like a direct call; failed runs are not "
+    "billed. For a one-time read, use web_extract instead.",
     {
         "type": {
             "type": "string",

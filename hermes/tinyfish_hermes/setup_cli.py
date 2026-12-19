@@ -196,7 +196,7 @@ def _prompt_secret(question: str) -> str:
 
 
 def _prompt_for_key() -> str:
-    print(f"TinyFish needs an API key. Create one (free) at {API_KEY_URL}")
+    print(f"TinyFish needs an API key. Create one at {API_KEY_URL}")
     if _confirm("Open that page in your browser?", default=True):
         import webbrowser
 
@@ -205,7 +205,7 @@ def _prompt_for_key() -> str:
 
 
 def _validate_key(api_key: str) -> str | None:
-    """Return an error message when TinyFish rejects the key; one free search."""
+    """Return an error message when TinyFish rejects the key; one search."""
 
     try:
         rest_client.search("TinyFish", api_key=api_key, timeout=15.0)
