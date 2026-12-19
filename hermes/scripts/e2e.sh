@@ -34,8 +34,17 @@ if grep -qi 'node dependencies' <<<"$install_log"; then
   echo "FAIL: Hermes saw a package.json in the plugin dir" >&2
   exit 1
 fi
-status=$("$HERMES" plugins list --json | "$HERMES_PYTHON" -c \
-  'import json, sys; print(next((p["status"] for p in json.load(sys.stdin) if p["name"] == "tinyfish"), "missing"))')
+plugin_status() {
+  "$HERMES" plugins list --json | "$HERMES_PYTHON" -c \
+    'import json, sys; print(next((p["status"] for p in json.load(sys.stdin) if p["name"] == "tinyfish"), "missing"))'
+}
+status=$(plugin_status)
+# Hermes v0.23.6 on a fresh HERMES_HOME can refuse --enable as a stale config read; its message says retry.
+if [ "$status" != "enabled" ] && grep -q 'changed since this selection was read' <<<"$install_log"; then
+  echo "WARN: Hermes refused --enable on a fresh home (stale config read); retrying once" >&2
+  "$HERMES" plugins enable tinyfish </dev/null
+  status=$(plugin_status)
+fi
 if [ "$status" != "enabled" ]; then
   echo "FAIL: tinyfish plugin is $status, expected enabled" >&2
   exit 1

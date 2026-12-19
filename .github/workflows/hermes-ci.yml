@@ -120,7 +120,8 @@ jobs:
           git -C "$src" fetch -q --depth 1 https://github.com/NousResearch/hermes-agent.git "$HERMES_SHA"
           git -C "$src" checkout -q FETCH_HEAD
           uv venv -q -p 3.14 "$RUNNER_TEMP/hvenv"
-          VIRTUAL_ENV="$RUNNER_TEMP/hvenv" uv pip install -q -e "$src"
+          # Hermes' [tool.uv] overrides (e.g. pillow) only apply when installing from inside its checkout.
+          (cd "$src" && VIRTUAL_ENV="$RUNNER_TEMP/hvenv" uv pip install -q -e .)
           bin="$RUNNER_TEMP/hvenv/$([ "$RUNNER_OS" = Windows ] && echo Scripts || echo bin)"
           echo "$bin" >> "$GITHUB_PATH"
           echo "HERMES_PYTHON=$bin/python" >> "$GITHUB_ENV"
