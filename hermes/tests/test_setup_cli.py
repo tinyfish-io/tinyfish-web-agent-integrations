@@ -86,6 +86,8 @@ def env(monkeypatch: pytest.MonkeyPatch) -> dict[str, Any]:
     monkeypatch.setattr(cli, "TinyFishWebSearchProvider", lambda: state["provider"])
     monkeypatch.setattr(cli, "_validate_key", lambda api_key: None)
     monkeypatch.setattr(cli, "_agent_browser_installed", lambda: True)
+    # Legacy layout by default; a test overrides it for bundled browser-harness.
+    monkeypatch.setattr(cli, "_hermes_bundles_browser_harness", lambda: False)
     state["enabled_toolsets"] = []
     monkeypatch.setattr(
         cli,

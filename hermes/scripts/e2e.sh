@@ -47,6 +47,8 @@ if [ "$status" != "enabled" ] && tr -s '[:space:]' ' ' <<<"$install_log" | grep 
     "$HERMES" plugins enable tinyfish </dev/null >"$HERMES_HOME/enable.log" 2>&1 || true
     status=$(plugin_status)
     [ "$status" = "enabled" ] && break
+    # Only the stale-config refusal is worth another try.
+    tr -s '[:space:]' ' ' <"$HERMES_HOME/enable.log" | grep -q 'changed since this selection was read' || break
   done
   [ "$status" = "enabled" ] || cat "$HERMES_HOME/enable.log" >&2
 fi

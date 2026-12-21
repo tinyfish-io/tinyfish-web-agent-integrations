@@ -191,6 +191,14 @@ def shutdown_cleanup(**kwargs: Any) -> None:
             ).cleanup_all_browsers
         except (ImportError, AttributeError):
             continue
+        except Exception as exc:
+            # A broken candidate must not stop discovery of the others.
+            logger.warning(
+                "TinyFish shutdown cleanup: importing %s failed (%s)",
+                module_name,
+                type(exc).__name__,
+            )
+            continue
         try:
             cleanup_all_browsers()
         except Exception as exc:

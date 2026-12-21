@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import logging
+import types
 from collections.abc import Iterator
 from typing import Any
 
@@ -406,3 +407,34 @@ def test_shutdown_cleanup_warns_when_no_layout_matches(
         r.levelno == logging.WARNING and "cleanup skipped" in r.getMessage()
         for r in caplog.records
     )
+
+
+def test_shutdown_cleanup_continues_past_a_module_that_fails_to_import(
+    monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    import importlib
+
+    from tinyfish_hermes import browser_provider
+
+    calls: list[str] = []
+    first, *rest = _CLEANUP_MODULES
+    real_import = importlib.import_module
+
+    def import_module(name: str, *args: Any, **kwargs: Any) -> Any:
+        if name == first:
+            raise RuntimeError("broken at import")
+        if name == rest[0]:
+            return types.SimpleNamespace(
+                cleanup_all_browsers=lambda: calls.append(name)
+            )
+        return real_import(name, *args, **kwargs)
+
+    _clear_cleanup_modules(monkeypatch)
+    monkeypatch.setattr(importlib, "import_module", import_module)
+    monkeypatch.setattr(browser_provider, "browser_cloud_provider", lambda: "tinyfish")
+
+    with caplog.at_level(logging.WARNING, logger="tinyfish_hermes.browser_provider"):
+        browser_provider.shutdown_cleanup(reason="shutdown")
+
+    assert calls == [rest[0]]
+    assert any("RuntimeError" in r.getMessage() for r in caplog.records)
