@@ -5,8 +5,8 @@
 
 [TinyFish](https://tinyfish.ai) gives AI agents every level of web access through one platform. Four primitives, each built for a different layer:
 
-- **Search**: live web results, structured and ready for LLM consumption. Free.
-- **Fetch**: renders pages in a real browser, returns clean markdown, HTML, or JSON. Token-efficient for LLM pipelines. Free.
+- **Search**: live web results, structured and ready for LLM consumption.
+- **Fetch**: reads pages, rendering them in a browser when needed, and returns clean markdown, HTML, or JSON. Token-efficient for LLM pipelines.
 - **Web Agent**: autonomous agents that navigate, authenticate, and extract from real websites. Uses credits.
 - **Browser**: remote Chromium sessions with full CDP access. Bring your own Playwright or Puppeteer scripts. Uses credits.
 
