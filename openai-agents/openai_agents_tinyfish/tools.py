@@ -28,26 +28,14 @@ class _TaggedAsyncTinyFish(AsyncTinyFish):
         return headers
 
 
-class _LazyClient:
-    """Builds the client on first call, so tools can be made before the key is set."""
-
-    def __init__(self, api_key: Optional[str], timeout: float) -> None:
-        self._api_key = api_key
-        self._timeout = timeout
-        self._client: Optional[AsyncTinyFish] = None
-
-    def __repr__(self) -> str:
-        return "_LazyClient()"
-
-    def get(self) -> AsyncTinyFish:
-        if self._client is None:
-            key = self._api_key or os.getenv("TINYFISH_API_KEY")
-            if not key:
-                raise ValueError(
-                    "TinyFish API key is missing. Set TINYFISH_API_KEY or pass api_key."
-                )
-            self._client = _TaggedAsyncTinyFish(api_key=key, timeout=self._timeout)
-        return self._client
+def _new_client(api_key: Optional[str], timeout: float) -> AsyncTinyFish:
+    """One client per call: a kept one breaks when a tool meets a new event loop."""
+    key = api_key or os.getenv("TINYFISH_API_KEY")
+    if not key:
+        raise ValueError(
+            "TinyFish API key is missing. Set TINYFISH_API_KEY or pass api_key."
+        )
+    return _TaggedAsyncTinyFish(api_key=key, timeout=timeout)
 
 
 def _join(domains: Optional[Sequence[str]]) -> Optional[str]:
@@ -110,7 +98,6 @@ def tinyfish_search(
     """A web search tool backed by TinySearch. Settings here are not model-editable."""
     if not 1 <= max_results <= 10:
         raise ValueError("max_results must be between 1 and 10.")
-    client = _LazyClient(api_key, timeout)
     fixed: Dict[str, Any] = {
         "purpose": purpose,
         "location": location,
@@ -124,8 +111,8 @@ def tinyfish_search(
         failure_error_function=_error_to_model,
         description_override=(
             "Search the web with TinyFish. Returns ranked results as markdown, each "
-            "with title, exact URL and snippet. Read promising pages with "
-            "tinyfish_fetch before quoting them, and cite the exact URLs."
+            "with title, exact URL and snippet. Read promising pages before "
+            "quoting them, and cite the exact URLs."
         ),
     )
     async def search(
@@ -144,9 +131,10 @@ def tinyfish_search(
         params = {**fixed, "domain_type": domain_type}
         if domain_type != "research_paper":
             params["recency_minutes"] = recency_minutes
-        response = await client.get().search.query(
-            query, **{k: v for k, v in params.items() if v is not None}
-        )
+        async with _new_client(api_key, timeout) as client:
+            response = await client.search.query(
+                query, **{k: v for k, v in params.items() if v is not None}
+            )
         return format_search_results(response, max_results)
 
     return search
@@ -162,7 +150,6 @@ def tinyfish_fetch(
     name: str = "tinyfish_fetch",
 ) -> FunctionTool:
     """A page reading tool backed by TinyFetch: up to 10 URLs per call."""
-    client = _LazyClient(api_key, timeout)
     kwargs: Dict[str, Any] = {"format": format}
     if per_url_timeout_ms is not None:
         kwargs["per_url_timeout_ms"] = per_url_timeout_ms
@@ -187,7 +174,8 @@ def tinyfish_fetch(
             return "No pages."
         if len(unique) > MAX_FETCH_URLS:
             return f"TinyFetch reads at most {MAX_FETCH_URLS} URLs per call."
-        response = await client.get().fetch.get_contents(unique, **kwargs)
+        async with _new_client(api_key, timeout) as client:
+            response = await client.fetch.get_contents(unique, **kwargs)
         return format_fetch_results(response, max_characters)
 
     return fetch

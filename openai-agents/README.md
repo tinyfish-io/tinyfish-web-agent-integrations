@@ -3,7 +3,7 @@
 [TinyFish](https://tinyfish.ai) web search and page reading tools for the [OpenAI Agents SDK](https://github.com/openai/openai-agents-python).
 
 - `tinyfish_search()` makes a `tinyfish_search` tool: TinySearch over the web, news or research papers, returning ranked results as markdown with title, URL and snippet.
-- `tinyfish_fetch()` makes a `tinyfish_fetch` tool: TinyFetch reads up to 10 URLs and returns each page's main content as markdown. Pages are rendered in a browser, so JavaScript-heavy sites work. A URL that fails is listed with a reason instead of failing the call.
+- `tinyfish_fetch()` makes a `tinyfish_fetch` tool: TinyFetch reads up to 10 URLs and returns each page's main content as markdown. Pages that need a browser are rendered in one, so JavaScript-heavy sites work. A URL that fails is listed with a reason instead of failing the call.
 
 Both are ordinary `FunctionTool`s with strict schemas, so they work with any model the SDK supports, through `Runner.run`, streaming, handoffs and agents-as-tools.
 
@@ -50,7 +50,7 @@ The model passes `query` and, when useful, `domain_type` (`web`, `news`, `resear
 
 | Option | Default | Notes |
 |---|---|---|
-| `api_key` | `TINYFISH_API_KEY` | Read on first call |
+| `api_key` | `TINYFISH_API_KEY` | Read when the tool is called |
 | `max_results` | `10` | 1 to 10 |
 | `purpose` | `None` | Why the agent searches; helps ranking |
 | `location`, `language` | `None` | Country code such as `US`, language code such as `en` |

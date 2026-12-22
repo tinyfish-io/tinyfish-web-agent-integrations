@@ -1,3 +1,4 @@
+import asyncio
 import json
 import os
 
@@ -58,6 +59,19 @@ def _key(monkeypatch):
     monkeypatch.setenv("OPENAI_AGENTS_DISABLE_TRACING", "1")
 
 
+class LoopBoundTransport(httpx.MockTransport):
+    """Fails like a pooled connection when it is used from a second event loop."""
+
+    loop = None
+
+    async def handle_async_request(self, request):
+        loop = asyncio.get_running_loop()
+        self.loop = self.loop or loop
+        if self.loop is not loop:
+            raise RuntimeError("Event loop is closed")
+        return await super().handle_async_request(request)
+
+
 @pytest.fixture
 def transport(monkeypatch):
     def install(*bodies):
@@ -72,9 +86,7 @@ def transport(monkeypatch):
         monkeypatch.setattr(
             httpx,
             "AsyncClient",
-            lambda *a, **k: real(
-                *a, **{**k, "transport": httpx.MockTransport(handler)}
-            ),
+            lambda *a, **k: real(*a, **{**k, "transport": LoopBoundTransport(handler)}),
         )
         return requests
 
@@ -189,6 +201,18 @@ async def test_search_then_fetch(transport):
     assert "# A page" in fetch_out
     assert "Could not read https://c.com: empty_content" in fetch_out
     assert "Could not read https://b.com/y: page_not_found" in fetch_out
+
+
+def test_tools_reused_across_event_loops(transport):
+    reqs = transport(SEARCH_BODY, FETCH_BODY, SEARCH_BODY, FETCH_BODY)
+    tools = [tinyfish_search(), tinyfish_fetch()]
+    calls = [
+        ("tinyfish_search", {"query": "q"}),
+        ("tinyfish_fetch", {"urls": ["https://a.com/x"]}),
+    ]
+    for _ in range(2):
+        assert not any("TinyFish error" in o for o in asyncio.run(run(tools, calls)))
+    assert len(reqs) == 4
 
 
 async def test_fetch_truncates_and_limits(transport):
