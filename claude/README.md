@@ -38,6 +38,8 @@ The seven `tinyfish-*` skills are built on TinyFish's hosted MCP server (bundled
 
 These skills are generated from the shared source in [`skills/`](../skills); edit there and run `make skills`, not here.
 
+- **`/tinyfish:job-postings`** — search job boards and evaluate current listings
+
 The remaining two are setup tools rather than web tools, and both use your terminal:
 
 - **`/tinyfish:doctor`** — diagnose and repair your TinyFish setup. Runs the TinyFish CLI (`npx @tiny-fish/cli doctor`) for the config checks, then calls a TinyFish tool to prove this agent can actually reach the service. Without a terminal it still runs that second half.
