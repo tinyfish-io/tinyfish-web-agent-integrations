@@ -5,7 +5,7 @@
 The [TinyFish](https://docs.tinyfish.ai/) node gives n8n workflows and AI agents three ways to work with the web:
 
 - **Search:** search the web and get ranked results with title, URL and snippet.
-- **Fetch:** read up to 10 pages at once as clean markdown, HTML or JSON. Pages are rendered in a real browser, so JavaScript pages work.
+- **Fetch:** read up to 10 pages at once as clean markdown, HTML or JSON. Pages that need JavaScript are rendered in a browser.
 - **Web Agent:** describe a goal in plain language and an agent clicks, fills forms and extracts data on the live site.
 
 One API key covers all three.
