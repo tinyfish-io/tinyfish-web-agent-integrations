@@ -134,7 +134,11 @@ const pageContent = (
   raw: Record<string, unknown>,
   maxCharacters: number,
 ): TinyFishSearchPageContent => {
-  const fullText = typeof raw.text === "string" ? raw.text : undefined;
+  // With `{ format: "json" }` the text is an object; return it as JSON text so the cap applies
+  const fullText =
+    raw.text == null || typeof raw.text === "string"
+      ? (raw.text ?? undefined)
+      : JSON.stringify(raw.text);
   const truncated = fullText !== undefined && maxCharacters > 0 && fullText.length > maxCharacters;
   const fields = {
     finalUrl: text(raw.final_url),
@@ -201,8 +205,8 @@ export const tinyfishSearch = (options: TinyFishSearchOptions = {}) => {
     : 10;
   const maxCharacters = options.maxCharacters ?? 20_000;
   // Checked here so a bad developer setting fails when the tool is built, not mid-conversation
-  if (!Number.isFinite(maxCharacters) || maxCharacters < 0) {
-    throw new RangeError("maxCharacters must be a finite number, 0 or greater");
+  if (!Number.isInteger(maxCharacters) || maxCharacters < 0) {
+    throw new RangeError("maxCharacters must be a whole number, 0 or greater");
   }
   const developerFetch =
     options.fetchPageContent === undefined

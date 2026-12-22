@@ -163,6 +163,27 @@ describe("tinyfishSearch page content", () => {
     expect(output.results[0].fetch).not.toHaveProperty("truncated");
   });
 
+  it("returns JSON page content as JSON text, and caps it", async () => {
+    // { format: "json" } returns the text as an object, not a string
+    const text = { type: "document", children: [{ type: "paragraph", text: "Hello" }] };
+    const body = { query: "q", results: [{ ...fixture.results[0], fetch: { text } }] };
+    const setting = { fetchPageContent: { format: "json" } };
+
+    const full = await run(tinyfishSearch({ client: stubbedClient(body).client, ...setting }), {
+      query: "q",
+    });
+    expect(full.results[0].fetch).toEqual({ text: JSON.stringify(text) });
+
+    const cut = await run(
+      tinyfishSearch({ client: stubbedClient(body).client, ...setting, maxCharacters: 10 }),
+      { query: "q" },
+    );
+    expect(cut.results[0].fetch).toEqual({
+      text: JSON.stringify(text).slice(0, 10),
+      truncated: true,
+    });
+  });
+
   it("returns the request id when the response has one", async () => {
     const { client } = stubbedClient({ ...fixture, request_id: "req-1" });
     const output = await run(tinyfishSearch({ client, fetchPageContent: true }), { query: "q", fetchPageContent: true });
@@ -238,7 +259,7 @@ describe("tinyfishSearch page content", () => {
     expect(() => tinyfishSearch({ fetchPageContent: true })).not.toThrow();
   });
 
-  it.each([-1, Number.NaN, Number.POSITIVE_INFINITY])(
+  it.each([-1, 0.5, Number.NaN, Number.POSITIVE_INFINITY])(
     "rejects maxCharacters %s when the tool is built",
     (value) => {
       expect(() => tinyfishSearch({ maxCharacters: value })).toThrow(RangeError);
