@@ -277,6 +277,7 @@ def test_create_approval_names_the_row_target() -> None:
     directive = pre_tool_call_policy("tinyfish_create_dataset", {"target_rows": 25})
 
     assert directive is not None and "Fills up to 25 rows" in directive["message"]
+    assert "(rates: `hermes tinyfish usage`)" in directive["message"]
 
 
 def test_refusal_after_the_run_started_points_at_get(http: Any) -> None:
@@ -297,5 +298,6 @@ def test_populate_approval_prices_an_unnamed_target() -> None:
 
     assert directive is not None
     assert directive["message"].endswith(
-        "Fills an unspecified number of rows, billed per complete row."
+        "Fills an unspecified number of rows, billed per complete row "
+        "(rates: `hermes tinyfish usage`)."
     )

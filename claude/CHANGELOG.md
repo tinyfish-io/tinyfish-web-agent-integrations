@@ -1,5 +1,10 @@
 # Changelog
 
+## 3.0.3 (unreleased)
+
+### Changed
+- Skills, README and plugin description no longer quote prices or free allowances. They say what each tool is metered by and point to `get_wallet` for the account's rates.
+
 ## 3.0.2 (unreleased)
 
 ### Fixed

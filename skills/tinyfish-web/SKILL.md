@@ -14,8 +14,8 @@ what a search or fetch would do.
 | The task needs to... | Tool | Metered by | Depth |
 |---|---|---|---|
 | Find pages, or get current information | `search` | search calls | `tinyfish-websearch` |
-| Read pages you have URLs for (up to 10 per call) | `fetch_content` | fetch calls | `tinyfish-websearch` |
-| Research a topic across many sources | `search` + `fetch_content`, fanned out across subagents | search and fetch calls | `tinyfish-websearch` |
+| Read pages you have URLs for (up to 10 per call) | `fetch_content` | fetched URLs | `tinyfish-websearch` |
+| Research a topic across many sources | `search` + `fetch_content`, fanned out across subagents | search calls and fetched URLs | `tinyfish-websearch` |
 | Write a cited report, only when the user explicitly asks: "deep research", "deep dive", "comprehensive report", "cited report", "literature review", "survey", or "landscape" | `run_deep_research_async`, then `get_deep_research` | billed per run | `tinyfish-websearch` |
 | Click, type, submit, navigate a flow, or extract data that only appears after interaction | `run_web_automation` | steps | `tinyfish-automation` |
 | Do the above on a site the user is logged into | `run_web_automation` + `use_profile` / `use_vault` | steps | `tinyfish-authenticated` |

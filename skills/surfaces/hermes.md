@@ -13,7 +13,8 @@ use Hermes' browser tools when `browser.cloud_provider` is `tinyfish`
 **In Hermes, every tool this skill names is the plugin's `tinyfish_<name>`**: `create_monitor` is
 `tinyfish_create_monitor`, `get_dataset` is `tinyfish_get_dataset`, and so on. `search` and
 `fetch_content` are Hermes' own `web_search` and `web_extract`. If a `tinyfish` MCP server is also
-configured, use the `tinyfish_*` tools, not its copies.
+configured, use the `tinyfish_*` tools, not its copies. The plugin has no `get_wallet`: run
+`hermes tinyfish usage` for the account's balance and rates.
 
 <!-- slot: research-auth -->
 In Hermes, `search` is `web_search` and `fetch_content` is `web_extract`; the deep research tools are

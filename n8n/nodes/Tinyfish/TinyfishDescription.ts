@@ -13,7 +13,7 @@ export const operationField: INodeProperties = {
 			value: 'search',
 			action: 'Search the web',
 			description:
-				'Search the web and get ranked results with title, URL and snippet. One output item per result. Free tier available.',
+				'Search the web and get ranked results with title, URL and snippet. One output item per result.',
 		},
 		{
 			name: 'Fetch',
