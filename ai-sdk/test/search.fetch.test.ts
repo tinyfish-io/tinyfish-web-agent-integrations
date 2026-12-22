@@ -238,6 +238,17 @@ describe("tinyfishSearch page content", () => {
     expect(() => tinyfishSearch({ fetchPageContent: true })).not.toThrow();
   });
 
+  it.each([-1, Number.NaN, Number.POSITIVE_INFINITY])(
+    "rejects maxCharacters %s when the tool is built",
+    (value) => {
+      expect(() => tinyfishSearch({ maxCharacters: value })).toThrow(RangeError);
+    },
+  );
+
+  it("accepts maxCharacters 0 for no limit", () => {
+    expect(() => tinyfishSearch({ maxCharacters: 0 })).not.toThrow();
+  });
+
   it("rejects a non-boolean fetchPageContent from the model", async () => {
     const schema = asSchema(tinyfishSearch({ fetchPageContent: true }).inputSchema);
     const bad = await schema.validate!({ query: "q", fetchPageContent: "yes" });

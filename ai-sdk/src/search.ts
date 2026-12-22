@@ -201,6 +201,9 @@ export const tinyfishSearch = (options: TinyFishSearchOptions = {}) => {
     : 10;
   const maxCharacters = options.maxCharacters ?? 20_000;
   // Checked here so a bad developer setting fails when the tool is built, not mid-conversation
+  if (!Number.isFinite(maxCharacters) || maxCharacters < 0) {
+    throw new RangeError("maxCharacters must be a finite number, 0 or greater");
+  }
   const developerFetch =
     options.fetchPageContent === undefined
       ? undefined
