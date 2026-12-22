@@ -3,9 +3,9 @@
 [TinyFish](https://tinyfish.ai) web search and page reading tools for [smolagents](https://github.com/huggingface/smolagents) agents.
 
 - `TinyFishSearchTool` (`tinyfish_search`) searches the web, news or research papers with TinySearch and returns ranked results as markdown, with title, URL and snippet.
-- `TinyFishFetchTool` (`tinyfish_fetch`) reads up to 10 URLs with TinyFetch and returns each page's main content as markdown. Pages are rendered in a browser, so JavaScript-heavy sites work. A URL that fails is listed with a reason instead of failing the call.
+- `TinyFishFetchTool` (`tinyfish_fetch`) reads up to 10 URLs with TinyFetch and returns each page's main content as markdown. Pages that need a browser are rendered in one, so JavaScript-heavy sites work. A URL that fails is listed with a reason instead of failing the call.
 
-Both work with `CodeAgent` and `ToolCallingAgent` on smolagents 1.21 and later.
+Both work with `CodeAgent` and `ToolCallingAgent` on smolagents 1.21 and later. They run in your own process, so use `CodeAgent` with the default `executor_type="local"`. Remote executors (such as `e2b` or `docker`), `save()` and `push_to_hub()` are not supported.
 
 ## Install
 
@@ -47,7 +47,7 @@ The agent passes `query` and, when useful, `domain_type` (`web`, `news`, `resear
 
 ## `TinyFishFetchTool`
 
-The agent passes `urls` (1 to 10; a single URL string also works).
+The agent passes `urls`, a list of 1 to 10. Code that calls the tool, as `CodeAgent` writes, can also pass a single URL string; `ToolCallingAgent` accepts only a list.
 
 | Option | Default | Notes |
 |---|---|---|
