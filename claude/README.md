@@ -42,6 +42,8 @@ These skills are generated from the shared source in [`skills/`](../skills); edi
 
 - **`/tinyfish:google-forms`** — create, edit, test, and read Google Forms with a saved Google profile
 
+- **`/tinyfish:find-leads`** — find and qualify prospect lists with Sets
+
 The remaining two are setup tools rather than web tools, and both use your terminal:
 
 - **`/tinyfish:doctor`** — diagnose and repair your TinyFish setup. Runs the TinyFish CLI (`npx @tiny-fish/cli doctor`) for the config checks, then calls a TinyFish tool to prove this agent can actually reach the service. Without a terminal it still runs that second half.
