@@ -4,7 +4,7 @@ from haystack import Document, component, default_from_dict, default_to_dict
 from haystack.utils import Secret, deserialize_secrets_inplace
 
 from haystack_integrations.common.tinyfish import async_client, sync_client
-from tinyfish import AsyncTinyFish, TinyFish
+from tinyfish import TinyFish
 
 MAX_URLS = 10
 
@@ -14,10 +14,10 @@ class TinyFishFetcher:
     """
     Reads web pages with TinyFetch and returns each page as a Haystack Document.
 
-    Pages are rendered in a browser, so JavaScript-heavy sites work, and come
-    back as markdown or HTML. A URL that fails does not fail the run: it is
-    listed in `meta["failed_urls"]` with a reason such as `page_not_found`,
-    `bot_blocked` or `login_required`.
+    Pages that need a browser are rendered in one, so JavaScript-heavy sites
+    work. Text comes back as markdown or HTML. A URL that fails does not fail
+    the run: it is listed in `meta["failed_urls"]` with a reason such as
+    `page_not_found`, `bot_blocked` or `login_required`.
 
     Get an API key at https://agent.tinyfish.ai/api-keys.
 
@@ -57,15 +57,10 @@ class TinyFishFetcher:
         self.fetch_params = fetch_params
         self.timeout = timeout
         self._client: Optional[TinyFish] = None
-        self._async_client: Optional[AsyncTinyFish] = None
 
     def warm_up(self) -> None:
         if self._client is None:
             self._client = sync_client(self._resolve_key(), self.timeout)
-
-    async def warm_up_async(self) -> None:
-        if self._async_client is None:
-            self._async_client = async_client(self._resolve_key(), self.timeout)
 
     def _resolve_key(self) -> str:
         key = self.api_key.resolve_value()
@@ -119,9 +114,9 @@ class TinyFishFetcher:
         urls = self._check(urls)
         if not urls:
             return {"documents": [], "meta": {"failed_urls": []}}
-        await self.warm_up_async()
-        assert self._async_client is not None
-        response = await self._async_client.fetch.get_contents(urls, **self._kwargs())
+        # A kept client breaks when the component is reused in a new event loop.
+        async with async_client(self._resolve_key(), self.timeout) as client:
+            response = await client.fetch.get_contents(urls, **self._kwargs())
         return self._parse(response)
 
     def _parse(self, response: Any) -> Dict[str, Any]:

@@ -1,6 +1,6 @@
 from typing import Any, Dict, List, Literal, Optional
 
-from haystack import Document
+from haystack import Document, component
 from haystack.core.serialization import generate_qualified_class_name
 from haystack.tools import ComponentTool
 from haystack.utils import Secret, deserialize_secrets_inplace
@@ -46,9 +46,30 @@ def format_fetch_results(result: Dict[str, Any]) -> str:
     return "\n\n---\n\n".join(parts) or "No pages."
 
 
+@component
+class _ToolSearch(TinyFishWebSearch):
+    """Takes only `query`, so a model can't replace the developer's `search_params`."""
+
+    @component.output_types(documents=List[Document], links=List[str])
+    def run(self, query: str) -> Dict[str, Any]:  # type: ignore[override]
+        """
+        :param query: What to search for.
+        """
+        return TinyFishWebSearch.run(self, query)
+
+    @component.output_types(documents=List[Document], links=List[str])
+    async def run_async(self, query: str) -> Dict[str, Any]:  # type: ignore[override]
+        """
+        :param query: What to search for.
+        """
+        return await TinyFishWebSearch.run_async(self, query)
+
+
 class TinyFishWebSearchTool(ComponentTool):
     """
     A Haystack tool that searches the web with TinyFish.
+
+    The model passes only `query`; `search_params` is set here and stays fixed.
 
     ### Usage example
 
@@ -91,7 +112,7 @@ class TinyFishWebSearchTool(ComponentTool):
         if search_params is not None:
             params["search_params"] = search_params
         super().__init__(
-            component=TinyFishWebSearch(**params),
+            component=_ToolSearch(**params),
             name=name,
             description=description,
             outputs_to_string={"source": "documents", "handler": format_search_results},

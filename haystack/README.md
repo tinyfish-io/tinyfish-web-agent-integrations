@@ -3,7 +3,7 @@
 [TinyFish](https://tinyfish.ai) web search and page reading for [Haystack](https://haystack.deepset.ai) pipelines and agents.
 
 - `TinyFishWebSearch` searches the web, news or research papers with TinySearch and returns ranked results as Documents, plus their links.
-- `TinyFishFetcher` reads up to 10 URLs with TinyFetch and returns each page's main content as markdown. Pages are rendered in a browser, so JavaScript-heavy sites work. A URL that fails is listed with a reason instead of failing the run.
+- `TinyFishFetcher` reads up to 10 URLs with TinyFetch and returns each page's main content as markdown. Pages that need a browser are rendered in one, so JavaScript-heavy sites work. A URL that fails is listed with a reason instead of failing the run.
 - `TinyFishWebSearchTool` and `TinyFishFetchTool` wrap both for Haystack agents.
 
 Works with Haystack 2.16 and later, including 3.x.
@@ -42,7 +42,7 @@ result = agent.run(messages=[ChatMessage.from_user("Compare the main open-source
 print(result["last_message"].text)
 ```
 
-The agent searches, reads the promising pages, and answers from the page text.
+The agent searches, reads the promising pages, and answers from the page text. The model passes only `query` and `urls`; anything you set on the tools, such as `search_params={"include_domains": ["example.com"]}`, stays fixed.
 
 ## Pipeline: search results into a fetcher
 

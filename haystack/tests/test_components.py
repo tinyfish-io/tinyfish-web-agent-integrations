@@ -1,3 +1,4 @@
+import asyncio
 import json
 import os
 
@@ -64,6 +65,19 @@ class Recorder:
         return httpx.Response(self.status, json=self.body)
 
 
+class LoopBoundTransport(httpx.MockTransport):
+    """Fails like a pooled connection when it is used from a second event loop."""
+
+    loop = None
+
+    async def handle_async_request(self, request):
+        loop = asyncio.get_running_loop()
+        self.loop = self.loop or loop
+        if self.loop is not loop:
+            raise RuntimeError("Event loop is closed")
+        return await super().handle_async_request(request)
+
+
 @pytest.fixture
 def transport(monkeypatch):
     holder = {}
@@ -77,11 +91,12 @@ def transport(monkeypatch):
             httpx, "Client", lambda *a, **k: real_client(*a, **{**k, "transport": mock})
         )
 
-        async_mock = httpx.MockTransport(rec)
         monkeypatch.setattr(
             httpx,
             "AsyncClient",
-            lambda *a, **k: real_async(*a, **{**k, "transport": async_mock}),
+            lambda *a, **k: real_async(
+                *a, **{**k, "transport": LoopBoundTransport(rec)}
+            ),
         )
         return rec
 
@@ -195,6 +210,21 @@ async def test_fetch_async(transport):
     assert len(out["documents"]) == 1
 
 
+def test_search_async_reuse_across_event_loops(transport):
+    transport(SEARCH_BODY)
+    ws = TinyFishWebSearch()
+    for _ in range(2):
+        assert asyncio.run(ws.run_async(query="q"))["links"]
+
+
+def test_fetch_async_reuse_across_event_loops(transport):
+    transport(FETCH_BODY)
+    fetcher = TinyFishFetcher()
+    for _ in range(2):
+        out = asyncio.run(fetcher.run_async(urls=["https://a.com/x"]))
+        assert len(out["documents"]) == 1
+
+
 def test_http_error_raises(transport):
     transport({"error": {"message": "bad key"}}, status=401)
     with pytest.raises(Exception) as info:
@@ -225,6 +255,19 @@ def test_tools_round_trip_and_format(transport):
     fetch = TinyFishFetchTool(max_characters=500)
     assert fetch.name == "web_fetch"
     assert TinyFishFetchTool.from_dict(fetch.to_dict()).max_characters == 500
+
+
+async def test_search_tool_keeps_developer_search_params(transport):
+    rec = transport(SEARCH_BODY)
+    tool = TinyFishWebSearchTool(search_params={"include_domains": ["corp.example"]})
+    assert list(tool.parameters["properties"]) == ["query"]
+    tool.invoke(query="q")
+    await tool._component.run_async(query="q")
+    assert len(rec.requests) == 2
+    for request in rec.requests:
+        assert request.url.params["include_domains"] == "corp.example"
+    with pytest.raises(TypeError):
+        tool._component.run(query="q", search_params={})
 
 
 def test_formatters():

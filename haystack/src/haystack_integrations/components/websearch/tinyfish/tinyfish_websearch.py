@@ -8,7 +8,7 @@ from haystack_integrations.common.tinyfish import (
     join_domains,
     sync_client,
 )
-from tinyfish import AsyncTinyFish, TinyFish
+from tinyfish import TinyFish
 
 _DOMAIN_KEYS = ("include_domains", "exclude_domains")
 
@@ -57,15 +57,10 @@ class TinyFishWebSearch:
         self.search_params = search_params
         self.timeout = timeout
         self._client: Optional[TinyFish] = None
-        self._async_client: Optional[AsyncTinyFish] = None
 
     def warm_up(self) -> None:
         if self._client is None:
             self._client = sync_client(self._resolve_key(), self.timeout)
-
-    async def warm_up_async(self) -> None:
-        if self._async_client is None:
-            self._async_client = async_client(self._resolve_key(), self.timeout)
 
     def _resolve_key(self) -> str:
         key = self.api_key.resolve_value()
@@ -120,11 +115,9 @@ class TinyFishWebSearch:
         self, query: str, search_params: Optional[Dict[str, Any]] = None
     ) -> Dict[str, Any]:
         """Async version of `run`."""
-        await self.warm_up_async()
-        assert self._async_client is not None
-        response = await self._async_client.search.query(
-            query, **self._params(search_params)
-        )
+        # A kept client breaks when the component is reused in a new event loop.
+        async with async_client(self._resolve_key(), self.timeout) as client:
+            response = await client.search.query(query, **self._params(search_params))
         return self._parse(response)
 
     def _parse(self, response: Any) -> Dict[str, Any]:
