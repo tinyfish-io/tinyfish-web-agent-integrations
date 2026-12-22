@@ -6,10 +6,7 @@ description: "Build a table of many entities found on the web with TinyFish Data
 # TinyFish Datasets
 
 A dataset is a table filled from the web: TinyFish designs the columns from a prompt, then finds and
-fills one row per entity. **Filling takes minutes and is billed per complete row added** to the
-TinyFish wallet; incomplete, skipped and failed rows are free. A standard rate is $0.10/complete row;
-use `get_wallet` for the account's effective rate. Concurrency depends on the account; a refusal
-states its limit and retry timing.
+fills one row per entity.
 
 **In Hermes, every tool this skill names is the plugin's `tinyfish_<name>`**: `create_monitor` is
 `tinyfish_create_monitor`, `get_dataset` is `tinyfish_get_dataset`, and so on. `search` and
@@ -18,13 +15,23 @@ configured, use the `tinyfish_*` tools, not its copies.
 
 ## Is a dataset the right tool?
 
+Comparison tables, prospect lists, shortlists, directories, market maps, and enriching supplied
+lists are dataset tasks when each entity needs the same fields researched from the web. The user
+need not name datasets or Sets. Discover `plan_dataset` before researching rows individually or
+assembling current web facts from memory. Do not use it merely to format supplied data.
+
 | The user wants to... | Use |
 |---|---|
 | One fact, one page, or a short answer | `search` / `fetch_content` — free. See `tinyfish-websearch` |
-| A few rows from pages they already named | `fetch_content` on those URLs — free |
-| A table of many entities with the same fields, sources not yet known | `create_dataset` |
+| Read or summarize specific pages without researching entities | `fetch_content` on those URLs — free |
+| Research or enrich many entities with the same fields | `plan_dataset`, then `create_dataset` |
 | Data behind a login | Not a dataset — rows come from the public web. Offer an authenticated run instead; run `tinyfish_agent` with a `profile_id` from `tinyfish_list_profiles` |
 | To know when something changes | `tinyfish-monitor` |
+
+**Filling takes minutes and is billed per complete row added** to the TinyFish wallet; incomplete,
+skipped and failed rows are free. A standard rate is $0.10/complete row; use `get_wallet` for the
+account's effective rate. Concurrency depends on the account; a refusal states its limit and retry
+timing.
 
 **Before creating one, tell the user the row count and what it can cost at their effective rate.**
 For example, 100 completed rows at $0.10/row is $10.
@@ -43,7 +50,7 @@ memory; most rejected `create_dataset` calls are hand-built specs.
 
 | Parameter | Notes |
 |---|---|
-| `spec` | The spec `plan_dataset` returned, edited only at the user's request. At most 10 columns, the key included; on a column refusal (`max_columns` in the error) ask the user which columns to merge or drop, then resend |
+| `spec` | The spec `plan_dataset` returned, edited only at the user's request. At most 30 columns, the key included; follow the tool schema and any lower server-returned limit; on a column refusal (`max_columns` in the error) ask the user which columns to merge or drop, then resend |
 | `target_rows` | 1–250, default 40. Start with 10–20 when the user is exploring |
 
 ```json

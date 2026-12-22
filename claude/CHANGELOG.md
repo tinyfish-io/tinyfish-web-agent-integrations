@@ -1,5 +1,13 @@
 # Changelog
 
+## 3.0.3 (unreleased)
+
+### Changed
+- Discovery descriptions prioritize website workflows and Sets, including comparison tables, prospect lists, and enriching supplied lists.
+- Route requested interactions directly to automation and multi-entity research to planning, without mandatory search/fetch passes.
+- Sets allow up to 30 columns, subject to the tool schema and server-returned limits.
+- Search guidance distinguishes prose research from Sets and requested website interactions.
+
 ## 3.0.2 (unreleased)
 
 ### Fixed
