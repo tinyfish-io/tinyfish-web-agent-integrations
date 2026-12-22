@@ -14,8 +14,8 @@ function isHttpUrl(value: string): boolean {
   }
 }
 
-// Not z.string().url(): that emits `format: "uri"`, which some providers' function declarations
-// reject (Gemini among them), and it also accepts file: and javascript: URLs.
+// Not z.string().url(): that accepts file: and javascript: URLs, and emits `format: "uri"`, which
+// Mastra strips only for the providers it has a schema layer for.
 const httpUrl = z.string().refine(isHttpUrl, "Must be a full http:// or https:// URL");
 
 const searchInput = z.object({
