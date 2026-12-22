@@ -14,7 +14,7 @@
       "name": "tinyfish",
       "source": "./claude",
       "description": "Complete website workflows in a remote browser and build web-researched tables with TinyFish. Automate forms, signed-in portals, filters, pagination, and checkout tests with a URL and goal. Create comparison tables, prospect lists, directories, and enriched lists with Sets. Also search and read pages, monitor changes, or control a remote browser through Playwright or Puppeteer.",
-      "version": "3.0.5",
+      "version": "3.0.6",
       "author": {
         "name": "TinyFish",
         "url": "https://tinyfish.ai"
