@@ -1,18 +1,40 @@
 # TinyFish
 
-The complete web toolkit for your agent — search, fetch, browser automation, headless browser control, and website monitoring.
+Complete website workflows in a remote browser and build web-researched tables with TinyFish Sets. Also search and read pages, control a remote browser, and monitor websites.
+
+## Install
+
+In Claude Code, install from TinyFish's marketplace:
+
+```text
+/plugin install tinyfish --marketplace tinyfish-io/tinyfish-web-agent-integrations
+```
+
+For Claude chat or Desktop, open the [TinyFish listing](https://claude.com/marketplace/plugins/tinyfish-connector)
+and connect your account. Connecting the hosted service gives access to its tools; it does not by
+itself verify that the bundled skills below are installed. In an installed plugin, look for
+`tinyfish-automation` and `tinyfish-datasets` in its Skills tab.
+
+## Try a workflow
+
+- "On https://scrapeme.live/shop/, open the second product page and return the product names and prices."
+- "Build a comparison table of 20 project-management products with website, free-plan availability, and annual-billing price per user."
+- "Enrich this list of suppliers with their websites, headquarters, and minimum order quantities."
+
+Claude can select the relevant skill without you naming TinyFish, Sets, or a tool. The first prompt
+uses automation; the other two use Sets to research entities with shared fields.
 
 ## Skills
 
-The six `tinyfish-*` skills are built on TinyFish's hosted MCP server (bundled via `.mcp.json`). No install, no CLI needed — first use triggers an OAuth sign-in to your TinyFish account, or set an API key (see Authentication). Search and fetch are free; automation, browser sessions, and monitor checks are billed to your TinyFish wallet, and new users get $8 in sign-up credits. They work in any environment, including sandboxed surfaces without terminal access, except `tinyfish-browser`, which needs code execution to drive the browser.
+The seven `tinyfish-*` skills are built on TinyFish's hosted MCP server (bundled via `.mcp.json`). No separate CLI is needed — first use triggers an OAuth sign-in to your TinyFish account, or set an API key (see Authentication). Search and fetch are free; automation, browser sessions, and monitor checks are billed to your TinyFish wallet, and new users get $8 in sign-up credits. They work in any environment, including sandboxed surfaces without terminal access, except `tinyfish-browser`, which needs code execution to drive the browser.
 
 - **`/tinyfish:tinyfish-web`** — picks the right TinyFish tool when a web task could go several ways
 - **`/tinyfish:tinyfish-websearch`** — free web search with recency/date, domain, and news/research-paper filters, free page fetching as clean markdown from up to 10 URLs at once, and deep research runs when you ask for them
-- **`/tinyfish:tinyfish-automation`** — browser automation billed to your wallet: natural-language goals that click, fill forms, and extract data in a live cloud browser
+- **`/tinyfish:tinyfish-automation`** — delegate a complete website workflow with a starting URL and goal: click, fill forms, change filters, scroll, and paginate in a remote browser
 - **`/tinyfish:tinyfish-authenticated`** — automation on sites you're signed into, with saved Browser Context Profiles and Vault credentials
 - **`/tinyfish:tinyfish-browser`** — a remote stealth Chrome session over CDP for Playwright, Puppeteer, or Selenium
 - **`/tinyfish:tinyfish-monitor`** — recurring checks on a page or a search topic: $0.005 per completed check, failed checks are free
-- **`/tinyfish:tinyfish-datasets`** — tables of many entities filled from the web, such as companies, products, or places with the same columns: $0.10 per complete row
+- **`/tinyfish:tinyfish-datasets`** — Sets: web-researched comparison tables, prospect lists, directories, and enriching supplied lists, planned first with up to 30 columns
 
 These skills are generated from the shared source in [`skills/`](../skills); edit there and run `make skills`, not here.
 
