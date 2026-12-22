@@ -1,0 +1,32 @@
+{
+  "query": "example domain iana",
+  "results": [
+    {
+      "date": "2026-09-27T00:00:00Z",
+      "position": 1,
+      "site_name": "iana.org",
+      "snippet": "A number of domains such as `example.com` and `example.org` are maintained for documentation purposes. These domains may",
+      "title": "Example Domains",
+      "url": "https://iana.org/domains/example",
+      "fetch": {
+        "final_url": "http://www.iana.org/help/example-domains",
+        "published_date": "2026-09-27",
+        "text": "# Example Domains\n\nA number of domains such as\n\n```\nexample.com\n```\n\nand\n\n```\nexample.org\n```\n\nare maintained for documentation purposes. These domains may be used as illustrative examples in documents without prior coordination with us. They are not available for registration or transfer.\n\nWe provi",
+        "title": "Example Domains"
+      }
+    },
+    {
+      "position": 2,
+      "site_name": "iana.org",
+      "snippet": "This data is\n\n| [ .example ](https://iana.org/domains/root/db/example) | Reserved | Special Use | Reserved for use in do",
+      "title": "Top-Level Domains",
+      "url": "https://iana.org/domains/root/db",
+      "fetch_error": {
+        "error": "Content fetch temporarily unavailable",
+        "status": 503
+      }
+    }
+  ],
+  "total_results": 2,
+  "page": 0
+}

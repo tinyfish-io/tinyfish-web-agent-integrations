@@ -20,6 +20,15 @@ from tinyfish import (
     TinyFish,
 )
 
+from langchain_tinyfish._search_fetch import (
+    MAX_PAGE_CHARS,
+    FetchOption,
+    SearchResponseWithPages,
+    cut_page_text,
+    encode_fetch,
+    search_params,
+)
+
 _NO_RESULT = {"status": "completed", "message": "No result data"}
 _INTEGRATION_NAME = "langchain"
 FetchFormat = Literal["markdown", "html", "json"]
@@ -73,6 +82,11 @@ class TinyFishAPIWrapper(BaseModel):
         gt=0,
         description="Seconds between polls when using async run",
     )
+    max_page_chars: int = Field(
+        default=MAX_PAGE_CHARS,
+        ge=1,
+        description="Most characters of each result's page text kept by search",
+    )
 
     model_config = ConfigDict(extra="forbid")
 
@@ -117,14 +131,23 @@ class TinyFishAPIWrapper(BaseModel):
             kwargs["proxy_config"] = proxy
         return kwargs
 
-    def _make_client(self) -> TinyFish:
-        """Create a sync TinyFish SDK client."""
+    # POST /v1/automation/run, run-async and run-sse have no idempotency key:
+    # the SDK's default retries (2, on timeouts, network errors, 408, 429 and
+    # 5xx) would start a second, separate run. Calls that start a run pass
+    # ``agent=True`` and get a client with retries off; reads keep them.
+
+    def _make_client(self, agent: bool = False) -> TinyFish:
+        """Create a sync TinyFish SDK client (no retries if ``agent``)."""
         self._ensure_integration_tag()
+        if agent:
+            return TinyFish(api_key=self.api_key.get_secret_value(), max_retries=0)
         return TinyFish(api_key=self.api_key.get_secret_value())
 
-    def _make_async_client(self) -> AsyncTinyFish:
-        """Create an async TinyFish SDK client."""
+    def _make_async_client(self, agent: bool = False) -> AsyncTinyFish:
+        """Create an async TinyFish SDK client (no retries if ``agent``)."""
         self._ensure_integration_tag()
+        if agent:
+            return AsyncTinyFish(api_key=self.api_key.get_secret_value(), max_retries=0)
         return AsyncTinyFish(api_key=self.api_key.get_secret_value())
 
     @staticmethod
@@ -219,7 +242,7 @@ class TinyFishAPIWrapper(BaseModel):
         Raises:
             RuntimeError: If the automation fails.
         """
-        client = self._make_client()
+        client = self._make_client(agent=True)
         result = client.agent.run(url=url, goal=goal, **self._run_kwargs())
         return self._handle_run_result(result)
 
@@ -238,7 +261,7 @@ class TinyFishAPIWrapper(BaseModel):
         Yields:
             Dict with the parsed event data.
         """
-        client = self._make_client()
+        client = self._make_client(agent=True)
         with client.agent.stream(url=url, goal=goal, **self._run_kwargs()) as stream:
             for event in stream:
                 yield self._normalize_event(event)
@@ -258,10 +281,10 @@ class TinyFishAPIWrapper(BaseModel):
         Raises:
             RuntimeError: If the automation fails or is cancelled.
         """
-        client = self._make_async_client()
-        queue_result = await client.agent.queue(
+        queue_result = await self._make_async_client(agent=True).agent.queue(
             url=url, goal=goal, **self._run_kwargs()
         )
+        client = self._make_async_client()
 
         deadline = time.monotonic() + self.timeout
         while True:
@@ -295,7 +318,7 @@ class TinyFishAPIWrapper(BaseModel):
         Yields:
             Dict with the parsed event data.
         """
-        client = self._make_async_client()
+        client = self._make_async_client(agent=True)
         async with client.agent.stream(
             url=url, goal=goal, **self._run_kwargs()
         ) as stream:
@@ -371,15 +394,31 @@ class TinyFishAPIWrapper(BaseModel):
         *,
         location: Optional[str] = None,
         language: Optional[str] = None,
+        fetch_page_content: FetchOption = None,
     ) -> str:
-        """Search the web using the TinyFish SDK."""
+        """Search the web using the TinyFish SDK.
+
+        ``fetch_page_content`` (``True`` or a dict of fetch options, sent as
+        the API's ``fetch`` parameter) also returns each result's page content
+        in ``results[].fetch``, with its text cut to ``max_page_chars``, or the
+        reason it could not be read in ``results[].fetch_error``.
+        """
+        encoded = encode_fetch(fetch_page_content)
         client = self._make_client()
-        response = client.search.query(
-            query=query,
-            location=location,
-            language=language,
+        if encoded is None:
+            response = client.search.query(
+                query=query,
+                location=location,
+                language=language,
+            )
+            return self._dump_json(response)
+        params = search_params(query, encoded, location=location, language=language)
+        pages = client._get(
+            client.product_url("search"),
+            params=params,
+            cast_to=SearchResponseWithPages,
         )
-        return self._dump_json(response)
+        return self._dump_json(cut_page_text(pages, self.max_page_chars))
 
     async def asearch(
         self,
@@ -387,15 +426,25 @@ class TinyFishAPIWrapper(BaseModel):
         *,
         location: Optional[str] = None,
         language: Optional[str] = None,
+        fetch_page_content: FetchOption = None,
     ) -> str:
-        """Async search the web using the TinyFish SDK."""
+        """Async search the web using the TinyFish SDK (see ``search``)."""
+        encoded = encode_fetch(fetch_page_content)
         client = self._make_async_client()
-        response = await client.search.query(
-            query=query,
-            location=location,
-            language=language,
+        if encoded is None:
+            response = await client.search.query(
+                query=query,
+                location=location,
+                language=language,
+            )
+            return self._dump_json(response)
+        params = search_params(query, encoded, location=location, language=language)
+        pages = await client._get(
+            client.product_url("search"),
+            params=params,
+            cast_to=SearchResponseWithPages,
         )
-        return self._dump_json(response)
+        return self._dump_json(cut_page_text(pages, self.max_page_chars))
 
     # -- content fetch -----------------------------------------------------
 
