@@ -291,6 +291,25 @@ class TestPageTextCap:
         assert out["results"][0]["fetch"]["text"] == page[:50] + "\n\n[truncated]"
         assert out["results"][1]["fetch_error"]["status"] == 503
 
+    @pytest.mark.parametrize("size", [10, 35_000])
+    def test_cap_covers_json_page_content(
+        self, wrapper: TinyFishAPIWrapper, size: int
+    ) -> None:
+        # {"format": "json"} returns the text as an object, not a string.
+        text = {"type": "document", "children": [{"type": "text", "text": "é" * size}]}
+        result = FIXTURE["results"][0]
+        page = {**result, "fetch": {**result["fetch"], "text": text}}
+        client = _sync_client(_ok({**FIXTURE, "results": [page]}), [])
+        with patch.object(wrapper, "_make_client", return_value=client):
+            raw = wrapper.search("q", fetch_page_content={"format": "json"})
+
+        got = json.loads(raw)["results"][0]["fetch"]["text"]
+        if size == 10:
+            assert got == text
+        else:
+            encoded = json.dumps(text, ensure_ascii=False)
+            assert got == encoded[:MAX_PAGE_CHARS] + "\n\n[truncated]"
+
     def test_cap_must_be_positive(self) -> None:
         with pytest.raises(ValueError):
             TinyFishAPIWrapper(api_key=SecretStr("sk-test"), max_page_chars=0)

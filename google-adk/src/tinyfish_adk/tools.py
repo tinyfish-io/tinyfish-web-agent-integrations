@@ -368,7 +368,10 @@ def _search_with_pages(
     for result in response.results:
         page = (result.model_extra or {}).get("fetch")
         text = page.get("text") if isinstance(page, dict) else None
-        if isinstance(text, str) and len(text) > max_chars:
+        # With {"format": "json"} the text is an object; cap its JSON text.
+        if text is not None and not isinstance(text, str):
+            text = json.dumps(text, ensure_ascii=False)
+        if text is not None and len(text) > max_chars:
             setattr(result, "fetch", {**page, "text": text[:max_chars] + _TRUNCATED})
     return response
 
@@ -468,8 +471,8 @@ def make_tinyfish_search(
 
         Args:
             query: Search query.
-            location: Optional location to scope results, such as
-                "United States".
+            location: Optional country code to scope results, such as
+                "US" or "DE".
             language: Optional language code, such as "en".
             fetch_page_content: Return each result's page text in
                 results[].fetch (results[].fetch_error if a page

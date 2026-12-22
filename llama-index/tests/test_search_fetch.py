@@ -200,6 +200,22 @@ def test_page_text_cap_is_configurable() -> None:
     assert docs[0].text.endswith("\n\n" + page[:50] + "\n\n[truncated]")
 
 
+@pytest.mark.parametrize("size", [10, 35_000])
+def test_json_page_content_is_json_text_and_capped(size: int) -> None:
+    # {"format": "json"} returns the text as an object, not a string.
+    tool = TinyFishToolSpec(api_key="test-key", fetch_page_content={"format": "json"})
+    text = {"type": "document", "children": [{"type": "text", "text": "é" * size}]}
+    result = FIXTURE["results"][0]
+    page = {**result, "fetch": {**result["fetch"], "text": text}}
+    Wire(tool, _ok({**FIXTURE, "results": [page]}))
+    docs = tool.tinyfish_search("q", fetch_page_content=True)
+
+    encoded = json.dumps(text, ensure_ascii=False)
+    if size > 20_000:
+        encoded = encoded[:20_000] + "\n\n[truncated]"
+    assert docs[0].text.endswith("\n\n" + encoded)
+
+
 def test_page_text_cap_must_be_positive() -> None:
     with pytest.raises(ValueError, match="max_page_chars"):
         TinyFishToolSpec(api_key="test-key", max_page_chars=0)

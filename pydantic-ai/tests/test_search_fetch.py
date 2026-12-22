@@ -95,6 +95,25 @@ def test_page_text_is_cut_to_max_page_chars() -> None:
     assert results[0]["fetch"]["final_url"] == page["final_url"]
 
 
+@pytest.mark.parametrize("size", [10, 35_000])
+def test_cap_covers_json_page_content(size: int) -> None:
+    # {"format": "json"} returns the text as an object, not a string.
+    text = {"type": "document", "children": [{"type": "text", "text": "é" * size}]}
+    result = FIXTURE["results"][0]
+    page = {**result, "fetch": {**result["fetch"], "text": text}}
+    wire = Wire(
+        _ok({**FIXTURE, "results": [page]}), fetch_page_content={"format": "json"}
+    )
+    results = asyncio.run(wire.search("q"))
+
+    got = results[0]["fetch"]["text"]
+    if size == 10:
+        assert got == text
+    else:
+        encoded = json.dumps(text, ensure_ascii=False)
+        assert got == encoded[:20_000] + "\n\n[truncated]"
+
+
 def test_without_fetch_request_and_results_are_unchanged() -> None:
     wire = Wire(_ok(PLAIN))
     results = asyncio.run(wire.search("q", location="US"))

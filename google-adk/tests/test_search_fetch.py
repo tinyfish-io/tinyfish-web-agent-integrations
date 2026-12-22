@@ -159,6 +159,32 @@ def test_page_text_is_cut_by_default(
     assert len(raw) < 10 * (_MAX_PAGE_CHARS + 1_000)
 
 
+@pytest.mark.parametrize("size", [10, 35_000])
+def test_cap_covers_json_page_content(
+    with_pages: Wire, monkeypatch: pytest.MonkeyPatch, size: int
+) -> None:
+    # {"format": "json"} returns the text as an object, not a string.
+    monkeypatch.delenv("TINYFISH_MAX_PAGE_CHARS", raising=False)
+    text = {"type": "document", "children": [{"type": "text", "text": "é" * size}]}
+    result = FIXTURE["results"][0]
+    page = {**result, "fetch": {**result["fetch"], "text": text}}
+    body = {**FIXTURE, "results": [page]}
+    with_pages.handler = lambda request: httpx.Response(200, json=body)
+    raw = make_tinyfish_search(fetch_page_content={"format": "json"})("q")
+
+    got = json.loads(raw)["results"][0]["fetch"]["text"]
+    if size == 10:
+        assert got == text
+    else:
+        encoded = json.dumps(text, ensure_ascii=False)
+        assert got == encoded[:_MAX_PAGE_CHARS] + "\n\n[truncated]"
+
+
+def test_location_is_described_as_a_country_code() -> None:
+    assert '"US" or "DE"' in (_paged.__doc__ or "")
+    assert "United States" not in (_paged.__doc__ or "")
+
+
 def test_page_text_cap_from_env(
     with_pages: Wire, monkeypatch: pytest.MonkeyPatch
 ) -> None:

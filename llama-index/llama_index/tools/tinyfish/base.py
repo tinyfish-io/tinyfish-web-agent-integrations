@@ -204,7 +204,10 @@ def _search_documents(
         page = getattr(result, "fetch", None)
         failed = getattr(result, "fetch_error", None)
         if isinstance(page, dict):
-            page_text = str(page.get("text") or "")
+            page_text = page.get("text") or ""
+            # With {"format": "json"} the text is an object; use its JSON text.
+            if not isinstance(page_text, str):
+                page_text = json.dumps(page_text, ensure_ascii=False)
             if len(page_text) > max_page_chars:
                 page_text = page_text[:max_page_chars] + _TRUNCATED
             text += f"\n\n{page_text}"

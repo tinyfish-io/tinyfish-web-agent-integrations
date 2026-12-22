@@ -88,12 +88,18 @@ def search_params(query: str, fetch: str, **kwargs: Any) -> Dict[str, str]:
 def cut_page_text(
     response: SearchResponseWithPages, max_chars: int
 ) -> SearchResponseWithPages:
-    """Cut each result's ``fetch.text`` to ``max_chars``, marked ``[truncated]``."""
+    """Cut each result's ``fetch.text`` to ``max_chars``, marked ``[truncated]``.
+
+    With ``{"format": "json"}`` the text is an object; over the cap it is
+    returned as its cut JSON text.
+    """
     for result in response.results:
         page = (result.model_extra or {}).get("fetch")
         if not isinstance(page, dict):
             continue
         text = page.get("text")
-        if isinstance(text, str) and len(text) > max_chars:
+        if text is not None and not isinstance(text, str):
+            text = json.dumps(text, ensure_ascii=False)
+        if text is not None and len(text) > max_chars:
             setattr(result, "fetch", {**page, "text": text[:max_chars] + TRUNCATED})
     return response

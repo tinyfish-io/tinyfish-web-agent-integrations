@@ -160,8 +160,12 @@ def _search_result(r: Any, max_chars: int) -> TinyFishSearchResult:
     extra = r.model_extra or {}
     if "fetch" in extra:
         page = extra["fetch"]
-        if isinstance(page, dict) and isinstance(page.get("text"), str):
-            page = {**page, "text": _cut(page["text"], max_chars)}
+        text = page.get("text") if isinstance(page, dict) else None
+        # With {"format": "json"} the text is an object; cap its JSON text.
+        if text is not None and not isinstance(text, str):
+            text = json.dumps(text, ensure_ascii=False)
+        if text is not None and len(text) > max_chars:
+            page = {**page, "text": _cut(text, max_chars)}
         out["fetch"] = page
     if "fetch_error" in extra:
         out["fetch_error"] = extra["fetch_error"]
@@ -267,11 +271,6 @@ class TinyFish(AbstractCapability[AgentDepsT]):
     guidance: str | None = None
     """Replace the default instructions; `''` adds none."""
 
-    fetch_page_content: bool | Mapping[str, Any] | None = None
-    """Page content in `tinyfish_search`. `None` (default) or `False`: off; the
-    input is left out of the tool's schema and a value sent anyway is ignored.
-    `True` or a dict of fetch options: on by default, the model may turn it off."""
-
     client: AsyncTinyFish | None = None
     """A ready `AsyncTinyFish` client for search and fetch, e.g. to share one.
 
@@ -279,6 +278,11 @@ class TinyFish(AbstractCapability[AgentDepsT]):
     and base URL with `agent_timeout` and no retries, since the SDK's default of
     two retries could start the same run up to three times.
     """
+
+    fetch_page_content: bool | Mapping[str, Any] | None = None
+    """Page content in `tinyfish_search`. `None` (default) or `False`: off; the
+    input is left out of the tool's schema and a value sent anyway is ignored.
+    `True` or a dict of fetch options: on by default, the model may turn it off."""
 
     def __post_init__(self) -> None:
         if self.max_page_chars < 1:
