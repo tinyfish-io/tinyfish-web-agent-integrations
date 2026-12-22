@@ -94,7 +94,7 @@ Follow the [n8n tutorial](https://docs.tinyfish.ai/integrations/n8n) for setup a
 
 ## Client identification header
 
-Integrations that call TinyFish's REST APIs (TinySearch, TinyFetch and the Agent API) can send `X-TF-Client-Name`, a fixed string that names the integration, such as `dify`, `n8n` or `openai4s`. It holds no user data: no query, no URL and no key. It is optional, and a request without it is served normally. TinyFish uses it to tell one integration's traffic from another's, for example when that integration's users ask for help. An integration that knows its own version can also send `X-TF-Client-Version`.
+Integrations built outside this repository can send `X-TF-Client-Name` to TinyFish's REST APIs: a fixed string that names the integration, such as `dify`, `hermes` or `n8n`. It holds no user data: no query, no URL and no key. TinyFish's public API docs do not require it, and TinyFish uses it to tell one integration's traffic from another's. An integration that knows its own version can also send `X-TF-Client-Version`. Integrations in this repository must send both; see [Contributing](#contributing).
 
 ```bash
 curl -G "https://api.search.tinyfish.ai" \
