@@ -43,10 +43,9 @@ All four only read the web. To click, type, or work through a logged-in
 site, use the TinyFish [Agent API](https://docs.tinyfish.ai/agent-api), which
 this component does not wrap.
 
-Search and Fetch are free within daily allowances (12,000 searches and 1,000
-fetched URLs a day at the time of writing). See the
+See the
 [Search](https://docs.tinyfish.ai/search-api) and
-[Fetch](https://docs.tinyfish.ai/fetch-api) docs for current limits.
+[Fetch](https://docs.tinyfish.ai/fetch-api) docs for current usage and limits.
 
 ## Install
 

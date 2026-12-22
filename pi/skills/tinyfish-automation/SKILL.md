@@ -10,14 +10,13 @@ the page, clicks, types, scrolls, waits for dynamic content, and returns a resul
 
 ## Before you start: is automation the right tool?
 
-Automation is metered per step; **$0.016/step is a standard rate, not an account quote**.
-Use `get_wallet` for the account's effective rates when estimating a paid task.
+Automation is metered per step. Use `get_wallet` for the account's rates when estimating a paid task.
 
 | If you need to... | Use |
 |---|---|
-| Read a page, even a JS-heavy one | `fetch_content` — free, no steps |
+| Read a page, even a JS-heavy one | `fetch_content` — no automation steps |
 | Read 10 pages | `fetch_content` with 10 URLs — one call |
-| Find pages | `search` — free |
+| Find pages | `search` — no automation steps |
 | **Click, type, submit, navigate a flow** | `run_web_automation` |
 | Reach content that requires being logged in | `run_web_automation` + see `tinyfish-authenticated` |
 | Drive the browser from your own code | `create_browser_session` — see `tinyfish-browser` |

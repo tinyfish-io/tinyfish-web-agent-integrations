@@ -6,20 +6,21 @@ description: "Watch a web page or a web topic over time with TinyFish Monitors. 
 # TinyFish Monitors
 
 A monitor re-checks a public page (`fetch`) or a search topic (`search`) on a cron schedule. **Each
-completed check, including the baseline taken at creation, bills $0.005 to the TinyFish wallet plus
-its underlying Search or Fetch at the account's effective rate; failed checks are free.**
-Use `get_wallet` for effective rates before quoting a total.
+completed check, including the baseline taken at creation, is billed to the TinyFish wallet, plus
+its underlying Search or Fetch; failed checks are not billed.**
+Use `get_wallet` for the account's rates before quoting a total.
 
 **In Hermes, every tool this skill names is the plugin's `tinyfish_<name>`**: `create_monitor` is
 `tinyfish_create_monitor`, `get_dataset` is `tinyfish_get_dataset`, and so on. `search` and
 `fetch_content` are Hermes' own `web_search` and `web_extract`. If a `tinyfish` MCP server is also
-configured, use the `tinyfish_*` tools, not its copies.
+configured, use the `tinyfish_*` tools, not its copies. The plugin has no `get_wallet`: run
+`hermes tinyfish usage` for the account's balance and rates.
 
 ## Is a monitor the right tool?
 
 | The user wants to... | Use |
 |---|---|
-| Read a page once | `fetch_content` — free. See `tinyfish-websearch` |
+| Read a page once | `fetch_content`. See `tinyfish-websearch` |
 | Know when a public page changes | `create_monitor` with `type: "fetch"` |
 | Know when new pages or news appear on a topic | `create_monitor` with `type: "search"` |
 | Watch a page behind a login | Not a monitor — fetch monitors need a public URL. Offer a one-off authenticated run instead; run `tinyfish_agent` with a `profile_id` from `tinyfish_list_profiles` |
@@ -54,7 +55,7 @@ configured, use the `tinyfish_*` tools, not its copies.
 ```
 
 **Before creating one, tell the user the schedule and what it costs.** An hourly schedule is 24 checks
-a day: $0.12/day in check fees, plus any underlying Search/Fetch charges. Creating a monitor returns
+a day: 24 check fees at the account's rate, plus any underlying Search/Fetch charges. Creating a monitor returns
 its baseline result immediately.
 
 ## Managing monitors

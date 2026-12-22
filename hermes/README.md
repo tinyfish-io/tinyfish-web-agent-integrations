@@ -4,10 +4,10 @@
 
 | Capability | How |
 | ---------- | --- |
-| Search, Fetch (free) | `tinyfish` web provider behind Hermes' `web_search` / `web_extract` |
+| Search, Fetch | `tinyfish` web provider behind Hermes' `web_search` / `web_extract` |
 | Browser (credits) | `tinyfish` cloud browser provider behind Hermes' browser tools |
 | Agent (credits) | `tinyfish_agent` tool: goal-based automation on a real site |
-| Profiles (free) | `tinyfish_*_profile(s)` tools: saved website sign-ins that `tinyfish_agent` runs with |
+| Profiles | `tinyfish_*_profile(s)` tools: saved website sign-ins that `tinyfish_agent` runs with |
 | Monitors (credits) | `tinyfish_*_monitor(s)` tools: re-check a page or search topic on a schedule |
 | Deep Research (credits) | `tinyfish_*_deep_research` tools: cited multi-source reports |
 | Datasets (credits) | `tinyfish_*_dataset(s)` tools: tables of many web entities with the same columns |
@@ -31,7 +31,7 @@ npx @tiny-fish/cli connect hermes
 
 ## Authentication
 
-The plugin authenticates with a TinyFish API key — create one at [agent.tinyfish.ai/api-keys](https://agent.tinyfish.ai/api-keys?source=hermes). `hermes plugins install` and `hermes tinyfish setup` both prompt for it (hidden input); `setup` also verifies it with one free search. Keys are resolved in order:
+The plugin authenticates with a TinyFish API key — create one at [agent.tinyfish.ai/api-keys](https://agent.tinyfish.ai/api-keys?source=hermes). `hermes plugins install` and `hermes tinyfish setup` both prompt for it (hidden input); `setup` also verifies it with one search. Keys are resolved in order:
 
 | Env var | Source |
 | ------- | ------ |
@@ -110,7 +110,7 @@ A Browser Context Profile is a saved website sign-in. It is unrelated to Hermes 
 
 ## Monitors
 
-A Monitor re-checks a public page (`fetch`) or a search topic (`search`) on a cron schedule. Each completed check, including the baseline taken at creation, is billed $0.005 plus its one Search or Fetch; failed checks are free. Availability may depend on your account. The `monitor` credit policy gates the tool calls, not the scheduled checks: a monitor keeps billing on its schedule until you pause or cancel it, even after you set the policy to `deny`. Under `request`, each new schedule for a monitor asks on its own, even after a session approval.
+A Monitor re-checks a public page (`fetch`) or a search topic (`search`) on a cron schedule. Each completed check, including the baseline taken at creation, is billed, plus its one Search or Fetch; failed checks are not billed. Availability may depend on your account. The `monitor` credit policy gates the tool calls, not the scheduled checks: a monitor keeps billing on its schedule until you pause or cancel it, even after you set the policy to `deny`. Under `request`, each new schedule for a monitor asks on its own, even after a session approval.
 
 | Tool | Does |
 | ---- | ---- |
@@ -134,7 +134,7 @@ A deep research run searches, reads and synthesizes many sources into a cited re
 
 ## Datasets
 
-A dataset is a table filled from the web, one row per entity. Filling takes minutes and costs $0.10 per complete row added; incomplete, skipped and failed rows are free. Availability may depend on your account.
+A dataset is a table filled from the web, one row per entity. Filling takes minutes and is billed per complete row added; incomplete, skipped and failed rows are not billed. Availability may depend on your account.
 
 | Tool | Does |
 | ---- | ---- |

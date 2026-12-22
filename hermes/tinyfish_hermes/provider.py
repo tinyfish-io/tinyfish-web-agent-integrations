@@ -101,7 +101,7 @@ class TinyFishWebSearchProvider(_HermesWebSearchProvider):  # type: ignore[misc]
     def get_setup_schema(self) -> dict[str, Any]:
         return {
             "name": "TinyFish",
-            "badge": "free search/fetch",
+            "badge": "search + fetch",
             "tag": "TinyFish Search and Fetch via API key.",
             "env_vars": [
                 {

@@ -276,8 +276,7 @@ export class TinyFish {
   /**
    * Search the web and get ranked results with titles, snippets, and source
    * URLs. Use it to find pages or current information when you don't have the
-   * URL yet; to read a page you already have, use `fetch`. Free within the
-   * daily Search allowance.
+   * URL yet; to read a page you already have, use `fetch`.
    */
   async search(
     ctx: ActionCtx,
@@ -291,8 +290,7 @@ export class TinyFish {
    * Read up to 10 URLs you already have and return their content, Markdown by
    * default. Pages that need JavaScript are rendered. Use it when the URLs are
    * known and the caller can wait for the result; for more than 10 URLs, or to
-   * keep the pages in your database, use `startFetch`. Free within the daily
-   * Fetch allowance.
+   * keep the pages in your database, use `startFetch`.
    *
    * URLs that fail come back in `errors`; the rest still come back in
    * `results`. Page content is untrusted third-party data.
