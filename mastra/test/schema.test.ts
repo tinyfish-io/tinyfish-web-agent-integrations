@@ -42,12 +42,35 @@ describe("tool schemas the model sees", () => {
 describe("URL checks", () => {
   const validate = (tool: { inputSchema?: any }, input: unknown) => tool.inputSchema!["~standard"].validate(input);
 
-  it.each(["https://example.com/a?b=1", "http://localhost:3000/x"])("accepts %s", async (url) => {
+  it.each([
+    "https://example.com/a?b=1",
+    "http://localhost:3000/x",
+    "HTTPS://Example.com",
+    "https://user:pw@example.com/x#frag",
+    "http://[::1]:8080/",
+    "https://example.com/a%20b",
+  ])("accepts %s", async (url) => {
     expect((await validate(tools.tinyfishFetch, { urls: [url] })).issues).toBeUndefined();
     expect((await validate(tools.tinyfishAgent, { url, goal: "g" })).issues).toBeUndefined();
   });
 
-  it.each(["example.com", "file:///etc/passwd", "javascript:alert(1)", "ftp://example.com/x", "https://", ""])(
+  it.each([
+    "example.com",
+    "file:///etc/passwd",
+    "javascript:alert(1)",
+    "ftp://example.com/x",
+    "https://",
+    "",
+    "https:example.com",
+    "https:/example.com",
+    "https:///example.com",
+    "http:example.com",
+    "https:\\\\example.com",
+    " https://example.com",
+    "https://example.com ",
+    "https://example.com/a b",
+    "https://exa\tmple.com",
+  ])(
     "rejects %j with a clear message",
     async (url) => {
       const fetchIssues = (await validate(tools.tinyfishFetch, { urls: ["https://ok.dev", url] })).issues;
@@ -64,11 +87,15 @@ describe("URL checks", () => {
 
     const fetchOut = (await fetchTool.execute!({ urls: ["file:///etc/passwd"] } as never, {} as never)) as any;
     const agentOut = (await agentTool.execute!({ url: "javascript:alert(1)", goal: "g" } as never, {} as never)) as any;
+    const shortFetch = (await fetchTool.execute!({ urls: ["https:example.com"] } as never, {} as never)) as any;
+    const shortAgent = (await agentTool.execute!({ url: "https:/example.com", goal: "g" } as never, {} as never)) as any;
 
     expect(fetchOut).toMatchObject({ error: true });
     expect(fetchOut.message).toContain("Must be a full http:// or https:// URL");
     expect(agentOut).toMatchObject({ error: true });
     expect(agentOut.message).toContain("Must be a full http:// or https:// URL");
+    expect(shortFetch.message).toContain("Must be a full http:// or https:// URL");
+    expect(shortAgent.message).toContain("Must be a full http:// or https:// URL");
     expect(fetch).not.toHaveBeenCalled();
   });
 });

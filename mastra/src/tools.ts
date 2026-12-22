@@ -4,8 +4,11 @@ import { z } from "zod";
 import { AGENT_URL, FETCH_URL, SEARCH_URL, TinyFishApiError, createClient } from "./client.js";
 import type { TinyFishClientOptions } from "./client.js";
 
-/** True for an absolute http(s) URL with a host. */
+/** True for an absolute http(s) URL with a host, written out in full. */
 function isHttpUrl(value: string): boolean {
+  // new URL() repairs "https:example.com", "https:/example.com" and padded input, but the string
+  // is sent as written, so it must already start with the scheme and "//" and hold no whitespace.
+  if (!/^https?:\/\/[^\s/\\?#]/i.test(value) || /\s/.test(value)) return false;
   try {
     const { protocol, hostname } = new URL(value);
     return (protocol === "http:" || protocol === "https:") && hostname !== "";
