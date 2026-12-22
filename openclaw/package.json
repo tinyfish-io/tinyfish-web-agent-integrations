@@ -1,35 +1,32 @@
 {
   "name": "@tiny-fish/openclaw-plugin",
-  "version": "0.1.0",
-  "description": "TinyFish web search and web fetch providers for OpenClaw.",
-  "keywords": [
-    "openclaw",
-    "openclaw-plugin",
-    "tinyfish",
-    "web-search",
-    "web-fetch"
-  ],
+  "version": "0.2.0",
+  "description": "TinyFish for OpenClaw: web search, page fetching and web agents. Puts TinyFish behind web_search and web_fetch, and adds a tinyfish_agent tool for tasks on live sites.",
+  "license": "MIT",
+  "type": "module",
   "homepage": "https://docs.tinyfish.ai",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/tinyfish-io/tinyfish-web-agent-integrations.git",
     "directory": "openclaw"
   },
-  "bugs": {
-    "url": "https://github.com/tinyfish-io/tinyfish-web-agent-integrations/issues"
+  "author": {
+    "name": "TinyFish",
+    "email": "support@tinyfish.io",
+    "url": "https://tinyfish.ai"
   },
-  "license": "MIT",
-  "author": "TinyFish",
-  "type": "module",
-  "main": "./dist/index.js",
-  "types": "./dist/index.d.ts",
-  "exports": {
-    ".": {
-      "types": "./dist/index.d.ts",
-      "default": "./dist/index.js"
-    }
-  },
+  "keywords": [
+    "openclaw",
+    "openclaw-plugin",
+    "tinyfish",
+    "web-search",
+    "web-fetch",
+    "web-agent",
+    "browser-automation",
+    "ai-agent"
+  ],
   "files": [
+    "assets/icon.png",
     "dist/",
     "!dist/**/*.test.*",
     "index.ts",
@@ -50,13 +47,13 @@
     "openclaw": ">=2026.12.6"
   },
   "devDependencies": {
-    "@types/node": "^24.0.0",
-    "openclaw": "2026.12.7",
-    "typescript": "^5.9.0",
-    "vitest": "^3.2.0"
+    "@types/node": "^24.19.5",
+    "openclaw": "2026.12.8",
+    "typescript": "^5.9.3",
+    "vitest": "^4.0.0"
   },
-  "engines": {
-    "node": ">=24.16.0 <25 || >=26.1.0"
+  "publishConfig": {
+    "access": "public"
   },
   "openclaw": {
     "extensions": [
@@ -65,20 +62,20 @@
     "runtimeExtensions": [
       "./dist/index.js"
     ],
-    "install": {
-      "clawhubSpec": "clawhub:@tiny-fish/openclaw-plugin",
-      "npmSpec": "@tiny-fish/openclaw-plugin",
-      "defaultChoice": "npm",
-      "minHostVersion": ">=2026.12.6"
-    },
     "compat": {
       "pluginApi": ">=2026.12.6"
     },
     "build": {
-      "openclawVersion": "2026.12.7"
+      "openclawVersion": "2026.12.8"
+    },
+    "install": {
+      "clawhubSpec": "clawhub:@tiny-fish/openclaw-plugin",
+      "npmSpec": "@tiny-fish/openclaw-plugin",
+      "defaultChoice": "clawhub",
+      "minHostVersion": ">=2026.12.6"
     }
   },
-  "publishConfig": {
-    "access": "public"
+  "engines": {
+    "node": ">=24.16.0 <25 || >=26.1.0"
   }
 }

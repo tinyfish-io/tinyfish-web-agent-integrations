@@ -39,10 +39,10 @@ npm publish workflows follow the same rule as the Python ones: no automatic vers
 | Mastra | `@tiny-fish/mastra` | `mastra/package.json` and `mastra/src/version.ts` (a test fails if they differ) |
 | Convex | `@tiny-fish/convex` | `convex/package.json` and `convex/src/component/version.ts` |
 | Pi | `@tiny-fish/pi` | `pi/package.json` |
-| OpenClaw | `@tiny-fish/openclaw-plugin` | `openclaw/package.json` and `TINYFISH_PLUGIN_VERSION` in `openclaw/src/config.ts` |
+| OpenClaw | `@tiny-fish/openclaw-plugin` | `openclaw/package.json` and `TINYFISH_PLUGIN_VERSION` in `openclaw/src/tinyfish-config.ts` |
 | Vercel AI SDK | `@tiny-fish/ai-sdk` | `ai-sdk/package.json` and `ai-sdk/src/version.ts` |
 
-For OpenClaw, bump both version files together; a test fails if they differ. The package is on npm only, so users install it with the `npm:` prefix; a ClawHub listing is a separate, manual `clawhub package publish`.
+For OpenClaw, bump both version files together; a test fails if they differ. The package is published to npm automatically on merge and mirrored on ClawHub via a separate, manual `clawhub package publish --owner tiny-fish`, so users install it with `openclaw plugins install @tiny-fish/openclaw-plugin`.
 
 For Convex and the Vercel AI SDK, bump both version files together: `version.ts` is what the package sends as `X-TF-Client-Version`, and a test fails if the two differ. After changing anything under `convex/src/component`, run `npm run build:codegen` in `convex/` and commit the regenerated `_generated` files; CI builds from the committed copies and has no Convex deployment.
 
