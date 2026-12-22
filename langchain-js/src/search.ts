@@ -1,8 +1,9 @@
 import type { SearchQueryParams, SearchQueryResponse } from "@tiny-fish/sdk";
-import { StructuredTool, type ToolParams } from "@langchain/core/tools";
+import type { CallbackManagerForToolRun } from "@langchain/core/callbacks/manager";
+import { StructuredTool, type ToolParams, type ToolRunnableConfig } from "@langchain/core/tools";
 import { z } from "zod";
 
-import { type TinyFishClientOptions, lazyClient } from "./client.js";
+import { type TinyFishClientOptions, abortable, lazyClient } from "./client.js";
 
 export type TinyFishDomainType = "web" | "news" | "research_paper";
 
@@ -76,7 +77,9 @@ export class TinyFishSearch extends StructuredTool<typeof schema> {
   private readonly fixed: Partial<SearchQueryParams>;
 
   constructor(params: TinyFishSearchParams = {}) {
-    super(params);
+    // LangChain keeps these fields on the tool, where logging would print the key
+    const { apiKey: _apiKey, ...fields } = params;
+    super(fields);
     const requested = params.maxResults ?? 10;
     if (!Number.isInteger(requested) || requested < 1 || requested > 10) {
       throw new Error("maxResults must be an integer from 1 to 10.");
@@ -92,7 +95,11 @@ export class TinyFishSearch extends StructuredTool<typeof schema> {
     };
   }
 
-  protected async _call(input: z.infer<typeof schema>): Promise<string> {
+  protected async _call(
+    input: z.infer<typeof schema>,
+    _runManager?: CallbackManagerForToolRun,
+    config?: ToolRunnableConfig,
+  ): Promise<string> {
     const params: SearchQueryParams = {
       ...this.fixed,
       query: input.query,
@@ -103,7 +110,8 @@ export class TinyFishSearch extends StructuredTool<typeof schema> {
     for (const key of Object.keys(params) as (keyof SearchQueryParams)[]) {
       if (params[key] === undefined) delete params[key];
     }
-    const response = await this.getClient().search.query(params);
+    const client = this.getClient();
+    const response = await abortable(() => client.search.query(params), config?.signal);
     return formatSearchResults(response, this.maxResults);
   }
 }

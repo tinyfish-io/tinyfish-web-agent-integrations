@@ -38,3 +38,22 @@ export const lazyClient = (options: TinyFishClientOptions): (() => TinyFish) => 
     return client;
   };
 };
+
+/**
+ * Runs `request`, or rejects as soon as `signal` aborts. The SDK takes no per-call signal, so a
+ * request already sent may still finish in the background.
+ */
+export const abortable = <T>(
+  request: () => Promise<T>,
+  signal: AbortSignal | undefined,
+): Promise<T> => {
+  if (!signal) return request();
+  if (signal.aborted) return Promise.reject(signal.reason);
+  return new Promise<T>((resolve, reject) => {
+    const onAbort = () => reject(signal.reason);
+    signal.addEventListener("abort", onAbort, { once: true });
+    request()
+      .then(resolve, reject)
+      .finally(() => signal.removeEventListener("abort", onAbort));
+  });
+};

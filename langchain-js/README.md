@@ -3,17 +3,17 @@
 [TinyFish](https://tinyfish.ai) web search and page reading tools for [LangChain.js](https://js.langchain.com) and LangGraph.js agents.
 
 - `TinyFishSearch` (`tinyfish_search`) searches the web, news or research papers with TinySearch and returns ranked results as markdown, with title, exact URL and snippet.
-- `TinyFishFetch` (`tinyfish_fetch`) reads up to 10 URLs with TinyFetch and returns each page's main content as markdown. Pages are rendered in a browser, so JavaScript-heavy sites work. A URL that fails is listed with a reason instead of failing the call.
+- `TinyFishFetch` (`tinyfish_fetch`) reads up to 10 URLs with TinyFetch and returns each page's main content as markdown. Pages that need a browser are rendered in one, so JavaScript-heavy sites work. A URL that fails is listed with a reason instead of failing the call.
 
 Both are `StructuredTool`s, so they work with `createAgent`, LangGraph's `createReactAgent`, `bindTools` and `ToolNode`. Works with `@langchain/core` 0.3.58 and later, zod 3 or 4, Node 20+.
 
 ## Install
 
 ```bash
-npm install @tiny-fish/langchain @langchain/core @langchain/langgraph @langchain/openai zod
+npm install @tiny-fish/langchain @langchain/core langchain @langchain/openai zod
 ```
 
-`@langchain/langgraph` and `@langchain/openai` are for the agent example below; `@langchain/openai` needs Node 22+.
+`langchain` and `@langchain/openai` are for the agent example below; `@langchain/openai` needs Node 22+.
 
 Create an API key at [agent.tinyfish.ai/api-keys](https://agent.tinyfish.ai/api-keys) and set it:
 
@@ -24,12 +24,12 @@ export TINYFISH_API_KEY=your-key
 ## Use
 
 ```ts
-import { createReactAgent } from "@langchain/langgraph/prebuilt";
 import { ChatOpenAI } from "@langchain/openai";
 import { TinyFishFetch, TinyFishSearch } from "@tiny-fish/langchain";
+import { createAgent } from "langchain";
 
-const agent = createReactAgent({
-  llm: new ChatOpenAI({ model: "gpt-5-mini" }),
+const agent = createAgent({
+  model: new ChatOpenAI({ model: "gpt-5-mini" }),
   tools: [new TinyFishSearch({ maxResults: 5 }), new TinyFishFetch()],
 });
 
@@ -40,6 +40,8 @@ console.log(result.messages.at(-1)?.content);
 ```
 
 Any chat model with tool calling works in place of `ChatOpenAI`.
+
+Pass a `signal` in the call config to stop waiting early: the tool call rejects at once, though a request already sent may still finish in the background.
 
 ## `TinyFishSearch`
 

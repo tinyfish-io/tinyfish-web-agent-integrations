@@ -1,4 +1,5 @@
 import { readFileSync } from "node:fs";
+import { inspect } from "node:util";
 
 import { ToolMessage } from "@langchain/core/messages";
 import { convertToOpenAITool } from "@langchain/core/utils/function_calling";
@@ -153,6 +154,35 @@ describe("TinyFishFetch", () => {
 const propertyNames = (tool: ReturnType<typeof convertToOpenAITool>): string[] =>
   Object.keys((tool.function.parameters as { properties?: object }).properties ?? {}).sort();
 
+describe("abort signal", () => {
+  const cases = [
+    ["search", (config: { signal: AbortSignal }) => new TinyFishSearch().invoke({ query: "q" }, config)],
+    [
+      "fetch",
+      (config: { signal: AbortSignal }) =>
+        new TinyFishFetch().invoke({ urls: ["https://a.com"] }, config),
+    ],
+  ] as const;
+
+  it.each(cases)("%s rejects as soon as the caller aborts", async (_name, invoke) => {
+    const controller = new AbortController();
+    const send = vi.fn(() => {
+      queueMicrotask(() => controller.abort(new Error("stopped by caller")));
+      return new Promise<Response>(() => {});
+    });
+    vi.stubGlobal("fetch", send);
+    await expect(invoke({ signal: controller.signal })).rejects.toThrow("stopped by caller");
+    expect(send).toHaveBeenCalledTimes(1);
+  });
+
+  it.each(cases)("%s sends nothing when already aborted", async (_name, invoke) => {
+    respondWith(searchBody);
+    const signal = AbortSignal.abort(new Error("stopped by caller"));
+    await expect(invoke({ signal })).rejects.toThrow("stopped by caller");
+    expect(requests).toHaveLength(0);
+  });
+});
+
 describe("as agent tools", () => {
   it("answers a model tool call with a ToolMessage", async () => {
     respondWith(searchBody);
@@ -178,6 +208,11 @@ describe("as agent tools", () => {
     expect(JSON.stringify(search)).not.toContain("secret-123");
     const fetch = convertToOpenAITool(new TinyFishFetch());
     expect(propertyNames(fetch)).toEqual(["urls"]);
+  });
+
+  it("keeps the key out of logged tools", () => {
+    expect(inspect(new TinyFishSearch({ apiKey: "secret-123" }), { depth: 5 })).not.toContain("secret-123");
+    expect(inspect(new TinyFishFetch({ apiKey: "secret-123" }), { depth: 5 })).not.toContain("secret-123");
   });
 
   it("builds without a key and fails only when run", async () => {

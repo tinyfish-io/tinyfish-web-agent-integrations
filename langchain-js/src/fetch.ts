@@ -1,8 +1,9 @@
 import type { FetchGetContentsParams, FetchResponse } from "@tiny-fish/sdk";
-import { StructuredTool, type ToolParams } from "@langchain/core/tools";
+import type { CallbackManagerForToolRun } from "@langchain/core/callbacks/manager";
+import { StructuredTool, type ToolParams, type ToolRunnableConfig } from "@langchain/core/tools";
 import { z } from "zod";
 
-import { type TinyFishClientOptions, lazyClient } from "./client.js";
+import { type TinyFishClientOptions, abortable, lazyClient } from "./client.js";
 
 export const MAX_FETCH_URLS = 10;
 
@@ -55,8 +56,9 @@ export const formatFetchResults = (
 };
 
 /**
- * Read web pages with TinyFish Fetch. Pages are rendered in a browser, so JavaScript-heavy sites
- * work, and come back as clean markdown. Failures are listed per URL instead of failing the call.
+ * Read web pages with TinyFish Fetch. Pages that need a browser are rendered in one, so
+ * JavaScript-heavy sites work. Text comes back as clean markdown. Failures are listed per URL
+ * instead of failing the call.
  */
 export class TinyFishFetch extends StructuredTool<typeof schema> {
   static lc_name(): string {
@@ -77,7 +79,9 @@ export class TinyFishFetch extends StructuredTool<typeof schema> {
   private readonly request: Omit<FetchGetContentsParams, "urls">;
 
   constructor(params: TinyFishFetchParams = {}) {
-    super(params);
+    // LangChain keeps these fields on the tool, where logging would print the key
+    const { apiKey: _apiKey, ...fields } = params;
+    super(fields);
     this.getClient = lazyClient(params);
     this.maxCharacters = params.maxCharacters ?? 20_000;
     this.request = { format: params.format ?? "markdown" };
@@ -86,10 +90,18 @@ export class TinyFishFetch extends StructuredTool<typeof schema> {
     }
   }
 
-  protected async _call({ urls }: z.infer<typeof schema>): Promise<string> {
+  protected async _call(
+    { urls }: z.infer<typeof schema>,
+    _runManager?: CallbackManagerForToolRun,
+    config?: ToolRunnableConfig,
+  ): Promise<string> {
     const unique = [...new Set(urls.map((u) => u.trim()).filter(Boolean))];
     if (unique.length === 0) return "No pages.";
-    const response = await this.getClient().fetch.getContents({ ...this.request, urls: unique });
+    const client = this.getClient();
+    const response = await abortable(
+      () => client.fetch.getContents({ ...this.request, urls: unique }),
+      config?.signal,
+    );
     return formatFetchResults(response, this.maxCharacters);
   }
 }
