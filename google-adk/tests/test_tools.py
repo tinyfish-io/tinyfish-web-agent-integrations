@@ -246,12 +246,12 @@ def test_search_uses_sdk_resource() -> None:
     )
 
     with patch("tinyfish_adk.tools._get_client", return_value=client):
-        result = tinyfish_search("tinyfish", location="United States", language="en")
+        result = tinyfish_search("tinyfish", location="US", language="en")
 
     assert json.loads(result)["total_results"] == 1
     client.search.query.assert_called_once_with(
         query="tinyfish",
-        location="United States",
+        location="US",
         language="en",
     )
 
