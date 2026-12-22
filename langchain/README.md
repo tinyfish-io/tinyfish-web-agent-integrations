@@ -39,7 +39,7 @@ Tool calls return strings. Successful responses are JSON strings produced from t
 
 ### Search
 
-Search the web and get structured results with titles, snippets, and URLs. Free, no credits required.
+Search the web and get structured results with titles, snippets, and URLs. For each result's full page text, build the tool with `fetch_page_content=True` (see below) or read pages with [Fetch](#fetch); both use the same API key.
 
 ```python
 from langchain_tinyfish import TinyFishSearch
@@ -84,7 +84,7 @@ Page content is off unless you turn it on for the tool:
 
 ### Fetch
 
-Extract clean content from up to 10 URLs at once. Returns markdown, HTML, or JSON. Free, no credits required.
+Extract clean content from up to 10 URLs at once. Returns markdown, HTML, or JSON.
 
 ```python
 from langchain_tinyfish import TinyFishFetch
