@@ -253,3 +253,45 @@ test('the operation default stays runSse so saved workflows keep their behaviour
 		['search', 'fetch'],
 	);
 });
+
+// A real Search response with fetch "{}", trimmed to one page that was read and one that was not.
+const searchWithFetch = require('./search-with-fetch.json');
+
+test('search sends no fetch parameter when Fetch Page Content is off or not set', async () => {
+	for (const searchOptions of [{}, { fetchPageContent: false }]) {
+		const ctx = context({ operation: 'search', query: 'q', searchOptions }, () => ({ results: [] }));
+		await run(ctx);
+		assert.deepEqual(ctx.requests[0].qs, { query: 'q' });
+	}
+});
+
+test('search with Fetch Page Content sends fetch={} and passes fetch and fetch_error through', async () => {
+	const ctx = context(
+		{ operation: 'search', query: 'example domain iana', searchOptions: { fetchPageContent: true } },
+		() => searchWithFetch,
+	);
+
+	const [items] = await run(ctx);
+
+	assert.deepEqual(ctx.requests[0].qs, { query: 'example domain iana', fetch: '{}' });
+	assert.equal(items.length, 2);
+	assert.deepEqual(items[0].json.fetch, searchWithFetch.results[0].fetch);
+	assert.equal(items[0].json.fetch.final_url, 'http://www.iana.org/help/example-domains');
+	assert.deepEqual(items[1].json.fetch_error, {
+		error: 'Content fetch temporarily unavailable',
+		status: 503,
+	});
+	assert.equal('fetch' in items[1].json, false);
+});
+
+test('the Fetch Page Content option is an off-by-default boolean under Search options', () => {
+	const { description } = new Tinyfish();
+	const options = description.properties.find((p) => p.name === 'searchOptions').options;
+	const option = options.find((o) => o.name === 'fetchPageContent');
+	assert.equal(option.type, 'boolean');
+	assert.equal(option.default, false);
+	assert.deepEqual(
+		options.map((o) => o.displayName),
+		[...options.map((o) => o.displayName)].sort(),
+	);
+});
