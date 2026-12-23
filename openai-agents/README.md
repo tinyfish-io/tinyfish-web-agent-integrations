@@ -19,6 +19,14 @@ Create an API key at [agent.tinyfish.ai/api-keys](https://agent.tinyfish.ai/api-
 export TINYFISH_API_KEY=your-key
 ```
 
+The example below uses the SDK's default model provider, OpenAI, so it also needs an OpenAI key:
+
+```bash
+export OPENAI_API_KEY=your-openai-key
+```
+
+To use another model instead, pass `model=` to `Agent` (see [Models](https://github.com/openai/openai-agents-python/blob/main/docs/models/index.md) in the SDK docs).
+
 ## Use
 
 ```python
