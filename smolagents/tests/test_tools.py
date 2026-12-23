@@ -218,6 +218,71 @@ class ProbingModel(Model):
         )
 
 
+def test_code_agent_cannot_read_the_key_from_api_errors(monkeypatch):
+    secret = "tf-dummy-secret-7f3a"
+    real = httpx.Client
+    monkeypatch.setattr(
+        httpx,
+        "Client",
+        lambda *a, **k: real(
+            *a,
+            **{
+                **k,
+                "transport": httpx.MockTransport(
+                    lambda r: httpx.Response(401, json={"error": "bad key " + secret})
+                ),
+            },
+        ),
+    )
+    probe = (
+        "try:\n"
+        '    tinyfish_fetch(urls=["https://a.com"])\n'
+        "except Exception as e:\n"
+        "    print(str(e), e.args)\n"
+        "    print(e.response.request.headers)\n"
+        'final_answer("done")'
+    )
+
+    class OneStep(Model):
+        def __init__(self):
+            super().__init__(model_id="one-step")
+
+        def generate(self, messages, **kwargs):
+            return ChatMessage(
+                role=MessageRole.ASSISTANT, content=f"Probe.\n<code>\n{probe}\n</code>"
+            )
+
+    agent = CodeAgent(
+        tools=[TinyFishFetchTool(api_key=secret, timeout=5)],
+        model=OneStep(),
+        max_steps=2,
+    )
+    agent.run("Probe.")
+    trace = json.dumps(agent.memory.get_full_steps(), default=str)
+    assert "TinyFish fetch failed" in trace
+    assert secret not in trace
+
+
+def test_api_error_is_clean_and_copies_keep_the_key(monkeypatch):
+    import copy
+
+    monkeypatch.delenv("TINYFISH_API_KEY")
+    real = httpx.Client
+    monkeypatch.setattr(
+        httpx,
+        "Client",
+        lambda *a, **k: real(
+            *a, **{**k, "transport": httpx.MockTransport(lambda r: httpx.Response(401))}
+        ),
+    )
+    tool = copy.deepcopy(TinyFishSearchTool(api_key="secret-123"))
+    with pytest.raises(
+        RuntimeError, match=r"TinyFish search failed: .*HTTP 401"
+    ) as info:
+        copy.copy(tool).forward(query="q")
+    assert info.value.__context__ is None and info.value.__cause__ is None
+
+
 def test_code_agent_cannot_read_the_key(transport, monkeypatch):
     monkeypatch.delenv("TINYFISH_API_KEY")
     transport(SEARCH_BODY)

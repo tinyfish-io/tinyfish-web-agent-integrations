@@ -65,6 +65,8 @@ The agent passes `urls`, a list of 1 to 10. Code that calls the tool, as `CodeAg
 
 Failed URLs come back as `Could not read <url>: <code>`, with codes such as `page_not_found`, `timeout`, `bot_blocked`, `login_required` and `empty_content`. Retrying `bot_blocked` or `login_required` unchanged won't help.
 
+If a whole call fails (a bad key, a rate limit, a timeout), either tool raises `RuntimeError` naming the error type and HTTP status. The original SDK error is not chained, because it holds the request and its key header.
+
 Both tools send `X-TF-Client-Name: smolagents`.
 
 ## Development

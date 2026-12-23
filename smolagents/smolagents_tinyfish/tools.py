@@ -1,13 +1,15 @@
 """TinyFish web search and page fetch tools for smolagents."""
 
+import copy
 import os
 import weakref
 from dataclasses import dataclass
 from importlib.metadata import PackageNotFoundError, version
-from typing import Any, Dict, List, Optional, Sequence, Union
+from typing import Any, Callable, Dict, List, Optional, Sequence, Union
 
+import httpx
 from smolagents import Tool
-from tinyfish import TinyFish
+from tinyfish import SDKError, TinyFish
 
 _INTEGRATION_NAME = "smolagents"
 _PACKAGE_NAME = "smolagents-tinyfish"
@@ -52,15 +54,40 @@ _CREDENTIALS: "weakref.WeakKeyDictionary[Tool, _Credentials]" = (
 
 
 def _client(tool: Tool) -> TinyFish:
-    creds = _CREDENTIALS.get(tool)
-    key = (creds.api_key if creds else None) or os.getenv("TINYFISH_API_KEY")
-    if creds is None or not key:
+    creds = _CREDENTIALS[tool]
+    key = creds.api_key or os.getenv("TINYFISH_API_KEY")
+    if not key:
         raise ValueError(
             "TinyFish API key is missing. Set TINYFISH_API_KEY or pass api_key."
         )
     if creds.client is None:
         creds.client = _TaggedTinyFish(api_key=key, timeout=creds.timeout)
     return creds.client
+
+
+def _call(tool: Tool, action: str, request: Callable[[TinyFish], Any]) -> Any:
+    client = _client(tool)
+    failure: Optional[str] = None
+    try:
+        return request(client)
+    except (SDKError, httpx.HTTPError) as exc:
+        key = _CREDENTIALS[tool].api_key or os.getenv("TINYFISH_API_KEY")
+        failure = _describe(action, exc, key)
+    # Raised outside the except: SDK errors carry the request and its key header.
+    raise RuntimeError(failure)
+
+
+def _describe(action: str, exc: BaseException, key: Optional[str]) -> str:
+    status = getattr(exc, "status_code", None)
+    message = str(getattr(exc, "message", "") or "")
+    if key:
+        message = message.replace(key, "[redacted]")
+    text = f"TinyFish {action} failed: {type(exc).__name__}"
+    if status:
+        text += f" (HTTP {status})"
+    if message:
+        text += f": {message[:200]}"
+    return text
 
 
 class _TinyFishTool(Tool):
@@ -70,6 +97,23 @@ class _TinyFishTool(Tool):
 
     def __repr__(self) -> str:
         return f"{type(self).__name__}(name={self.name!r})"
+
+    def __copy__(self) -> "_TinyFishTool":
+        return self._clone(dict(self.__dict__))
+
+    def __deepcopy__(self, memo: Dict[int, Any]) -> "_TinyFishTool":
+        return self._clone(copy.deepcopy(self.__dict__, memo), memo)
+
+    def _clone(
+        self, state: Dict[str, Any], memo: Optional[Dict[int, Any]] = None
+    ) -> "_TinyFishTool":
+        new = type(self).__new__(type(self))
+        if memo is not None:
+            memo[id(self)] = new
+        new.__dict__.update(state)
+        creds = _CREDENTIALS[self]
+        _CREDENTIALS[new] = _Credentials(api_key=creds.api_key, timeout=creds.timeout)
+        return new
 
 
 class TinyFishSearchTool(_TinyFishTool):
@@ -158,9 +202,8 @@ class TinyFishSearchTool(_TinyFishTool):
         domain_type: Optional[str] = None,
         recency_minutes: Optional[int] = None,
     ) -> str:
-        response = _client(self).search.query(
-            query, **self._params(domain_type, recency_minutes)
-        )
+        params = self._params(domain_type, recency_minutes)
+        response = _call(self, "search", lambda c: c.search.query(query, **params))
         return self._format(response)
 
 
@@ -227,4 +270,7 @@ class TinyFishFetchTool(_TinyFishTool):
         kwargs: Dict[str, Any] = {"format": self.format}
         if self.per_url_timeout_ms is not None:
             kwargs["per_url_timeout_ms"] = self.per_url_timeout_ms
-        return self._format(_client(self).fetch.get_contents(unique, **kwargs))
+        response = _call(
+            self, "fetch", lambda c: c.fetch.get_contents(unique, **kwargs)
+        )
+        return self._format(response)
