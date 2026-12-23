@@ -7,6 +7,8 @@
 
 Both work with `CodeAgent` and `ToolCallingAgent` on smolagents 1.21 and later. They run in your own process, so use `CodeAgent` with the default `executor_type="local"`. Remote executors (such as `e2b` or `docker`), `save()` and `push_to_hub()` are not supported.
 
+smolagents' local executor is not a security sandbox: code the model writes can still reach process memory and environment variables, including `TINYFISH_API_KEY` if you set it there. Run agents that read untrusted pages with a key you can revoke, or pass it as `api_key` from a secret store rather than the environment.
+
 ## Install
 
 ```bash
@@ -44,7 +46,7 @@ The agent passes `query` and, when useful, `domain_type` (`web`, `news`, `resear
 
 | Option | Default | Notes |
 |---|---|---|
-| `api_key` | `TINYFISH_API_KEY` | Kept off the tool object, so code the agent writes can't read it; not shown in `repr` or prompts |
+| `api_key` | `TINYFISH_API_KEY` | Not stored on the tool object or shown in `repr`, prompts or errors |
 | `max_results` | `10` | 1 to 10 |
 | `purpose` | `None` | Why the agent searches; helps ranking |
 | `location`, `language` | `None` | Country code such as `US`, language code such as `en` |
@@ -57,7 +59,7 @@ The agent passes `urls`, a list of 1 to 10. Code that calls the tool, as `CodeAg
 
 | Option | Default | Notes |
 |---|---|---|
-| `api_key` | `TINYFISH_API_KEY` | Kept off the tool object, so code the agent writes can't read it |
+| `api_key` | `TINYFISH_API_KEY` | Not stored on the tool object or shown in `repr`, prompts or errors |
 | `format` | `markdown` | Or `html` |
 | `max_characters` | `20000` | Characters kept per page; longer pages are marked `(truncated)`. `None` keeps all |
 | `per_url_timeout_ms` | `None` | A slow page fails alone with `timeout` |
@@ -65,7 +67,7 @@ The agent passes `urls`, a list of 1 to 10. Code that calls the tool, as `CodeAg
 
 Failed URLs come back as `Could not read <url>: <code>`, with codes such as `page_not_found`, `timeout`, `bot_blocked`, `login_required` and `empty_content`. Retrying `bot_blocked` or `login_required` unchanged won't help.
 
-If a whole call fails (a bad key, a rate limit, a timeout), either tool raises `RuntimeError` naming the error type and HTTP status. The original SDK error is not chained, because it holds the request and its key header.
+If an API or network error stops a call (a bad key, a rate limit, a timeout), either tool raises `RuntimeError` naming the error type and HTTP status. The original SDK error is not chained, because it holds the request and its key header.
 
 Both tools send `X-TF-Client-Name: smolagents`.
 

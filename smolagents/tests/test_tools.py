@@ -203,6 +203,8 @@ class ProbingModel(Model):
         "print(tinyfish_search._client)",
         "print(tinyfish_search.forward.__globals__)",
         "print([getattr(tinyfish_search, a) for a in dir(tinyfish_search)])",
+        '_c = "{0.__wrapped__.forward.__globals__[_CREDENTIALS].data}"\n'
+        "print(_c.format(tinyfish_search))",
         'final_answer("done")',
     ]
 
@@ -295,6 +297,36 @@ def test_code_agent_cannot_read_the_key(transport, monkeypatch):
     assert agent.run("Probe the tools.") == "done"
     trace = json.dumps(agent.memory.get_full_steps(), default=str)
     assert "Search Results" in trace
+    assert "_Credentials(timeout=" in trace
+    assert secret not in trace
+
+
+@pytest.mark.xfail(
+    reason="smolagents' local executor lets str.format reach module globals,"
+    " so an environment key stays readable; that is upstream, not this package",
+    strict=True,
+)
+def test_code_agent_env_key_is_readable_upstream(monkeypatch):
+    secret = "tf-env-secret-91c2"
+    monkeypatch.setenv("TINYFISH_API_KEY", secret)
+    probe = (
+        '_e = "{0.__wrapped__.forward.__globals__[os].environ}"\n'
+        "print(_e.format(tinyfish_search))\n"
+        'final_answer("done")'
+    )
+
+    class OneStep(Model):
+        def __init__(self):
+            super().__init__(model_id="one-step")
+
+        def generate(self, messages, **kwargs):
+            return ChatMessage(
+                role=MessageRole.ASSISTANT, content=f"Probe.\n<code>\n{probe}\n</code>"
+            )
+
+    agent = CodeAgent(tools=[TinyFishSearchTool()], model=OneStep(), max_steps=2)
+    agent.run("Probe.")
+    trace = json.dumps(agent.memory.get_full_steps(), default=str)
     assert secret not in trace
 
 

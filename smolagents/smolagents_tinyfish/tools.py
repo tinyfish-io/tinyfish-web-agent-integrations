@@ -3,7 +3,7 @@
 import copy
 import os
 import weakref
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from importlib.metadata import PackageNotFoundError, version
 from typing import Any, Callable, Dict, List, Optional, Sequence, Union
 
@@ -42,9 +42,10 @@ def _join(domains: Optional[Sequence[str]]) -> Optional[str]:
 
 @dataclass
 class _Credentials:
-    api_key: Optional[str]
+    # repr=False: str.format field lookups in generated code can reach this repr.
+    api_key: Optional[str] = field(repr=False)
     timeout: float
-    client: Optional[TinyFish] = None
+    client: Optional[TinyFish] = field(default=None, repr=False)
 
 
 # Off the tool object: CodeAgent's executor lets generated code read its attributes.
