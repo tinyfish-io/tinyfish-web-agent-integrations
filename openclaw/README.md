@@ -16,6 +16,8 @@ Search works without a key to start. Fetch and web agent runs use your TinyFish 
 openclaw plugins install @tiny-fish/openclaw-plugin
 ```
 
+This installs from [ClawHub](https://clawhub.ai/plugins/tinyfish). OpenClaw asks you to review the providers, tools and MCP server the plugin declares. In a non-interactive shell, add `--accept-capabilities` after you have reviewed them.
+
 There are three levels, and each works on its own:
 
 | Setup | What you get |
