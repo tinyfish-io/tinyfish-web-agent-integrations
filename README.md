@@ -29,6 +29,7 @@ Choose your platform below, or follow the [API quick start](https://docs.tinyfis
 | [LangChain](./langchain) | `langchain-tinyfish`: Search, Fetch, Web Agent, and Browser tools, with async support and progress streaming inside LangGraph. |
 | [Google ADK](./google-adk) | `tinyfish-adk`: seven function tools for search, extraction, browser sessions, automation, and run management. |
 | [Vercel AI SDK](./ai-sdk) | `@tiny-fish/ai-sdk`: `tinyfishSearch` and `tinyfishFetch` tools for `generateText`, `streamText`, and agents on AI SDK 5, 6, and 7. |
+| [LangChain.js](./langchain-js) | `@tiny-fish/langchain`: `TinyFishSearch` and `TinyFishFetch` tools for LangChain.js and LangGraph.js agents. |
 | [Pydantic AI](./pydantic-ai) | `pydantic-ai-tinyfish`: a `TinyFish` capability with Search, Fetch, and Web Agent tools and instructions; works in agent specs. |
 | [LlamaIndex](./llama-index) | `llama-index-tools-tinyfish`: `TinyFishToolSpec` with Search, Fetch, and Web Agent tools, sync and async. |
 
