@@ -2,6 +2,9 @@
   "id": "tinyfish",
   "name": "TinyFish",
   "description": "Web search (no API key needed), page fetching and web agents for OpenClaw, powered by TinyFish",
+  "homepage": "https://www.tinyfish.ai",
+  "privacyPolicyUrl": "https://www.tinyfish.ai/privacy-policy",
+  "termsOfServiceUrl": "https://www.tinyfish.ai/terms",
   "categories": [
     "web"
   ],
