@@ -92,6 +92,17 @@ Follow the [n8n tutorial](https://docs.tinyfish.ai/integrations/n8n) for setup a
 - [Dify guide](https://docs.tinyfish.ai/integrations/dify)
 - [TinyFish Cookbook](https://github.com/tinyfish-io/tinyfish-cookbook)
 
+## Client identification header
+
+Integrations built outside this repository can send `X-TF-Client-Name` to TinyFish's REST APIs: a fixed string that names the integration, usually the project's own name. It holds no user data: no query, no URL and no key. TinyFish's public API docs do not require it, and TinyFish uses it to tell one integration's traffic from another's. An integration that knows its own version can also send `X-TF-Client-Version`. Integrations in this repository must send both; see [Contributing](#contributing).
+
+```bash
+curl -G "https://api.search.tinyfish.ai" \
+  --data-urlencode "query=web search api for agents" \
+  -H "X-API-Key: $TINYFISH_API_KEY" \
+  -H "X-TF-Client-Name: my-integration"
+```
+
 ## Contributing
 
 To improve an integration or add support for another platform, follow the development instructions in the relevant integration directory and open a pull request. Repository maintainers can find release instructions in [Maintainer notes](./.github/MAINTAINERS.md).
@@ -100,7 +111,7 @@ Integrations that call the REST API directly must send these headers on every re
 
 | Header | Value |
 |---|---|
-| `X-TF-Client-Name` | The bare integration token, matzching `api_integration` where one exists, such as `dify`, `hermes`, or `n8n`. |
+| `X-TF-Client-Name` | The bare integration token, matching `api_integration` where one exists, such as `dify`, `hermes`, or `n8n`. |
 | `X-TF-Client-Version` | The integration's published version. |
 
 Python SDK integrations use `TF_API_INTEGRATION` for attribution. With `tinyfish>=0.5.0`, `TF_CLIENT_NAME` and `TF_CLIENT_VERSION` set the corresponding headers; older SDK versions ignore these two variables. LangChain and Google ADK currently set only `TF_API_INTEGRATION`; Pydantic AI sends all three tags from its own SDK clients without setting the environment variables.
