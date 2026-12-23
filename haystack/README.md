@@ -85,7 +85,7 @@ Date and recency filters are dropped for `research_paper`, which takes `pub_year
 | `fetch_params` | `None` | Such as `per_url_timeout_ms`, `ttl`, `links`, `image_links` |
 | `timeout` | `150` | Seconds; a batch of slow pages can take over a minute |
 
-Outputs: `documents` (page text as content; `url`, `final_url`, `title`, `description`, `language`, `author`, `published_date` in `meta`) and `meta["failed_urls"]`, a list of `{url, error}` with codes such as `page_not_found`, `timeout`, `bot_blocked`, `login_required` and `empty_content`. Retrying `bot_blocked` or `login_required` unchanged won't help.
+Outputs: `documents` (page text as content; `url`, `final_url`, `title`, `description`, `language`, `author`, `published_date` in `meta`, plus `links` and `image_links` when requested through `fetch_params`) and `meta["failed_urls"]`, a list of `{url, error}` with codes such as `page_not_found`, `timeout`, `bot_blocked`, `login_required` and `empty_content`. Retrying `bot_blocked` or `login_required` unchanged won't help.
 
 ## Development
 

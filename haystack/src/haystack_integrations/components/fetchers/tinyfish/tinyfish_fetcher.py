@@ -134,6 +134,10 @@ class TinyFishFetcher:
                     meta[key] = value
             if r.published_date:
                 meta["published_date"] = r.published_date
+            for key in ("links", "image_links"):
+                value = getattr(r, key, None)
+                if value:
+                    meta[key] = list(value)
             limit = self.max_characters
             if limit is not None and len(text) > limit:
                 text = text[:limit]

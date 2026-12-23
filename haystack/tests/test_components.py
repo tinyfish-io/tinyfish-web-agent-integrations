@@ -193,6 +193,41 @@ def test_fetch_truncates(transport):
     assert out["documents"][0].meta["truncated"] is True
 
 
+def test_fetch_keeps_links_and_image_links(transport):
+    rec = transport(
+        {
+            "results": [
+                {
+                    "url": "https://a.com",
+                    "text": "# A",
+                    "format": "markdown",
+                    "links": ["https://a.com/next"],
+                    "image_links": ["https://a.com/logo.png"],
+                }
+            ],
+            "errors": [],
+        }
+    )
+    fetcher = TinyFishFetcher(fetch_params={"links": True, "image_links": True})
+    out = fetcher.run(urls=["https://a.com"])
+    body = json.loads(rec.requests[0].content)
+    assert body["links"] is True and body["image_links"] is True
+    meta = out["documents"][0].meta
+    assert meta["links"] == ["https://a.com/next"]
+    assert meta["image_links"] == ["https://a.com/logo.png"]
+
+
+def test_fetch_omits_empty_links(transport):
+    transport(
+        {
+            "results": [{"url": "https://a.com", "text": "# A", "format": "markdown"}],
+            "errors": [],
+        }
+    )
+    meta = TinyFishFetcher().run(urls=["https://a.com"])["documents"][0].meta
+    assert "links" not in meta and "image_links" not in meta
+
+
 def test_fetch_limits(transport):
     rec = transport(FETCH_BODY)
     assert TinyFishFetcher().run(urls=[]) == {
