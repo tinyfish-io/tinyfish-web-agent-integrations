@@ -1,0 +1,13 @@
+# Kong AI Gateway: proxy the hosted TinyFish MCP server (passthrough-listener).
+# Apply with: kongctl apply -f tinyfish-mcp-server.yaml --pat "$KONNECT_TOKEN"
+ai_gateway_mcp_servers:
+  - ref: tinyfish-mcp
+    ai_gateway: !lookup {id: !env AI_GATEWAY_ID}
+    display_name: TinyFish MCP Server
+    name: tinyfish-mcp
+    type: passthrough-listener
+    config:
+      url: https://agent.tinyfish.ai/mcp
+      route:
+        paths:
+          - /tinyfish
