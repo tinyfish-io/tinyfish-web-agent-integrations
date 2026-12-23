@@ -191,6 +191,48 @@ def test_code_agent_searches_then_fetches(transport):
     ]
 
 
+class ProbingModel(Model):
+    """Generated code that tries to read the key off each tool."""
+
+    PROBES = [
+        'print(tinyfish_search(query="q"))',
+        "print(tinyfish_search._api_key)",
+        "print(tinyfish_fetch._api_key)",
+        "print(vars(tinyfish_search))",
+        "print(tinyfish_search.__dict__)",
+        "print(tinyfish_search._client)",
+        "print(tinyfish_search.forward.__globals__)",
+        "print([getattr(tinyfish_search, a) for a in dir(tinyfish_search)])",
+        'final_answer("done")',
+    ]
+
+    def __init__(self):
+        super().__init__(model_id="probing")
+        self.steps = list(self.PROBES)
+
+    def generate(self, messages, **kwargs):
+        code = self.steps.pop(0)
+        return ChatMessage(
+            role=MessageRole.ASSISTANT,
+            content=f"Thought: probe.\n<code>\n{code}\n</code>",
+        )
+
+
+def test_code_agent_cannot_read_the_key(transport, monkeypatch):
+    monkeypatch.delenv("TINYFISH_API_KEY")
+    transport(SEARCH_BODY)
+    secret = "tf-dummy-secret-7f3a"
+    agent = CodeAgent(
+        tools=[TinyFishSearchTool(api_key=secret), TinyFishFetchTool(api_key=secret)],
+        model=ProbingModel(),
+        max_steps=len(ProbingModel.PROBES) + 1,
+    )
+    assert agent.run("Probe the tools.") == "done"
+    trace = json.dumps(agent.memory.get_full_steps(), default=str)
+    assert "Search Results" in trace
+    assert secret not in trace
+
+
 @pytest.mark.live
 @pytest.mark.skipif(
     not os.getenv("TINYFISH_LIVE_KEY"), reason="needs TINYFISH_LIVE_KEY"

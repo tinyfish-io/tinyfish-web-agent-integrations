@@ -19,6 +19,12 @@ Create an API key at [agent.tinyfish.ai/api-keys](https://agent.tinyfish.ai/api-
 export TINYFISH_API_KEY=your-key
 ```
 
+The example below uses `InferenceClientModel()`, which calls Hugging Face Inference Providers, so it also needs Hugging Face authentication: set `HF_TOKEN` or run `hf auth login`. Any other smolagents model works too.
+
+```bash
+export HF_TOKEN=your-hugging-face-token
+```
+
 ## Use
 
 ```python
@@ -38,7 +44,7 @@ The agent passes `query` and, when useful, `domain_type` (`web`, `news`, `resear
 
 | Option | Default | Notes |
 |---|---|---|
-| `api_key` | `TINYFISH_API_KEY` | Not shown in `repr` or prompts |
+| `api_key` | `TINYFISH_API_KEY` | Kept off the tool object, so code the agent writes can't read it; not shown in `repr` or prompts |
 | `max_results` | `10` | 1 to 10 |
 | `purpose` | `None` | Why the agent searches; helps ranking |
 | `location`, `language` | `None` | Country code such as `US`, language code such as `en` |
@@ -51,7 +57,7 @@ The agent passes `urls`, a list of 1 to 10. Code that calls the tool, as `CodeAg
 
 | Option | Default | Notes |
 |---|---|---|
-| `api_key` | `TINYFISH_API_KEY` | |
+| `api_key` | `TINYFISH_API_KEY` | Kept off the tool object, so code the agent writes can't read it |
 | `format` | `markdown` | Or `html` |
 | `max_characters` | `20000` | Characters kept per page; longer pages are marked `(truncated)`. `None` keeps all |
 | `per_url_timeout_ms` | `None` | A slow page fails alone with `timeout` |

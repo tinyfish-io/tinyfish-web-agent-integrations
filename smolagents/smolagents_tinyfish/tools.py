@@ -1,6 +1,8 @@
 """TinyFish web search and page fetch tools for smolagents."""
 
 import os
+import weakref
+from dataclasses import dataclass
 from importlib.metadata import PackageNotFoundError, version
 from typing import Any, Dict, List, Optional, Sequence, Union
 
@@ -36,24 +38,38 @@ def _join(domains: Optional[Sequence[str]]) -> Optional[str]:
     return ",".join(d.strip() for d in domains if d and d.strip()) or None
 
 
+@dataclass
+class _Credentials:
+    api_key: Optional[str]
+    timeout: float
+    client: Optional[TinyFish] = None
+
+
+# Off the tool object: CodeAgent's executor lets generated code read its attributes.
+_CREDENTIALS: "weakref.WeakKeyDictionary[Tool, _Credentials]" = (
+    weakref.WeakKeyDictionary()
+)
+
+
+def _client(tool: Tool) -> TinyFish:
+    creds = _CREDENTIALS.get(tool)
+    key = (creds.api_key if creds else None) or os.getenv("TINYFISH_API_KEY")
+    if creds is None or not key:
+        raise ValueError(
+            "TinyFish API key is missing. Set TINYFISH_API_KEY or pass api_key."
+        )
+    if creds.client is None:
+        creds.client = _TaggedTinyFish(api_key=key, timeout=creds.timeout)
+    return creds.client
+
+
 class _TinyFishTool(Tool):
     def __init__(self, api_key: Optional[str], timeout: float) -> None:
         super().__init__()
-        self._api_key = api_key or os.getenv("TINYFISH_API_KEY")
-        self._timeout = timeout
-        self._client: Optional[TinyFish] = None
+        _CREDENTIALS[self] = _Credentials(api_key=api_key, timeout=timeout)
 
     def __repr__(self) -> str:
         return f"{type(self).__name__}(name={self.name!r})"
-
-    def _sync(self) -> TinyFish:
-        if self._client is None:
-            if not self._api_key:
-                raise ValueError(
-                    "TinyFish API key is missing. Set TINYFISH_API_KEY or pass api_key."
-                )
-            self._client = _TaggedTinyFish(api_key=self._api_key, timeout=self._timeout)
-        return self._client
 
 
 class TinyFishSearchTool(_TinyFishTool):
@@ -142,7 +158,7 @@ class TinyFishSearchTool(_TinyFishTool):
         domain_type: Optional[str] = None,
         recency_minutes: Optional[int] = None,
     ) -> str:
-        response = self._sync().search.query(
+        response = _client(self).search.query(
             query, **self._params(domain_type, recency_minutes)
         )
         return self._format(response)
@@ -211,4 +227,4 @@ class TinyFishFetchTool(_TinyFishTool):
         kwargs: Dict[str, Any] = {"format": self.format}
         if self.per_url_timeout_ms is not None:
             kwargs["per_url_timeout_ms"] = self.per_url_timeout_ms
-        return self._format(self._sync().fetch.get_contents(unique, **kwargs))
+        return self._format(_client(self).fetch.get_contents(unique, **kwargs))
