@@ -1,0 +1,29 @@
+{
+  "$schema": "https://antigravity.google/schemas/v1/plugin.json",
+  "name": "tinyfish",
+  "displayName": "TinyFish",
+  "description": "Search the live web, read any page, run multi-step browser tasks, control remote browsers, and monitor pages or topics, all from Antigravity through TinyFish's hosted MCP server with one TinyFish sign-in.",
+  "version": "1.0.0",
+  "logo": "logo.png",
+  "suggestedPrompts": [
+    "Use TinyFish to search for this week's most talked-about open-source AI projects and summarize the top 3",
+    "Use TinyFish to read https://docs.tinyfish.ai/mcp-integration and list the ways to connect",
+    "Use TinyFish to open https://scrapeme.live/shop and return the first 5 product names and prices as JSON"
+  ],
+  "author": {
+    "name": "TinyFish",
+    "url": "https://www.tinyfish.ai"
+  },
+  "homepage": "https://docs.tinyfish.ai",
+  "repository": "https://github.com/tinyfish-io/tinyfish-web-agent-integrations",
+  "license": "MIT",
+  "keywords": [
+    "tinyfish",
+    "web search",
+    "web fetch",
+    "browser automation",
+    "web agent",
+    "website monitoring",
+    "deep research"
+  ]
+}
