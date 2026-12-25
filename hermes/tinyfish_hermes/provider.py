@@ -49,7 +49,10 @@ def _api_key() -> str:
 
 def _is_interrupted() -> bool:
     try:
-        from tools.interrupt import is_interrupted
+        try:
+            from tools.context import is_interrupted
+        except ImportError:  # Hermes before 0.23.6 keeps it in tools.interrupt
+            from tools.interrupt import is_interrupted
 
         return bool(is_interrupted())
     except Exception:
