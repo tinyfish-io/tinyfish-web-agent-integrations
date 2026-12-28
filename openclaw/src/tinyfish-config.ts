@@ -7,7 +7,7 @@ export const TINYFISH_PLUGIN_ID = "tinyfish";
 export const TINYFISH_API_KEY_ENV_VAR = "TINYFISH_API_KEY";
 export const TINYFISH_FREE_PROVIDER_ID = "tinyfish-free";
 export const TINYFISH_MCP_ENDPOINT = "https://agent.tinyfish.ai/mcp";
-export const TINYFISH_PLUGIN_VERSION = "0.2.0";
+export const TINYFISH_PLUGIN_VERSION = "0.2.1";
 export const TINYFISH_SIGNUP_URL = "https://agent.tinyfish.ai/api-keys?source=openclaw";
 export const TINYFISH_DOCS_URL = "https://docs.tinyfish.ai";
 export const TINYFISH_SEARCH_CREDENTIAL_PATH = "plugins.entries.tinyfish.config.webSearch.apiKey";
