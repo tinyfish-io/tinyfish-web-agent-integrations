@@ -48,7 +48,9 @@ If you do not have the starting URL, find it with `web_search`, then call `tinyf
 }
 ```
 
-Keep the goal under 380 characters when the run uses a saved sign-in, because the user has to approve it.
+Keep the goal to 380 characters or fewer when the user has to approve the run: by default, runs with a
+saved sign-in; with `webAgent.approval: "ask"`, every run. If a run is blocked for goal length, shorten the
+goal and call again.
 
 ## Sites that need a sign-in
 
