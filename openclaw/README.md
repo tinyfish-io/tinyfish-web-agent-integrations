@@ -96,6 +96,8 @@ Sandboxed agents only use providers bundled with OpenClaw, so they keep the defa
 
 `tinyfish_agent` takes a `url` and a plain-language `goal`, runs a TinyFish web agent in a remote browser, and returns the result as JSON. Optional arguments: `browser_profile` (`lite` or `stealth` for sites with bot protection), `proxy_country_code`, and `use_profile` or `profile_id` to run signed in with a browser profile saved at [agent.tinyfish.ai](https://agent.tinyfish.ai).
 
+The plugin ships a `tinyfish-web-agent` skill that tells the agent when to use `tinyfish_agent` and when to use OpenClaw's own `browser` (localhost, tabs you have open, forms you want to submit yourself). To turn it off, set `skills.entries.tinyfish-web-agent.enabled: false`.
+
 - **Approval.** Runs that use a saved browser profile act as you on that site, so OpenClaw asks before each one, showing the site and the goal. Other runs start without asking, like `web_fetch` and the browser tool. Set `webAgent.approval` to `"ask"` to approve every run or `"allow"` to never ask. Scheduled and other unattended runs have nobody to approve them, so signed-in runs there need `"allow"`.
 - **Long runs.** The tool waits up to `maxWaitSeconds`. A run that is still going is not cancelled; the tool returns its `runId`, and `tinyfish_agent_status` reads the result later or cancels it.
 - **Stopping.** Cancelling the tool call in OpenClaw cancels the run on TinyFish.

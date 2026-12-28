@@ -1,6 +1,6 @@
 {
   "name": "@tiny-fish/openclaw-plugin",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "description": "TinyFish for OpenClaw: web search, page fetching and web agents. Puts TinyFish behind web_search and web_fetch, and adds a tinyfish_agent tool for tasks on live sites.",
   "license": "MIT",
   "type": "module",
@@ -32,6 +32,7 @@
     "index.ts",
     "src/",
     "!src/**/*.test.ts",
+    "skills/",
     "openclaw.plugin.json",
     "README.md",
     "LICENSE"
