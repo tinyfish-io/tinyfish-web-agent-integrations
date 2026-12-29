@@ -1,6 +1,6 @@
 {
 	"name": "n8n-nodes-tinyfish",
-	"version": "0.2.0",
+	"version": "0.2.1",
 	"description": "n8n community node for TinyFish: web search, page fetch in a real browser, and web agents that act on live sites",
 	"license": "MIT",
 	"homepage": "https://docs.tinyfish.ai",
@@ -22,15 +22,18 @@
 	},
 	"repository": {
 		"type": "git",
-		"url": "https://github.com/tinyfish-io/tinyfish-web-agent-integrations/tree/main/n8n"
+		"url": "git+https://github.com/tinyfish-io/tinyfish-web-agent-integrations.git",
+		"directory": "n8n"
 	},
-	"main": "dist/nodes/Tinyfish/Tinyfish.node.js",
 	"scripts": {
-		"build": "tsc && cp nodes/Tinyfish/tinyfish.svg dist/nodes/Tinyfish/tinyfish.svg && cp credentials/tinyfish.svg dist/credentials/tinyfish.svg",
+		"build": "n8n-node build",
 		"build:watch": "tsc --watch",
-		"lint": "tsc --noEmit",
-		"test": "npm run build && node --test test/*.test.js",
-		"prepublishOnly": "npm run build"
+		"dev": "n8n-node dev",
+		"lint": "n8n-node lint",
+		"lint:fix": "n8n-node lint --fix",
+		"release": "n8n-node release",
+		"prepublishOnly": "n8n-node prerelease",
+		"test": "npm run build && node --test test/*.test.js"
 	},
 	"files": [
 		"dist"
@@ -42,18 +45,18 @@
 		],
 		"nodes": [
 			"dist/nodes/Tinyfish/Tinyfish.node.js"
-		]
+		],
+		"strict": true
 	},
 	"devDependencies": {
+		"@n8n/node-cli": "^1.7.4",
 		"@types/node": "^22.0.0",
-		"n8n-workflow": "*",
+		"eslint": "^9.32.0",
+		"prettier": "^3.6.2",
+		"release-it": "^21.3.0",
 		"typescript": "~5.7.0"
 	},
 	"peerDependencies": {
 		"n8n-workflow": "*"
-	},
-	"overrides": {
-		"lodash": "4.18.1",
-		"form-data": "^4.0.6"
 	}
 }

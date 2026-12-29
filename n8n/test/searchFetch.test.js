@@ -248,9 +248,10 @@ test('agent runs still go to the Agent API', async () => {
 test('the operation default stays runSse so saved workflows keep their behaviour', () => {
 	const operation = new Tinyfish().description.properties.find((p) => p.name === 'operation');
 	assert.equal(operation.default, 'runSse');
+	// n8n's linter wants operation options alphabetized by name
 	assert.deepEqual(
-		operation.options.map((o) => o.value).slice(0, 2),
-		['search', 'fetch'],
+		operation.options.map((o) => o.value),
+		['fetch', 'getRun', 'listRuns', 'runAsync', 'runSse', 'runSync', 'search'],
 	);
 });
 

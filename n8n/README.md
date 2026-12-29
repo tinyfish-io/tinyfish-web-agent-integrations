@@ -26,7 +26,7 @@ Or install via npm in a self-hosted instance:
 npm install n8n-nodes-tinyfish
 ```
 
-Search and Fetch are new in version 0.2.0, which is not on npm yet: npm has 0.1.7, which has the agent operations only. Until 0.2.0 is published, build the node from this repository (see [Contributing](#contributing), steps 2 to 4) to get Search and Fetch.
+Search and Fetch are new in version 0.2.0, which is not on npm yet (the next release, 0.2.1, includes them): npm has 0.1.7, which has the agent operations only. Until then, build the node from this repository (see [Contributing](#contributing), steps 2 to 4) to get Search and Fetch.
 
 ### 2. Create a TinyFish API Key
 
@@ -147,12 +147,15 @@ cd n8n
 npm install
 ```
 
-### 4. Build and link for local testing
+### 4. Build, lint and run locally
 
 ```shell
 npm run build
+npm run lint
 npm link
 ```
+
+`npm run lint` runs `n8n-node lint`, the official n8n community node linter. To try the node in a local n8n instance instead of linking it, run `npm run dev`.
 
 Then in your n8n installation directory:
 

@@ -41,7 +41,9 @@ function getActionableMessage(error: unknown): string | undefined {
 			return `${message || 'Resource not found'}. Verify the run ID is correct.`;
 		case 'INVALID_INPUT': {
 			if (details) {
-				const detailStr = Object.entries(details).map(([k, v]) => `${k}: ${v}`).join(', ');
+				const detailStr = Object.entries(details)
+					.map(([k, v]) => `${k}: ${v}`)
+					.join(', ');
 				return `Invalid input (${detailStr}). Check your URL and goal parameters.`;
 			}
 			return `Invalid input: ${message || 'Validation failed'}. Check your URL and goal parameters.`;
@@ -102,10 +104,7 @@ export async function tinyfishApiRequest(
  * Build the automation payload from node parameters.
  * Mirrors dify/tools/base.py _build_automation_payload().
  */
-export function buildAutomationPayload(
-	this: IExecuteFunctions,
-	itemIndex: number,
-): IDataObject {
+export function buildAutomationPayload(this: IExecuteFunctions, itemIndex: number): IDataObject {
 	const url = this.getNodeParameter('url', itemIndex) as string;
 	const goal = this.getNodeParameter('goal', itemIndex) as string;
 	const options = this.getNodeParameter('options', itemIndex, {}) as IDataObject;
@@ -141,97 +140,95 @@ export async function consumeSseStream(
 	const apiKey = credentials.apiKey as string;
 
 	let lastProgress = '';
+	const response = await fetch(`${API_BASE_URL}/v1/automation/run-sse`, {
+		method: 'POST',
+		headers: {
+			'X-API-Key': apiKey,
+			'Content-Type': 'application/json',
+			...CLIENT_HEADERS,
+		},
+		body: JSON.stringify(payload),
+	});
 
-	try {
-		const response = await fetch(`${API_BASE_URL}/v1/automation/run-sse`, {
-			method: 'POST',
-			headers: {
-				'X-API-Key': apiKey,
-				'Content-Type': 'application/json',
-				...CLIENT_HEADERS,
-			},
-			body: JSON.stringify(payload),
-		});
-
-		if (!response.ok) {
-			const errorText = await response.text();
-			throw new NodeOperationError(this.getNode(), `API request failed with status ${response.status}: ${errorText}`);
-		}
-
-		if (!response.body) {
-			throw new NodeOperationError(this.getNode(), 'Response body is empty');
-		}
-
-		const reader = response.body.getReader();
-		const decoder = new TextDecoder();
-		let buffer = '';
-		let finalResult: IDataObject | null = null;
-		let runId = '';
-		let streamingUrl = '';
-
-		while (true) {
-			const { done, value } = await reader.read();
-
-			buffer += decoder.decode(value, { stream: true });
-			if (done) {
-				buffer += decoder.decode();
-			}
-			const lines = buffer.split('\n');
-			buffer = lines.pop() ?? '';
-
-			for (const line of lines) {
-				if (!line.startsWith('data: ')) continue;
-
-				let eventData: IDataObject;
-				try {
-					eventData = JSON.parse(line.slice(6)) as IDataObject;
-				} catch {
-					continue;
-				}
-
-				const eventType = eventData.type as string;
-
-				if (eventType === 'STARTED') {
-					runId = (eventData.runId as string) || '';
-				} else if (eventType === 'STREAMING_URL') {
-					streamingUrl = (eventData.streamingUrl as string) || '';
-				} else if (eventType === 'PROGRESS') {
-					lastProgress = (eventData.purpose as string) || '';
-				} else if (eventType === 'COMPLETE') {
-					const status = eventData.status as string;
-					if (status === 'COMPLETED') {
-						finalResult = {
-							status: 'COMPLETED',
-							runId,
-							streamingUrl,
-							lastProgress,
-							resultJson: eventData.resultJson || {},
-						};
-					} else {
-						finalResult = {
-							status: status || 'FAILED',
-							runId,
-							lastProgress,
-							error: eventData.error || 'Unknown error',
-						};
-					}
-				}
-			}
-
-			if (done) break;
-		}
-
-		if (!finalResult) {
-			throw new NodeOperationError(
-				this.getNode(),
-				'SSE stream ended without a COMPLETE event',
-			);
-		}
-
-		return finalResult;
-	} catch (error) {
-		throw error;
+	if (!response.ok) {
+		const errorText = await response.text();
+		throw new NodeOperationError(
+			this.getNode(),
+			`API request failed with status ${response.status}: ${errorText}`,
+		);
 	}
+
+	if (!response.body) {
+		throw new NodeOperationError(this.getNode(), 'Response body is empty');
+	}
+
+	const reader = response.body.getReader();
+	const decoder = new TextDecoder();
+	let buffer = '';
+	let finalResult: IDataObject | null = null;
+	let runId = '';
+	let streamingUrl = '';
+
+	while (true) {
+		const { done, value } = await reader.read();
+
+		buffer += decoder.decode(value, { stream: true });
+		if (done) {
+			buffer += decoder.decode();
+		}
+		const lines = buffer.split('\n');
+		buffer = lines.pop() ?? '';
+
+		for (const line of lines) {
+			if (!line.startsWith('data: ')) continue;
+
+			let eventData: IDataObject;
+			try {
+				eventData = JSON.parse(line.slice(6)) as IDataObject;
+			} catch {
+				continue;
+			}
+
+			const eventType = eventData.type as string;
+
+			// The API sends run_id, streaming_url and result (see the SSE API reference);
+			// the camelCase names are kept as a fallback.
+			if (!runId) runId = (eventData.run_id as string) || (eventData.runId as string) || '';
+
+			if (eventType === 'STREAMING_URL') {
+				streamingUrl =
+					(eventData.streaming_url as string) || (eventData.streamingUrl as string) || '';
+			} else if (eventType === 'PROGRESS') {
+				lastProgress = (eventData.purpose as string) || '';
+			} else if (eventType === 'COMPLETE') {
+				const status = eventData.status as string;
+				if (status === 'COMPLETED') {
+					finalResult = {
+						status: 'COMPLETED',
+						runId,
+						streamingUrl,
+						lastProgress,
+						resultJson: eventData.result ?? eventData.resultJson ?? {},
+					};
+				} else {
+					finalResult = {
+						status: status || 'FAILED',
+						runId,
+						lastProgress,
+						error: eventData.error || 'Unknown error',
+					};
+				}
+			}
+		}
+
+		if (done) break;
+	}
+
+	if (!finalResult) {
+		throw new NodeOperationError(this.getNode(), 'SSE stream ended without a COMPLETE event');
+	}
+
+	return finalResult;
 }
 
 /** Bare host names for the Search API domain filters, e.g. `https://www.Example.com/x` -> `example.com`. */
@@ -340,7 +337,12 @@ export async function tinyfishFetch(
 			// Fail the node like any other request error, so the workflow's On Error
 			// setting decides what happens. Only when it continues on fail do we keep
 			// the pages already read and report the URLs not attempted.
-			if (pages.length === 0 || !this.continueOnFail()) throw error;
+			if (pages.length === 0 || !this.continueOnFail()) {
+				// tinyfishApiRequest already wraps request errors in NodeApiError; pass those on as they are
+				throw error instanceof NodeApiError || error instanceof NodeOperationError
+					? error
+					: new NodeApiError(this.getNode(), error as JsonObject, { itemIndex });
+			}
 			const message = (error as Error).message;
 			for (const url of urls.slice(i)) {
 				pages.push({ success: false, url, error: 'request_failed', message });

@@ -12,7 +12,7 @@ export class TinyfishApi implements ICredentialType {
 
 	displayName = 'TinyFish API';
 
-	icon = 'file:tinyfish.svg' as const;
+	icon = { light: 'file:tinyfish.svg', dark: 'file:tinyfish.dark.svg' } as const;
 
 	documentationUrl = 'https://docs.tinyfish.ai';
 
