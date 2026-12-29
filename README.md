@@ -34,6 +34,7 @@ Choose your platform below, or follow the [API quick start](https://docs.tinyfis
 | [Pydantic AI](./pydantic-ai) | `pydantic-ai-tinyfish`: a `TinyFish` capability with Search, Fetch, and Web Agent tools and instructions; works in agent specs. |
 | [LlamaIndex](./llama-index) | `llama-index-tools-tinyfish`: `TinyFishToolSpec` with Search, Fetch, and Web Agent tools, sync and async. |
 | [OpenAI Agents SDK](./openai-agents) | `openai-agents-tinyfish`: `tinyfish_search()` and `tinyfish_fetch()` function tools for `Agent` and `Runner`. |
+| [Haystack](./haystack) | `tinyfish-haystack`: `TinyFishWebSearch` and `TinyFishFetcher` components for pipelines, plus `web_search` and `web_fetch` tools for Haystack agents. |
 
 ### Backend platforms
 
