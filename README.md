@@ -15,6 +15,7 @@ Choose your platform below, or follow the [API quick start](https://docs.tinyfis
 | Integration | What it adds |
 |---|---|
 | [Claude](./claude) | Hosted MCP tools and skills for Claude Code, Claude.ai, Claude Desktop, and Cowork. Covers search, page extraction, automation, browser control, and monitoring. |
+| [Codex](./codex) | Repository-managed plugin for TinyFish hosted MCP tools, with OAuth sign-in. |
 | [Grok](./grok) | Grok Build plugin with hosted MCP tools and skills for web research, automation, authenticated sites, browser control, and monitoring. |
 | [Kiro](./kiro) | Kiro power with hosted MCP tools and six skills for web research, automation, authenticated sites, browser control, and monitoring. |
 | [OpenClaw](./openclaw) | `@tiny-fish/openclaw-plugin`: Search and Fetch providers behind OpenClaw's built-in `web_search` and `web_fetch` tools. |
@@ -29,8 +30,10 @@ Choose your platform below, or follow the [API quick start](https://docs.tinyfis
 | [LangChain](./langchain) | `langchain-tinyfish`: Search, Fetch, Web Agent, and Browser tools, with async support and progress streaming inside LangGraph. |
 | [Google ADK](./google-adk) | `tinyfish-adk`: seven function tools for search, extraction, browser sessions, automation, and run management. |
 | [Vercel AI SDK](./ai-sdk) | `@tiny-fish/ai-sdk`: `tinyfishSearch` and `tinyfishFetch` tools for `generateText`, `streamText`, and agents on AI SDK 5, 6, and 7. |
+| [LangChain.js](./langchain-js) | `@tiny-fish/langchain`: `TinyFishSearch` and `TinyFishFetch` tools for LangChain.js and LangGraph.js agents. |
 | [Pydantic AI](./pydantic-ai) | `pydantic-ai-tinyfish`: a `TinyFish` capability with Search, Fetch, and Web Agent tools and instructions; works in agent specs. |
 | [LlamaIndex](./llama-index) | `llama-index-tools-tinyfish`: `TinyFishToolSpec` with Search, Fetch, and Web Agent tools, sync and async. |
+| [OpenAI Agents SDK](./openai-agents) | `openai-agents-tinyfish`: `tinyfish_search()` and `tinyfish_fetch()` function tools for `Agent` and `Runner`. |
 | [Haystack](./haystack) | `tinyfish-haystack`: `TinyFishWebSearch` and `TinyFishFetcher` components for pipelines, plus `web_search` and `web_fetch` tools for Haystack agents. |
 
 ### Backend platforms
@@ -45,6 +48,15 @@ Choose your platform below, or follow the [API quick start](https://docs.tinyfis
 |---|---|
 | [Dify](./dify) | Plugin for Dify workflows and agents. Start synchronous, asynchronous, or streamed automations, then check or list runs. |
 | [n8n](./n8n) | `n8n-nodes-tinyfish`: community node for web search, page fetch and browser automation, plus run management. Works in workflows and as an n8n AI Agent tool. |
+
+### Built into other projects
+
+These projects ship TinyFish support in their own code, so there is nothing to install from this repository.
+
+| Project | What it adds |
+|---|---|
+| [Fabric](https://github.com/danielmiessler/Fabric/tree/main/internal/tools/tinyfish) | `--tinyfish_search` flag (v1.4.608 and later): searches with TinyFish and sends the top results to chat or a pattern. Key from `fabric --setup` or `TINYFISH_API_KEY`. |
+| [RAGFlow](https://github.com/infiniflow/ragflow/blob/main/docs/guides/agent/agent_workflow/tool_components.md#tinyfish-search) | TinyFish Search node and Agent tool for web, news and research-paper results. On `main`, not yet in a release (v1.1.0 does not have it). |
 
 ## What you can do
 
@@ -93,6 +105,17 @@ Follow the [n8n tutorial](https://docs.tinyfish.ai/integrations/n8n) for setup a
 - [Dify guide](https://docs.tinyfish.ai/integrations/dify)
 - [TinyFish Cookbook](https://github.com/tinyfish-io/tinyfish-cookbook)
 
+## Client identification header
+
+Integrations built outside this repository can send `X-TF-Client-Name` to TinyFish's REST APIs: a fixed string that names the integration, usually the project's own name. It holds no user data: no query, no URL and no key. TinyFish's public API docs do not require it, and TinyFish uses it to tell one integration's traffic from another's. An integration that knows its own version can also send `X-TF-Client-Version`. Integrations in this repository must send both; see [Contributing](#contributing).
+
+```bash
+curl -G "https://api.search.tinyfish.ai" \
+  --data-urlencode "query=web search api for agents" \
+  -H "X-API-Key: $TINYFISH_API_KEY" \
+  -H "X-TF-Client-Name: my-integration"
+```
+
 ## Contributing
 
 To improve an integration or add support for another platform, follow the development instructions in the relevant integration directory and open a pull request. Repository maintainers can find release instructions in [Maintainer notes](./.github/MAINTAINERS.md).
@@ -101,7 +124,7 @@ Integrations that call the REST API directly must send these headers on every re
 
 | Header | Value |
 |---|---|
-| `X-TF-Client-Name` | The bare integration token, matzching `api_integration` where one exists, such as `dify`, `hermes`, or `n8n`. |
+| `X-TF-Client-Name` | The bare integration token, matching `api_integration` where one exists, such as `dify`, `hermes`, or `n8n`. |
 | `X-TF-Client-Version` | The integration's published version. |
 
 Python SDK integrations use `TF_API_INTEGRATION` for attribution. With `tinyfish>=0.5.0`, `TF_CLIENT_NAME` and `TF_CLIENT_VERSION` set the corresponding headers; older SDK versions ignore these two variables. LangChain and Google ADK currently set only `TF_API_INTEGRATION`; Pydantic AI sends all three tags from its own SDK clients without setting the environment variables.

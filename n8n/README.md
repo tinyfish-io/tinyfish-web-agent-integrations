@@ -5,7 +5,7 @@
 The [TinyFish](https://docs.tinyfish.ai/) node gives n8n workflows and AI agents three ways to work with the web:
 
 - **Search:** search the web and get ranked results with title, URL and snippet.
-- **Fetch:** read up to 10 pages at once as clean markdown, HTML or JSON. Pages are rendered in a real browser, so JavaScript pages work.
+- **Fetch:** read up to 10 pages at once as clean markdown, HTML or JSON. Pages that need JavaScript are rendered in a browser.
 - **Web Agent:** describe a goal in plain language and an agent clicks, fills forms and extracts data on the live site.
 
 One API key covers all three.
@@ -42,9 +42,10 @@ Add the **TinyFish** node to a workflow, click the **Credential** dropdown, and 
 
 ### Search and Fetch
 
-1. Add the **TinyFish** node and choose **Search**. Enter a **Query**. Under **Options** you can limit or exclude domains, and set a language, a location or a results page.
-2. The node outputs one item per result (`title`, `url`, `snippet`, `site_name`, and `date` when known).
+1. Add the **TinyFish** node and choose **Search**. Enter a **Query**. Under **Options** you can limit or exclude domains, set a language, a location or a results page, and turn on **Fetch Page Content**.
+2. The node outputs one item per result (`title`, `url`, `snippet`, `site_name`, and `date` when known). With **Fetch Page Content** on, each item also has `fetch` with the page's `text`, `title` and `final_url` (plus `description`, `author`, `published_date` or `language` when the page has them), or `fetch_error` when that page could not be read. The search takes longer, and page text is not shortened, so items can be large. To read the pages that came back with `fetch_error`, send just those to Fetch: see step 4.
 3. To read the pages, add a second **TinyFish** node with **Fetch** and set **URLs** to `{{ $json.url }}`. It outputs one item per page with `title` and `text`. A page that can't be read comes out with `success: false` and the reason, so one bad URL doesn't stop the workflow. If a request to the Fetch API fails (bad key, no credits, rate limit, server error), the node fails and the workflow's **On Error** setting decides what happens next. With **On Error** set to continue, pages already read in earlier batches of 10 are kept and the URLs not attempted come out as `success: false, error: "request_failed"` with the error in `message`.
+4. With **Fetch Page Content** on, send only the results whose page could not be read to Fetch. After the Search node, add an **If** node with one Boolean condition, `{{ $json.fetch_error != null }}` **is true**. Connect its **true** output to the Fetch node from step 3. Then add a **Merge** node in **Append** mode, with the Fetch node's output in one input and the If node's **false** output (the results that already have `fetch`) in the other. Fetch outputs the page as `title` and `text`, while Search results keep it under `fetch.text`, so read the text from whichever field the item has.
 
 A search with no results outputs no items, so the nodes after it don't run. Turn on **Always Output Data** in the Search node's settings if the workflow should continue anyway.
 
@@ -101,7 +102,7 @@ This node is compatible with n8n's AI Agent via `usableAsTool`. Give your agent 
 
 | Operation | Description |
 |---|---|
-| **Search** | Search the web. One output item per result. Options: Include Domains, Exclude Domains, Language, Location, Page. |
+| **Search** | Search the web. One output item per result. Options: Include Domains, Exclude Domains, Fetch Page Content, Language, Location, Page. |
 | **Fetch** | Read up to 10 URLs per request (more are sent in batches) as Markdown, HTML or JSON, optionally with the links and image links on each page. One output item per page. |
 | **Run (SSE Streaming)** | Execute automation with real-time streaming and return the final result. Recommended for most use cases. |
 | **Run (Sync)** | Execute automation and wait for the complete result in a single response. |

@@ -279,6 +279,8 @@ export async function tinyfishSearch(
 	if (options.location) qs.location = options.location;
 	if (options.language) qs.language = options.language;
 	if (options.page) qs.page = options.page;
+	// The Search API takes a JSON-encoded fetch configuration; "{}" uses its defaults
+	if (options.fetchPageContent === true) qs.fetch = '{}';
 
 	const response = await tinyfishApiRequest.call(this, 'GET', SEARCH_URL, {}, qs);
 	const results = Array.isArray(response.results) ? (response.results as IDataObject[]) : [];

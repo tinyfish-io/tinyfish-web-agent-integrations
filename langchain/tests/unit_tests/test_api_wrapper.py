@@ -345,12 +345,12 @@ class TestSearchFetchAndBrowser:
         )
 
         with patch.object(wrapper, "_make_client", return_value=mock_client):
-            result = wrapper.search("tinyfish", location="United States", language="en")
+            result = wrapper.search("tinyfish", location="US", language="en")
 
         assert json.loads(result)["total_results"] == 1
         mock_client.search.query.assert_called_once_with(
             query="tinyfish",
-            location="United States",
+            location="US",
             language="en",
         )
 

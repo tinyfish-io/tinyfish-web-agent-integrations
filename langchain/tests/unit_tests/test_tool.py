@@ -276,12 +276,12 @@ class TestAdditionalTools:
         mock_wrapper.search.return_value = '{"results": []}'
         tool = TinyFishSearch(api_wrapper=mock_wrapper)
 
-        result = tool._run(query="tinyfish", location="United States", language="en")
+        result = tool._run(query="tinyfish", location="US", language="en")
 
         assert result == '{"results": []}'
         mock_wrapper.search.assert_called_once_with(
             query="tinyfish",
-            location="United States",
+            location="US",
             language="en",
         )
 
