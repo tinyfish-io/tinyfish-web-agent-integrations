@@ -72,6 +72,15 @@ jobs:
       matrix:
         # Windows decodes subprocess output as cp1252, which broke `tinyfish setup` there.
         os: [ubuntu-latest, windows-latest]
+        # Both browser module layouts: tools.browser_tool_lifecycle (Oct 7
+        # main, v0.21-v0.22.5 layout) and browser.session_lifecycle (v0.23.6+).
+        # Bump deliberately: upstream Hermes moves fast and breaks plugin internals.
+        hermes:
+          - name: oct-2026-pin
+            sha: 7dab93b06e2bb3757dc18229169efcee1b5b47a3
+          - name: v0.23.6
+            sha: a6d60eda2aa6d0bf59189a79647ca8e35600a141
+    name: e2e (${{ matrix.os }}, hermes ${{ matrix.hermes.name }})
     runs-on: ${{ matrix.os }}
     timeout-minutes: 15
     permissions:
@@ -81,8 +90,7 @@ jobs:
       run:
         shell: bash
     env:
-      # Bump deliberately: upstream Hermes moves fast and breaks plugin internals.
-      HERMES_SHA: 7dab93b06e2bb3757dc18229169efcee1b5b47a3
+      HERMES_SHA: ${{ matrix.hermes.sha }}
 
     steps:
       # Pinned by SHA: this job reads TINYFISH_API_KEY.
@@ -112,7 +120,8 @@ jobs:
           git -C "$src" fetch -q --depth 1 https://github.com/NousResearch/hermes-agent.git "$HERMES_SHA"
           git -C "$src" checkout -q FETCH_HEAD
           uv venv -q -p 3.14 "$RUNNER_TEMP/hvenv"
-          VIRTUAL_ENV="$RUNNER_TEMP/hvenv" uv pip install -q -e "$src"
+          # Hermes' [tool.uv] overrides (e.g. pillow) only apply when installing from inside its checkout.
+          (cd "$src" && VIRTUAL_ENV="$RUNNER_TEMP/hvenv" uv pip install -q -e .)
           bin="$RUNNER_TEMP/hvenv/$([ "$RUNNER_OS" = Windows ] && echo Scripts || echo bin)"
           echo "$bin" >> "$GITHUB_PATH"
           echo "HERMES_PYTHON=$bin/python" >> "$GITHUB_ENV"
