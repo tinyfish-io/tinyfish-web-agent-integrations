@@ -1,0 +1,7 @@
+# TrueFoundry remote MCP server definition for TinyFish.
+# Paste into "Apply using YAML" when adding a remote MCP server, then set
+# Auth Data to API Key with the header name X-API-Key in the UI.
+name: tinyfish
+type: mcp-server/remote
+description: Web search, page fetching and browser automation
+url: https://agent.tinyfish.ai/mcp
