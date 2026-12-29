@@ -1,25 +1,32 @@
 ---
 name: tinyfish-datasets
-description: "Build a dataset, table, or spreadsheet of many entities from the web with TinyFish Datasets: lists of companies, startups, products, places, or people, each row with the same columns, for lead lists, market maps, competitor lists, and directories. Use when the user asks for a dataset, a table, or a CSV-style list filled from the web. Also use to check, page through, refill, cancel, or delete existing datasets."
+description: "Build web-researched tables, spreadsheets, CSVs, comparison tables, shortlists, prospect lists, market maps, and directories with TinyFish Sets. Use when multiple companies, products, places, or people need the same fields, including enriching a supplied list or finding matching entities. The user need not say dataset or Sets. Plan with plan_dataset, then create with its returned spec. Not for a single fact, merely formatting supplied data, or a single website interaction. Also use to read, refill, cancel, or delete existing datasets."
 ---
 
 # TinyFish Datasets
 
 A dataset is a table filled from the web: TinyFish designs the columns from a prompt, then finds and
-fills one row per entity. **Filling takes minutes and is billed per complete row added** to the
-TinyFish wallet; incomplete, skipped and failed rows are free. A standard rate is $0.10/complete row;
-use `get_wallet` for the account's effective rate. Concurrency depends on the account; a refusal
-states its limit and retry timing.
+fills one row per entity.
 
 ## Is a dataset the right tool?
+
+Comparison tables, prospect lists, shortlists, directories, market maps, and enriching supplied
+lists are dataset tasks when each entity needs the same fields researched from the web. The user
+need not name datasets or Sets. Discover `plan_dataset` before researching rows individually or
+assembling current web facts from memory. Do not use it merely to format supplied data.
 
 | The user wants to... | Use |
 |---|---|
 | One fact, one page, or a short answer | `search` / `fetch_content` — free. See `tinyfish-websearch` |
-| A few rows from pages they already named | `fetch_content` on those URLs — free |
-| A table of many entities with the same fields, sources not yet known | `create_dataset` |
+| Read or summarize specific pages without researching entities | `fetch_content` on those URLs — free |
+| Research or enrich many entities with the same fields | `plan_dataset`, then `create_dataset` |
 | Data behind a login | Not a dataset — rows come from the public web. Offer an authenticated run instead; see `tinyfish-authenticated` |
 | To know when something changes | `tinyfish-monitor` |
+
+**Filling takes minutes and is billed per complete row added** to the TinyFish wallet; incomplete,
+skipped and failed rows are free. A standard rate is $0.10/complete row; use `get_wallet` for the
+account's effective rate. Concurrency depends on the account; a refusal states its limit and retry
+timing.
 
 **Before creating one, tell the user the row count and what it can cost at their effective rate.**
 For example, 100 completed rows at $0.10/row is $10.
@@ -38,7 +45,7 @@ memory; most rejected `create_dataset` calls are hand-built specs.
 
 | Parameter | Notes |
 |---|---|
-| `spec` | The spec `plan_dataset` returned, edited only at the user's request. At most 10 columns, the key included; on a column refusal (`max_columns` in the error) ask the user which columns to merge or drop, then resend |
+| `spec` | The spec `plan_dataset` returned, edited only at the user's request. At most 30 columns, the key included; follow the tool schema and any lower server-returned limit; on a column refusal (`max_columns` in the error) ask the user which columns to merge or drop, then resend |
 | `target_rows` | 1–250, default 40. Start with 10–20 when the user is exploring |
 
 ```json

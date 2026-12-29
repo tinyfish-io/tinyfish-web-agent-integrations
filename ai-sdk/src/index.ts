@@ -14,8 +14,10 @@ export type {
 export { tinyfishSearch } from "./search.js";
 export type {
   TinyFishDomainType,
+  TinyFishSearchFetchConfig,
   TinyFishSearchOptions,
   TinyFishSearchOutput,
+  TinyFishSearchPageContent,
   TinyFishSearchResultItem,
   TinyFishTimeRange,
 } from "./search.js";

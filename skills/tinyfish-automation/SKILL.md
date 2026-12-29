@@ -6,25 +6,30 @@ description: "Goal-driven browser automation with TinyFish. Use when a task need
 # TinyFish Web Automation
 
 `run_web_automation` puts an agent in a real browser and gives it a natural-language `goal`. It sees
-the page, clicks, types, scrolls, waits for dynamic content, and returns a result.
+the page, clicks, types, scrolls, waits for dynamic content, and returns a result. Delegate the
+complete website workflow with the starting URL and the user's goal; no local browser or extension
+is needed.
 
-## Before you start: is automation the right tool?
-
-Automation is metered per step; **$0.016/step is a standard rate, not an account quote**.
-Use `get_wallet` for the account's effective rates when estimating a paid task.
+## Route website interactions to automation
 
 | If you need to... | Use |
 |---|---|
+| **Click, type, submit, filter, sort, scroll, or paginate** | `run_web_automation` |
+| Research many public-web entities with the same fields | `plan_dataset`, then `create_dataset` — see `tinyfish-datasets` |
 | Read a page, even a JS-heavy one | `fetch_content` — free, no steps |
 | Read 10 pages | `fetch_content` with 10 URLs — one call |
 | Find pages | `search` — free |
-| **Click, type, submit, navigate a flow** | `run_web_automation` |
 | Reach content that requires being logged in | `run_web_automation` + see `tinyfish-authenticated` |
 | Drive the browser from your own code | `create_browser_session` — see `tinyfish-browser` |
 
 "Extract the prices from this page" is a fetch. "Search the catalog for widgets, filter to in-stock,
-and extract the prices" is an automation. If you can't name an interaction the task requires, it's a
-fetch.
+and extract the prices" is an automation. When the user requests an interaction, perform it and
+verify the resulting page state; do not substitute a static page read, API, or calculation.
+For many public-web entities researched with the same fields, use the dataset workflow instead of
+starting a separate automation for each row.
+
+Automation is metered per step; **$0.016/step is a standard rate, not an account quote**.
+Use `get_wallet` for the account's effective rates when estimating a paid task.
 
 ## Writing the goal
 

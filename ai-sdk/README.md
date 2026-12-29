@@ -3,10 +3,10 @@
 Web search, page fetch and web agent tools for the [Vercel AI SDK](https://ai-sdk.dev), powered by [TinyFish](https://tinyfish.ai).
 
 - **`tinyfishSearch`** searches the live web and returns ranked results with titles, URLs, snippets and dates. It can filter by time range, country, domain, and result type (web, news or research papers).
-- **`tinyfishFetch`** reads up to 10 pages at once. Each page is rendered in a real browser, so JavaScript-heavy sites work, and comes back as clean Markdown.
+- **`tinyfishFetch`** reads up to 10 pages at once. Pages that need JavaScript are rendered in a browser, and each page comes back as clean Markdown.
 - **`tinyfishWebAgent`** runs a goal on a website with the TinyFish Web Agent: it drives a real browser to click, type, fill forms and page through results, and returns structured JSON.
 
-Works with AI SDK 5, 6 and 7. Search and Fetch are free within daily allowances.
+Works with AI SDK 5, 6 and 7.
 
 ## Install
 
@@ -43,7 +43,7 @@ The model searches, picks the results worth reading, fetches them, and answers f
 
 ## `tinyfishSearch(options?)`
 
-The model chooses `query` and, when useful, `timeRange` (`day`, `week`, `month`, `year`), `domainType` (`web`, `news`, `research_paper`), `location` (two-letter country code), `includeDomains`, `excludeDomains` and `page`. TinyFish Search takes no date or recency filter for research papers, so `timeRange` is ignored when the result type is `research_paper`.
+The model chooses `query` and, when useful, `timeRange` (`day`, `week`, `month`, `year`), `domainType` (`web`, `news`, `research_paper`), `location` (two-letter country code), `includeDomains`, `excludeDomains` and `page`, plus `fetchPageContent` when you turn page content on. TinyFish Search takes no date or recency filter for research papers, so `timeRange` is ignored when the result type is `research_paper`.
 
 Options you set in code:
 
@@ -59,6 +59,8 @@ Options you set in code:
 | `includeDomains` | Only search these domains. The model cannot widen this list.   |
 | `excludeDomains` | Never return these domains. Combined with any the model adds.  |
 | `purpose`        | Why you are searching. Helps TinyFish tailor results.          |
+| `fetchPageContent` | Also return each result's page text. `true`, or a fetch configuration object such as `{ format: "html" }` (at most 256 characters once JSON-encoded). Unset or `false`: off, and the model is not offered the input. `true` or an object: on, and the model can turn it off for one call. |
+| `maxCharacters`  | Most characters of page text per result when page content is returned. Longer pages are cut and marked `truncated: true`. Default 20000. `0` for no limit. |
 
 For example, a research assistant that only reads papers:
 
@@ -66,12 +68,45 @@ For example, a research assistant that only reads papers:
 tinyfishSearch({ domainType: "research_paper", excludeDomains: ["pinterest.com"] });
 ```
 
+### Page content in search results
+
+Page content is optional and off by default: search returns snippets, and the model calls `tinyfishFetch` to read the pages it picks. To also return each result's page text with the search results, set `fetchPageContent`:
+
+```ts
+tinyfishSearch({ fetchPageContent: true, maxResults: 5 });
+```
+
+Left unset (or `false`), it stays off and the model is not offered the input.
+
+A search with page content takes longer than one without. Each result then has `fetch` with the page text, or `fetchError` when that page could not be read; the other results are unaffected.
+
+`maxResults` only trims what the model sees: TinySearch reads the page of every result it returns (up to 10), so the search above still waits for those reads. `maxCharacters` caps each page, not the whole response, so ten pages at the default cap can still be about 200,000 characters. Lower `maxCharacters` if that is too much for your model's context.
+
 Output:
 
 ```ts
 {
   query: string;
-  results: { title: string; url: string; snippet: string; siteName: string; date?: string }[];
+  results: {
+    title: string;
+    url: string;
+    snippet: string;
+    siteName: string;
+    date?: string;
+    // Only when page content was requested:
+    fetch?: {
+      finalUrl?: string;
+      title?: string;
+      description?: string;
+      author?: string;
+      publishedDate?: string;
+      language?: string;
+      text?: string;
+      truncated?: boolean;
+    };
+    fetchError?: unknown; // as TinyFish returns it, such as { error: string; status?: number }
+  }[];
+  requestId?: string; // when TinyFish returns one; include it when reporting failed page reads
 }
 ```
 
