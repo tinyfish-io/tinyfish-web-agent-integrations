@@ -1,0 +1,144 @@
+{
+  "openapi": "3.0.3",
+  "info": {
+    "title": "TinyFish Web Fetch API",
+    "version": "1.0.0",
+    "description": "Amazon Bedrock AgentCore Gateway OpenAPI target for TinyFish Fetch. Renders up to 10 URLs in a real browser and returns clean markdown, HTML or JSON. Configure authentication via an AgentCore Gateway API-key credential provider sending the X-API-Key header."
+  },
+  "servers": [
+    {
+      "url": "https://api.fetch.tinyfish.ai"
+    }
+  ],
+  "paths": {
+    "/": {
+      "post": {
+        "operationId": "fetchUrls",
+        "summary": "Render up to 10 URLs in a real browser and return clean markdown, HTML or JSON for each.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "urls"
+                ],
+                "properties": {
+                  "urls": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    },
+                    "maxItems": 10,
+                    "description": "List of URLs to fetch (up to 10).",
+                    "minItems": 1
+                  },
+                  "format": {
+                    "type": "string",
+                    "enum": [
+                      "markdown",
+                      "html",
+                      "json"
+                    ],
+                    "default": "markdown",
+                    "description": "Output format for extracted page content."
+                  },
+                  "links": {
+                    "type": "boolean",
+                    "description": "Include links found on the page."
+                  },
+                  "image_links": {
+                    "type": "boolean",
+                    "description": "Include image URLs found on the page."
+                  },
+                  "per_url_timeout_ms": {
+                    "type": "integer",
+                    "description": "Timeout per URL in milliseconds.",
+                    "minimum": 1,
+                    "maximum": 110000
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Extracted content per URL plus any per-URL errors",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "results": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "url": {
+                            "type": "string"
+                          },
+                          "final_url": {
+                            "type": "string",
+                            "nullable": true
+                          },
+                          "title": {
+                            "type": "string",
+                            "nullable": true
+                          },
+                          "description": {
+                            "type": "string",
+                            "nullable": true
+                          },
+                          "language": {
+                            "type": "string",
+                            "nullable": true
+                          },
+                          "author": {
+                            "type": "string",
+                            "nullable": true
+                          },
+                          "published_date": {
+                            "type": "string",
+                            "nullable": true
+                          },
+                          "format": {
+                            "type": "string",
+                            "nullable": true
+                          },
+                          "latency_ms": {
+                            "type": "number",
+                            "nullable": true
+                          },
+                          "text": {
+                            "type": "string",
+                            "nullable": true
+                          }
+                        }
+                      }
+                    },
+                    "errors": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "url": {
+                            "type": "string"
+                          },
+                          "error": {
+                            "type": "string"
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}
