@@ -1,0 +1,63 @@
+name: GPT Researcher CI
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - ".github/workflows/gpt-researcher-ci.yml"
+      - "gpt-researcher/**"
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/gpt-researcher-ci.yml"
+      - "gpt-researcher/**"
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+
+    defaults:
+      run:
+        working-directory: gpt-researcher
+
+    steps:
+      - uses: actions/checkout@v6
+
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+
+      - run: python -m pip install --upgrade pip
+
+      - run: python -m pip install -e . -r requirements-dev.txt
+
+      - run: make lint
+
+      - run: make test
+
+      - run: python -m build
+
+  # The oldest gpt-researcher the package allows (pyproject.toml), so the floor
+  # is tested and not only the latest release.
+  test-floor:
+    runs-on: ubuntu-latest
+
+    defaults:
+      run:
+        working-directory: gpt-researcher
+
+    steps:
+      - uses: actions/checkout@v6
+
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+
+      - run: python -m pip install --upgrade pip
+
+      - run: python -m pip install -e . -r requirements-dev.txt "gpt-researcher==0.16.1"
+
+      - run: make test
