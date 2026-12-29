@@ -57,7 +57,7 @@ Supported inputs:
 | Parameter | Required | Description |
 |-----------|----------|-------------|
 | `query` | Yes | Search query |
-| `location` | No | Optional location/country scope, such as `"US"` |
+| `location` | No | Optional country code, such as `"US"` or `"DE"` |
 | `language` | No | Optional language code, such as `"en"` |
 
 ### Fetch

@@ -92,6 +92,14 @@ export const searchFields: INodeProperties[] = [
 				description: 'Comma-separated domains to leave out of the results. Subdomains are left out too.',
 			},
 			{
+				displayName: 'Fetch Page Content',
+				name: 'fetchPageContent',
+				type: 'boolean',
+				default: false,
+				description:
+					"Whether to also read each result's page and return it in the result's fetch field (text, title, final_url), or fetch_error when that page could not be read. Slower than a search without it.",
+			},
+			{
 				displayName: 'Include Domains',
 				name: 'includeDomains',
 				type: 'string',

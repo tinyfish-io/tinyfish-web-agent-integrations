@@ -57,7 +57,7 @@ class TinyFishSearchInput(BaseModel):
     query: str = Field(description="The web search query to run")
     location: Optional[str] = Field(
         default=None,
-        description="Optional location to scope results, such as 'United States'",
+        description="Optional country code to scope results, such as 'US' or 'DE'",
     )
     language: Optional[str] = Field(
         default=None,

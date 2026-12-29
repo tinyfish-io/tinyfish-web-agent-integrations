@@ -1,0 +1,37 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "tinyfish",
+  "version": "0.1.0",
+  "description": "Search the web, read page content, and run browser tasks through TinyFish.",
+  "author": {
+    "name": "TinyFish",
+    "email": "support@tinyfish.ai",
+    "url": "https://tinyfish.ai"
+  },
+  "homepage": "https://docs.tinyfish.ai/mcp-integration",
+  "repository": "https://github.com/tinyfish-io/tinyfish-web-agent-integrations",
+  "license": "MIT",
+  "keywords": [
+    "codex",
+    "mcp",
+    "web-search",
+    "fetch",
+    "browser-automation"
+  ],
+  "extensions": {
+    "com.openai": {
+      "interface": {
+        "displayName": "TinyFish",
+        "shortDescription": "Web search, page fetch, and browser tasks",
+        "developerName": "TinyFish",
+        "category": "Developer Tools",
+        "capabilities": [
+          "Read",
+          "Write"
+        ],
+        "websiteURL": "https://tinyfish.ai",
+        "privacyPolicyURL": "https://tinyfish.ai/privacy-policy"
+      }
+    }
+  }
+}

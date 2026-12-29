@@ -39,13 +39,23 @@ npm publish workflows follow the same rule as the Python ones: no automatic vers
 | Mastra | `@tiny-fish/mastra` | `mastra/package.json` and `mastra/src/version.ts` (a test fails if they differ) |
 | Convex | `@tiny-fish/convex` | `convex/package.json` and `convex/src/component/version.ts` |
 | Pi | `@tiny-fish/pi` | `pi/package.json` |
-| OpenClaw | `@tiny-fish/openclaw-plugin` | `openclaw/package.json` and `TINYFISH_PLUGIN_VERSION` in `openclaw/src/config.ts` |
+| OpenClaw | `@tiny-fish/openclaw-plugin` | `openclaw/package.json` and `TINYFISH_PLUGIN_VERSION` in `openclaw/src/tinyfish-config.ts` |
 | Vercel AI SDK | `@tiny-fish/ai-sdk` | `ai-sdk/package.json` and `ai-sdk/src/version.ts` |
 
-For OpenClaw, bump both version files together; a test fails if they differ. The package is on npm only, so users install it with the `npm:` prefix; a ClawHub listing is a separate, manual `clawhub package publish`.
+For OpenClaw, bump both version files together; a test fails if they differ. The package is published to npm automatically on merge and mirrored on ClawHub via a separate, manual `clawhub package publish --owner tiny-fish`, so users install it with `openclaw plugins install @tiny-fish/openclaw-plugin`.
 
 For Convex and the Vercel AI SDK, bump both version files together: `version.ts` is what the package sends as `X-TF-Client-Version`, and a test fails if the two differ. After changing anything under `convex/src/component`, run `npm run build:codegen` in `convex/` and commit the regenerated `_generated` files; CI builds from the committed copies and has no Convex deployment.
 
 ## Kiro power
 
 `kiro/tinyfish/plugin.json`'s `description` names the TinyFish MCP tools and their required arguments on purpose. Kiro cuts a power's activation output at 30,000 characters and shows the agent only the first and last 500, and the hosted server's tool list is about 38,000, so without those names the agent guesses tool names such as `fetch`. Kiro always shows the `description` in full. When a tool used there is renamed or gains a required argument on the server, update the description and bump `version` in `kiro/tinyfish/plugin.json` and `X-TF-Client-Version` in `kiro/tinyfish/mcp.json` together; CI checks that the two versions match. The power lives in `kiro/tinyfish/`, not `kiro/`, because the Kiro IDE names an imported power after its folder (`kiro` would name the server `power-kiro-tinyfish`); Kiro CLI uses `plugin.json`'s `name`.
+
+## Codex plugin
+
+The repository marketplace at `.agents/plugins/marketplace.json` installs
+`codex/`. Keep `codex/plugin.json`'s version and
+`codex/mcp.json`'s `X-TF-Client-Version` header in sync. Codex Plugin CI checks
+the package contract and installs it with a pinned Codex CLI in an isolated
+home. Browser OAuth sign-in and live tool calls need a separate manual smoke
+test. Merging this package does not submit or publish it to the public plugin
+directory.
