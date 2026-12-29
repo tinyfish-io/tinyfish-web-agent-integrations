@@ -35,11 +35,11 @@ TinyFish accepts its API key in the `X-API-Key` header. Add an inbound policy on
         </return-response>
       </when>
     </choose>
+    <set-header name="Ocp-Apim-Subscription-Key" exists-action="delete" />
+    <set-query-parameter name="subscription-key" exists-action="delete" />
     <set-header name="X-API-Key" exists-action="override">
       <value>{{tinyfish-api-key}}</value>
     </set-header>
-    <set-header name="Ocp-Apim-Subscription-Key" exists-action="delete" />
-    <set-query-parameter name="subscription-key" exists-action="delete" />
   </inbound>
   <backend>
     <base />
@@ -53,7 +53,7 @@ TinyFish accepts its API key in the `X-API-Key` header. Add an inbound policy on
 </policies>
 ```
 
-If you renamed the subscription key header or query parameter on the API's **Settings** tab, use those names in the two delete statements.
+If you renamed the subscription key header or query parameter on the API's **Settings** tab, use those names in the two delete statements. The deletes run before `X-API-Key` is set, so the TinyFish key still reaches the backend even if you renamed the subscription header to `X-API-Key`.
 
 ### Callers that sign in with Microsoft Entra ID
 
@@ -63,7 +63,7 @@ Do not just swap the `choose` block for a token check. While the MCP server stil
 2. Only after that policy is saved, open the MCP server's **Settings** and turn off **Subscription required**. Without the token check, turning this off would leave the route open.
 3. If the MCP server is associated with a product that has **Requires subscription** turned off (an open product), callers can also reach it without a subscription key. Keep the token check in place in that case too.
 
-The policy deletes the caller's `Authorization` header after validation, because API Management forwards request headers to the MCP server by default and TinyFish authenticates with `X-API-Key`. It also deletes the subscription key header and query parameter, in case a caller still sends one.
+The policy deletes the caller's `Authorization` header after validation, because API Management forwards request headers to the MCP server by default and TinyFish authenticates with `X-API-Key`. It also deletes the subscription key header and query parameter, in case a caller still sends one. All caller credentials are deleted before `X-API-Key` is set, so a renamed header can't remove the TinyFish key.
 
 ```xml
 <policies>
@@ -74,12 +74,12 @@ The policy deletes the caller's `Authorization` header after validation, because
         <application-id>your-client-application-id</application-id>
       </client-application-ids>
     </validate-azure-ad-token>
-    <set-header name="X-API-Key" exists-action="override">
-      <value>{{tinyfish-api-key}}</value>
-    </set-header>
     <set-header name="Authorization" exists-action="delete" />
     <set-header name="Ocp-Apim-Subscription-Key" exists-action="delete" />
     <set-query-parameter name="subscription-key" exists-action="delete" />
+    <set-header name="X-API-Key" exists-action="override">
+      <value>{{tinyfish-api-key}}</value>
+    </set-header>
   </inbound>
   <backend>
     <base />
