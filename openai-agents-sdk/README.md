@@ -31,7 +31,7 @@ import asyncio
 import os
 
 from agents import Agent, Runner
-from agents.mcp import MCPServerStreamableHttp
+from agents.mcp import MCPServerStreamableHttp, create_static_tool_filter
 
 
 async def main() -> None:
@@ -41,6 +41,9 @@ async def main() -> None:
             "url": "https://agent.tinyfish.ai/mcp",
             "headers": {"X-API-Key": os.environ["TINYFISH_API_KEY"]},
         },
+        tool_filter=create_static_tool_filter(
+            allowed_tool_names=["search", "fetch_content"]
+        ),
     ) as server:
         agent = Agent(
             name="Researcher",
@@ -54,17 +57,23 @@ async def main() -> None:
 asyncio.run(main())
 ```
 
-See [research_agent.py](./research_agent.py) for the same example as a script. It needs `OPENAI_API_KEY`.
+Both examples use a tool filter so the agent only gets `search` and `fetch_content`. Remove the filter if the agent should also use browser automation or the other TinyFish tools. See [research_agent.py](./research_agent.py) for the same example as a script. It needs `OPENAI_API_KEY`.
 
 ## TypeScript
 
 ```ts
-import { Agent, MCPServerStreamableHttp, run } from "@openai/agents";
+import {
+  Agent,
+  MCPServerStreamableHttp,
+  createMCPToolStaticFilter,
+  run,
+} from "@openai/agents";
 
 const tinyfish = new MCPServerStreamableHttp({
   url: "https://agent.tinyfish.ai/mcp",
   name: "tinyfish",
   requestInit: { headers: { "X-API-Key": process.env.TINYFISH_API_KEY! } },
+  toolFilter: createMCPToolStaticFilter({ allowed: ["search", "fetch_content"] }),
 });
 
 await tinyfish.connect();

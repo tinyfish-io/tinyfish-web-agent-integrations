@@ -8,7 +8,7 @@ import asyncio
 import os
 
 from agents import Agent, Runner
-from agents.mcp import MCPServerStreamableHttp
+from agents.mcp import MCPServerStreamableHttp, create_static_tool_filter
 
 
 async def main() -> None:
@@ -20,6 +20,11 @@ async def main() -> None:
             "timeout": 30,
         },
         client_session_timeout_seconds=30,
+        # Expose only search and fetch. Other TinyFish tools can start browser
+        # automation or change monitors, datasets and browser profiles.
+        tool_filter=create_static_tool_filter(
+            allowed_tool_names=["search", "fetch_content"]
+        ),
     ) as server:
         agent = Agent(
             name="Researcher",
