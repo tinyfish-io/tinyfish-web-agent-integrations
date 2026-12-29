@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import sys
+import types
 from collections.abc import Iterator
 from typing import Any
 
@@ -157,6 +158,18 @@ def test_search_suppresses_arbitrary_exception_text(
     assert result["success"] is False
     assert "tf_secret" not in result["error"]
     assert "RuntimeError" in result["error"]
+
+
+def test_interrupt_is_read_from_the_module_hermes_now_uses(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    context_mod = types.ModuleType("tools.context")
+    context_mod.is_interrupted = lambda: True  # type: ignore[attr-defined]
+    monkeypatch.setitem(sys.modules, "tools.context", context_mod)
+    # None makes the import raise, as it will once Hermes drops the old name.
+    monkeypatch.setitem(sys.modules, "tools.interrupt", None)
+
+    assert provider_mod._is_interrupted() is True
 
 
 def test_search_honors_interrupt(monkeypatch: pytest.MonkeyPatch) -> None:
