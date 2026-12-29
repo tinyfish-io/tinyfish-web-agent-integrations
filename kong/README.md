@@ -66,18 +66,27 @@ To control who can call the gateway route, attach an [AI Auth Strategy](https://
 
 ## Test
 
-AI Gateway implements the MCP Streamable HTTP transport. Open a session against the route, then list tools:
+AI Gateway implements the MCP Streamable HTTP transport. Open a session against the route, send `notifications/initialized`, then list tools (omit the `X-API-Key` header if you attached the gateway Request Transformer Policy above):
 
 ```bash
 SESSION_ID=$(curl -si -X POST "$KONNECT_PROXY_URL/tinyfish" \
   -H "Content-Type: application/json" \
   -H "Accept: application/json, text/event-stream" \
+  -H "X-API-Key: $TINYFISH_API_KEY" \
   --data '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"tinyfish-check","version":"0"}}}' \
   | grep -i '^mcp-session-id:' | tr -d '\r' | cut -d' ' -f2)
 
 curl -s -X POST "$KONNECT_PROXY_URL/tinyfish" \
   -H "Content-Type: application/json" \
   -H "Accept: application/json, text/event-stream" \
+  -H "X-API-Key: $TINYFISH_API_KEY" \
+  -H "Mcp-Session-Id: $SESSION_ID" \
+  --data '{"jsonrpc":"2.0","method":"notifications/initialized"}'
+
+curl -s -X POST "$KONNECT_PROXY_URL/tinyfish" \
+  -H "Content-Type: application/json" \
+  -H "Accept: application/json, text/event-stream" \
+  -H "X-API-Key: $TINYFISH_API_KEY" \
   -H "Mcp-Session-Id: $SESSION_ID" \
   --data '{"jsonrpc":"2.0","id":2,"method":"tools/list"}'
 ```

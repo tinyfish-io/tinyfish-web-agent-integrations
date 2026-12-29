@@ -43,7 +43,7 @@ Use a static header rather than asking clients to send the key. Portkey treats `
 
 ### Per-user sign-in with OAuth
 
-If each user should sign in with their own TinyFish account, set **Auth Type** to **OAuth 2.1** instead. TinyFish supports OAuth 2.1 with PKCE and dynamic client registration, so Portkey can register itself as a client. Each user completes the TinyFish consent screen the first time they use the server.
+If each user should sign in with their own TinyFish account, set **Auth Type** to **OAuth 2.1** instead. TinyFish supports OAuth 2.1 with PKCE and dynamic client registration, so Portkey can register itself as a client. On the first tool invocation, Portkey returns an upstream authorization URL: open that URL in a browser, complete the TinyFish consent screen, and retry the tool call.
 
 ## Give access to tools
 
@@ -58,7 +58,7 @@ https://aigw.portkey.ai/m/tinyfish/mcp
 ```
 
 2. Connect an MCP client, such as [MCP Inspector](https://github.com/modelcontextprotocol/inspector), to that URL over Streamable HTTP. Sign in to Portkey with OAuth, or send a Portkey workspace API key that has **MCP Invoke** permission in the `x-portkey-api-key` header.
-3. The client should list the TinyFish tools you provisioned, and a prompt such as "search for TinyFish" should return results.
+3. The client should list the TinyFish tools you provisioned. In MCP Inspector, select the `search` tool, pass `{"query": "TinyFish"}`, and run it to verify results come back.
 
 If TinyFish returns 401, the static `X-API-Key` header is missing or the key is wrong. If saving the server fails, check that `agent.tinyfish.ai` is on the egress allowlist.
 

@@ -37,6 +37,8 @@ description: Web search, page fetching and browser automation
 url: https://agent.tinyfish.ai/mcp
 ```
 
+After applying the YAML, open the `tinyfish` server in the TrueFoundry UI and configure **Auth Data** (API Key with `X-API-Key`, or OAuth2 below) before testing. Unauthenticated MCP initialize requests to `https://agent.tinyfish.ai/mcp` return `401`.
+
 ### Per-user sign-in with OAuth2
 
 To let each user sign in with their own TinyFish account, select **OAuth2** as the **Auth Data** type, choose the **Authorization Code** grant, and set **Client Registration Type** to **DCR**. TinyFish's authorization server supports dynamic client registration, so enter its registration URL:
