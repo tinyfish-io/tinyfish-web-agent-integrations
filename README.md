@@ -33,6 +33,7 @@ Choose your platform below, or follow the [API quick start](https://docs.tinyfis
 | [LangChain.js](./langchain-js) | `@tiny-fish/langchain`: `TinyFishSearch` and `TinyFishFetch` tools for LangChain.js and LangGraph.js agents. |
 | [Pydantic AI](./pydantic-ai) | `pydantic-ai-tinyfish`: a `TinyFish` capability with Search, Fetch, and Web Agent tools and instructions; works in agent specs. |
 | [LlamaIndex](./llama-index) | `llama-index-tools-tinyfish`: `TinyFishToolSpec` with Search, Fetch, and Web Agent tools, sync and async. |
+| [smolagents](./smolagents) | `smolagents-tinyfish`: `TinyFishSearchTool` and `TinyFishFetchTool` for `CodeAgent` and `ToolCallingAgent`. |
 | [OpenAI Agents SDK](./openai-agents) | `openai-agents-tinyfish`: `tinyfish_search()` and `tinyfish_fetch()` function tools for `Agent` and `Runner`. |
 
 ### Backend platforms
