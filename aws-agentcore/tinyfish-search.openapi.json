@@ -80,7 +80,9 @@
             "in": "query",
             "required": false,
             "schema": {
-              "type": "integer"
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 5256000
             },
             "description": "Only return results newer than this many minutes."
           },
@@ -89,7 +91,9 @@
             "in": "query",
             "required": false,
             "schema": {
-              "type": "integer"
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 10
             },
             "description": "Zero-based results page."
           }

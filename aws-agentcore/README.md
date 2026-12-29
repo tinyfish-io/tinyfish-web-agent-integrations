@@ -23,7 +23,7 @@ TinyFish hosts a remote MCP server over Streamable HTTP at `https://agent.tinyfi
 | **Transport** | `Streamable HTTP` |
 | **Credential Provider** | Your TinyFish `X-API-Key` provider |
 
-3. Save the target. AgentCore Gateway discovers the TinyFish MCP tools (`search`, `fetch_content`, `run_web_agent`, and browser automation tools) and exposes them through your gateway's unified MCP endpoint with IAM or OAuth inbound auth.
+3. Save the target. AgentCore Gateway discovers the TinyFish MCP tools (`search`, `fetch_content`, `run_web_automation`, and browser automation tools). Through the gateway, each tool name is prefixed with the target name, so clients see names such as `tinyfish-mcp___search` and `tinyfish-mcp___run_web_automation`. The gateway exposes them through your gateway's unified MCP endpoint with IAM or OAuth inbound auth.
 
 ## Option 2: Register TinyFish Search & Fetch as OpenAPI targets
 
@@ -62,7 +62,10 @@ with tinyfish_mcp:
     print(response)
 ```
 
-To route through AgentCore Gateway instead, replace `url` with your Gateway MCP endpoint URL and pass your Gateway's inbound Authorization header.
+To route through AgentCore Gateway instead, replace `url` with your Gateway MCP endpoint URL. The gateway credential replaces the TinyFish `X-API-Key` header: the gateway adds the TinyFish key itself from its credential provider, so do not send `X-API-Key` to the gateway.
+
+- **JWT inbound auth.** Send the caller's token as `Authorization: Bearer <token>`, in place of the `X-API-Key` header.
+- **IAM inbound auth.** A bearer token is not enough. Each request must be signed with AWS Signature Version 4 using the caller's IAM credentials, which need `bedrock-agentcore:InvokeGateway`. Use an HTTP client or MCP proxy that signs requests with SigV4, rather than setting an `Authorization` header yourself. See [IAM-based inbound authorization](https://docs.aws.amazon.com/bedrock-agentcore/latest/devguide/gateway-inbound-auth.html).
 
 ## Test the OpenAPI endpoints directly
 

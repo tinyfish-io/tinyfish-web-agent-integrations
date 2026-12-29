@@ -31,7 +31,8 @@
                       "type": "string"
                     },
                     "maxItems": 10,
-                    "description": "List of URLs to fetch (up to 10)."
+                    "description": "List of URLs to fetch (up to 10).",
+                    "minItems": 1
                   },
                   "format": {
                     "type": "string",
@@ -53,7 +54,9 @@
                   },
                   "per_url_timeout_ms": {
                     "type": "integer",
-                    "description": "Timeout per URL in milliseconds."
+                    "description": "Timeout per URL in milliseconds.",
+                    "minimum": 1,
+                    "maximum": 110000
                   }
                 }
               }
