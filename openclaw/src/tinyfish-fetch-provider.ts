@@ -22,7 +22,6 @@ export function createTinyFishWebFetchProvider(): WebFetchProviderPlugin {
     id: TINYFISH_PLUGIN_ID,
     label: "TinyFish Fetch",
     hint: "Reads JavaScript-heavy pages in a real browser and returns clean Markdown",
-    autoDetectOrder: 60,
     credentialLabel: "TinyFish API key",
     envVars: [TINYFISH_API_KEY_ENV_VAR],
     placeholder: "TinyFish API key",
