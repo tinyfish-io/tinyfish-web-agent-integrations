@@ -20,6 +20,15 @@ from tinyfish import (
     TinyFish,
 )
 
+from langchain_tinyfish._search_fetch import (
+    MAX_PAGE_CHARS,
+    FetchOption,
+    SearchResponseWithPages,
+    cut_page_text,
+    encode_fetch,
+    search_params,
+)
+
 _NO_RESULT = {"status": "completed", "message": "No result data"}
 _INTEGRATION_NAME = "langchain"
 FetchFormat = Literal["markdown", "html", "json"]
@@ -72,6 +81,11 @@ class TinyFishAPIWrapper(BaseModel):
         default=2.0,
         gt=0,
         description="Seconds between polls when using async run",
+    )
+    max_page_chars: int = Field(
+        default=MAX_PAGE_CHARS,
+        ge=1,
+        description="Most characters of each result's page text kept by search",
     )
 
     model_config = ConfigDict(extra="forbid")
@@ -380,15 +394,31 @@ class TinyFishAPIWrapper(BaseModel):
         *,
         location: Optional[str] = None,
         language: Optional[str] = None,
+        fetch_page_content: FetchOption = None,
     ) -> str:
-        """Search the web using the TinyFish SDK."""
+        """Search the web using the TinyFish SDK.
+
+        ``fetch_page_content`` (``True`` or a dict of fetch options, sent as
+        the API's ``fetch`` parameter) also returns each result's page content
+        in ``results[].fetch``, with its text cut to ``max_page_chars``, or the
+        reason it could not be read in ``results[].fetch_error``.
+        """
+        encoded = encode_fetch(fetch_page_content)
         client = self._make_client()
-        response = client.search.query(
-            query=query,
-            location=location,
-            language=language,
+        if encoded is None:
+            response = client.search.query(
+                query=query,
+                location=location,
+                language=language,
+            )
+            return self._dump_json(response)
+        params = search_params(query, encoded, location=location, language=language)
+        pages = client._get(
+            client.product_url("search"),
+            params=params,
+            cast_to=SearchResponseWithPages,
         )
-        return self._dump_json(response)
+        return self._dump_json(cut_page_text(pages, self.max_page_chars))
 
     async def asearch(
         self,
@@ -396,15 +426,25 @@ class TinyFishAPIWrapper(BaseModel):
         *,
         location: Optional[str] = None,
         language: Optional[str] = None,
+        fetch_page_content: FetchOption = None,
     ) -> str:
-        """Async search the web using the TinyFish SDK."""
+        """Async search the web using the TinyFish SDK (see ``search``)."""
+        encoded = encode_fetch(fetch_page_content)
         client = self._make_async_client()
-        response = await client.search.query(
-            query=query,
-            location=location,
-            language=language,
+        if encoded is None:
+            response = await client.search.query(
+                query=query,
+                location=location,
+                language=language,
+            )
+            return self._dump_json(response)
+        params = search_params(query, encoded, location=location, language=language)
+        pages = await client._get(
+            client.product_url("search"),
+            params=params,
+            cast_to=SearchResponseWithPages,
         )
-        return self._dump_json(response)
+        return self._dump_json(cut_page_text(pages, self.max_page_chars))
 
     # -- content fetch -----------------------------------------------------
 

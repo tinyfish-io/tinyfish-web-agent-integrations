@@ -6,16 +6,17 @@ import json
 import logging
 import os
 import traceback
-from typing import Any, Callable, Literal, Optional, Type, cast
+from typing import Any, Callable, Dict, Literal, Optional, Type, Union, cast
 
 from langchain_core.callbacks import (
     AsyncCallbackManagerForToolRun,
     CallbackManagerForToolRun,
 )
 from langchain_core.tools import BaseTool
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, model_validator
 
 from langchain_tinyfish._api_wrapper import TinyFishAPIWrapper
+from langchain_tinyfish._search_fetch import encode_fetch
 
 logger = logging.getLogger(__name__)
 
@@ -62,6 +63,19 @@ class TinyFishSearchInput(BaseModel):
     language: Optional[str] = Field(
         default=None,
         description="Optional language code for results, such as 'en'",
+    )
+
+
+class _TinyFishSearchPageOnInput(TinyFishSearchInput):
+    """Search input when the developer turns page content on."""
+
+    fetch_page_content: bool = Field(
+        default=True,
+        description=(
+            "Return each result's page text in results[].fetch "
+            "(results[].fetch_error if a page cannot be read). Set false when "
+            "snippets are enough; page text is slower and much larger"
+        ),
     )
 
 
@@ -277,12 +291,43 @@ class TinyFishSearch(BaseTool):
     )
     args_schema: Type[BaseModel] = TinyFishSearchInput
     api_wrapper: TinyFishAPIWrapper = Field(default_factory=TinyFishAPIWrapper)
+    fetch_page_content: Union[bool, Dict[str, Any], None] = None
+    """Developer setting for page content. ``None`` (default) or ``False``:
+    off; the input is left out of the schema and description, and a value sent
+    anyway is ignored. ``True`` or a dict of fetch options: on by default, and
+    the model may turn it off."""
+
+    @model_validator(mode="after")
+    def _apply_page_content_setting(self) -> "TinyFishSearch":
+        encode_fetch(self.fetch_page_content)  # fails early on a bad dict
+        if self.fetch_page_content is None or self.fetch_page_content is False:
+            return self  # off: the default schema has no page-content input
+        if "args_schema" not in self.model_fields_set:
+            self.args_schema = _TinyFishSearchPageOnInput
+        if "description" not in self.model_fields_set:
+            self.description += (
+                " Each result includes its page text unless "
+                "fetch_page_content is set to false."
+            )
+        return self
+
+    def _page_kwargs(self, requested: Optional[bool]) -> Dict[str, Any]:
+        """What to pass the wrapper, from the setting and the model's input."""
+        setting = self.fetch_page_content
+        if setting is None or setting is False:
+            return {}
+        if requested is None:
+            requested = True
+        if not requested:
+            return {}
+        return {"fetch_page_content": setting if isinstance(setting, dict) else True}
 
     def _run(
         self,
         query: str,
         location: Optional[str] = None,
         language: Optional[str] = None,
+        fetch_page_content: Optional[bool] = None,
         run_manager: Optional[CallbackManagerForToolRun] = None,
     ) -> str:
         try:
@@ -290,6 +335,7 @@ class TinyFishSearch(BaseTool):
                 query=query,
                 location=location,
                 language=language,
+                **self._page_kwargs(fetch_page_content),
             )
         except Exception as e:
             logger.exception("TinyFish search tool error during _run")
@@ -300,6 +346,7 @@ class TinyFishSearch(BaseTool):
         query: str,
         location: Optional[str] = None,
         language: Optional[str] = None,
+        fetch_page_content: Optional[bool] = None,
         run_manager: Optional[AsyncCallbackManagerForToolRun] = None,
     ) -> str:
         try:
@@ -307,6 +354,7 @@ class TinyFishSearch(BaseTool):
                 query=query,
                 location=location,
                 language=language,
+                **self._page_kwargs(fetch_page_content),
             )
         except Exception as e:
             logger.exception("TinyFish search tool error during _arun")

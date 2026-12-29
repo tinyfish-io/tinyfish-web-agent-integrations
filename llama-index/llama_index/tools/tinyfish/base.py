@@ -1,12 +1,15 @@
 """TinyFish tool spec: web search, page fetching and a web agent for LlamaIndex."""
 
+import functools
+import inspect
 import json
 import os
 from importlib.metadata import PackageNotFoundError, version
-from typing import Any, Dict, List, Literal, Optional
+from typing import Any, Callable, Dict, List, Literal, Mapping, Optional, Union
 
 from llama_index.core.schema import Document
 from llama_index.core.tools.tool_spec.base import BaseToolSpec
+from pydantic import ConfigDict
 
 from tinyfish import (
     APIConnectionError,
@@ -15,6 +18,7 @@ from tinyfish import (
     BrowserProfile,
     TinyFish,
 )
+from tinyfish.search.types import SearchQueryResponse, SearchResult
 
 _INTEGRATION_NAME = "llamaindex"
 _PACKAGE_NAME = "llama-index-tools-tinyfish"
@@ -65,7 +69,124 @@ def _join(domains: Optional[List[str]]) -> Optional[str]:
     return ",".join(d.strip() for d in domains if d and d.strip()) or None
 
 
-def _search_documents(response: Any) -> List[Document]:
+# The Search API's ``fetch`` parameter (a JSON-encoded object; "{}" means the
+# API's defaults) adds each result's page content. The SDK's ``search.query``
+# has no ``fetch`` argument yet and its response model drops
+# ``results[].fetch`` / ``fetch_error``, so a search with fetch goes through the
+# same client request method (same retries, timeout and headers) with the SDK's
+# own parameter checks, and keeps every field the API returns.
+_FETCH_DEFAULTS = "{}"
+_MAX_PAGE_CHARS = 20_000
+_TRUNCATED = "\n\n[truncated]"
+_PAGE_METADATA = ("final_url", "description", "language", "author", "published_date")
+
+
+class _SearchResultWithPage(SearchResult):
+    model_config = ConfigDict(extra="allow")
+
+
+class _SearchResponseWithPages(SearchQueryResponse):
+    model_config = ConfigDict(extra="allow")
+
+    results: List[_SearchResultWithPage]  # type: ignore[assignment]
+
+
+_FETCH_MAX_LENGTH = 256  # maxLength of the Search API's fetch parameter
+PageContentSetting = Union[bool, Mapping[str, Any], None]
+
+
+def _encode_fetch(fetch: PageContentSetting) -> str:
+    """The Search API ``fetch`` value: ``{}`` for True/None, JSON for a dict."""
+    if fetch is None or isinstance(fetch, bool):
+        return _FETCH_DEFAULTS
+    if not isinstance(fetch, Mapping):
+        raise ValueError(
+            "fetch_page_content must be None, True, False or a dict of fetch "
+            f"options, not {type(fetch).__name__}"
+        )
+    try:
+        encoded = json.dumps(
+            dict(fetch), separators=(",", ":"), ensure_ascii=False, allow_nan=False
+        )
+    except (TypeError, ValueError) as exc:
+        raise ValueError(
+            f"fetch_page_content must be JSON-serializable: {exc}"
+        ) from exc
+    if len(encoded) > _FETCH_MAX_LENGTH:
+        raise ValueError(
+            f"fetch_page_content encodes to {len(encoded)} characters; "
+            f"the Search API accepts at most {_FETCH_MAX_LENGTH}"
+        )
+    return encoded
+
+
+def _search_params(query: str, kwargs: Dict[str, Any], fetch: str) -> Dict[str, str]:
+    # Imported here so that a rename in the SDK can only break page content,
+    # never importing this package.
+    from tinyfish.search import _build_search_params
+
+    params = _build_search_params(query=query, **kwargs)
+    params["fetch"] = fetch
+    return params
+
+
+def _with_page_setting(fn: Callable[..., Any], on: bool) -> Callable[..., Any]:
+    """The search method as the model should see it for a developer setting.
+
+    ``on=False``: ``fetch_page_content`` is left out of the signature (so out of
+    the schema and description) and a value sent anyway is dropped.
+    ``on=True``: the input defaults to True.
+    """
+    sig = inspect.signature(fn)
+    if on:
+        params = [
+            p.replace(default=True) if p.name == "fetch_page_content" else p
+            for p in sig.parameters.values()
+        ]
+        doc = (fn.__doc__ or "").replace(
+            "fetch_page_content: Add each page's text; slower, larger.",
+            "fetch_page_content: Each page's text; false skips it.",
+        )
+    else:
+        params = [p for p in sig.parameters.values() if p.name != "fetch_page_content"]
+        doc = "\n".join(
+            line
+            for line in (fn.__doc__ or "").splitlines()
+            if "fetch_page_content" not in line
+        )
+
+    def prepare(kwargs: Dict[str, Any]) -> Dict[str, Any]:
+        if on:
+            kwargs.setdefault("fetch_page_content", True)
+        else:
+            kwargs.pop("fetch_page_content", None)
+        return kwargs
+
+    wrapper: Callable[..., Any]
+    if inspect.iscoroutinefunction(fn):
+
+        async def async_wrapper(*args: Any, **kwargs: Any) -> Any:
+            return await fn(*args, **prepare(kwargs))
+
+        wrapper = async_wrapper
+    else:
+
+        def sync_wrapper(*args: Any, **kwargs: Any) -> Any:
+            return fn(*args, **prepare(kwargs))
+
+        wrapper = sync_wrapper
+    functools.update_wrapper(wrapper, fn)
+    # inspect.signature() reads __signature__, so the schema and description
+    # follow the setting; __wrapped__ would point it back at the full method.
+    delattr(wrapper, "__wrapped__")
+    setattr(wrapper, "__signature__", sig.replace(parameters=params))
+    wrapper.__doc__ = doc
+    return wrapper
+
+
+def _search_documents(
+    response: Any, max_page_chars: int = _MAX_PAGE_CHARS
+) -> List[Document]:
     documents = []
     for result in response.results:
         metadata: Dict[str, Any] = {
@@ -79,9 +200,29 @@ def _search_documents(response: Any) -> List[Document]:
         header = f"{result.title}\n{result.url}"
         if result.date:
             header += f"\n{result.date}"
-        documents.append(
-            Document(text=f"{header}\n{result.snippet}", metadata=metadata)
-        )
+        text = f"{header}\n{result.snippet}"
+        page = getattr(result, "fetch", None)
+        failed = getattr(result, "fetch_error", None)
+        if isinstance(page, dict):
+            page_text = page.get("text") or ""
+            # With {"format": "json"} the text is an object; use its JSON text.
+            if not isinstance(page_text, str):
+                page_text = json.dumps(page_text, ensure_ascii=False)
+            if len(page_text) > max_page_chars:
+                page_text = page_text[:max_page_chars] + _TRUNCATED
+            text += f"\n\n{page_text}"
+            for key in _PAGE_METADATA:
+                if page.get(key):
+                    metadata[key] = page[key]
+        elif failed:
+            # Flat metadata: many vector stores reject nested values.
+            reason = failed.get("error", failed) if isinstance(failed, dict) else failed
+            text += f"\n\nCould not fetch this page: {reason}"
+            metadata["fetch_error"] = str(reason)
+            status = failed.get("status") if isinstance(failed, dict) else None
+            if isinstance(status, int):
+                metadata["fetch_status"] = status
+        documents.append(Document(text=text, metadata=metadata))
     return documents
 
 
@@ -140,7 +281,8 @@ class TinyFishToolSpec(BaseToolSpec):
     Three tools for agents that need the live web:
 
     - ``tinyfish_search``: search the web, news or research papers and get
-      ranked results (title, URL, snippet).
+      ranked results (title, URL, snippet); with ``fetch_page_content=True``
+      each result also carries its page text.
     - ``tinyfish_fetch``: read up to 10 URLs in one call, including pages that
       need JavaScript, as clean markdown or HTML.
     - ``tinyfish_web_agent``: give the TinyFish Web Agent a goal and a URL; it
@@ -162,6 +304,8 @@ class TinyFishToolSpec(BaseToolSpec):
         api_key: Optional[str] = None,
         browser_profile: Literal["lite", "stealth"] = "lite",
         agent_timeout: float = 600.0,
+        max_page_chars: int = _MAX_PAGE_CHARS,
+        fetch_page_content: PageContentSetting = None,
     ) -> None:
         """
         Initialize the TinyFish tools.
@@ -172,6 +316,12 @@ class TinyFishToolSpec(BaseToolSpec):
             browser_profile: Browser profile for web agent runs: ``"lite"``
                 (fast) or ``"stealth"`` (for sites with bot protection).
             agent_timeout: Seconds to wait for a web agent run to finish.
+            max_page_chars: Most characters of each result's page text kept
+                when a search asks for page content.
+            fetch_page_content: ``None`` (default) or ``False``: off; the
+                input is left out of ``tinyfish_search``'s schema and
+                description, and a value sent anyway is ignored. ``True`` or a
+                dict of fetch options: on by default, the model may turn it off.
 
         """
         self.api_key = api_key or os.environ.get("TINYFISH_API_KEY")
@@ -179,6 +329,18 @@ class TinyFishToolSpec(BaseToolSpec):
             raise ValueError(
                 "A TinyFish API key is required: pass api_key or set TINYFISH_API_KEY"
             )
+        if max_page_chars < 1:
+            raise ValueError("max_page_chars must be at least 1")
+        self.max_page_chars = max_page_chars
+        self._page_fetch = _encode_fetch(fetch_page_content)
+        on = fetch_page_content is not None and fetch_page_content is not False
+        self._page_allowed = on
+        self.tinyfish_search = _with_page_setting(  # type: ignore[method-assign]
+            self.tinyfish_search, on
+        )
+        self.atinyfish_search = _with_page_setting(  # type: ignore[method-assign]
+            self.atinyfish_search, on
+        )
         self.browser_profile = BrowserProfile(browser_profile)
         self.agent_timeout = agent_timeout
         self.client = _TaggedTinyFish(api_key=self.api_key)
@@ -223,35 +385,40 @@ class TinyFishToolSpec(BaseToolSpec):
         recency_minutes: Optional[int] = None,
         domain_type: Optional[Literal["web", "news", "research_paper"]] = None,
         page: Optional[int] = None,
+        fetch_page_content: bool = False,
     ) -> List[Document]:
         """
         Search the web with TinyFish: ranked results with title, URL and snippet.
 
-        Use tinyfish_fetch to read the full pages.
-
         Args:
             query: The search query.
-            location: Country code, e.g. "US" or "DE".
-            language: Language code, e.g. "en" or "de".
+            location: Country code, e.g. "US".
+            language: Language code, e.g. "en".
             include_domains: Only results from these domains.
             exclude_domains: No results from these domains.
             recency_minutes: Only results from the last N minutes.
             domain_type: "web" (default), "news" or "research_paper".
             page: Result page from 0, up to 10 results each.
+            fetch_page_content: Add each page's text; slower, larger.
 
         """
-        response = self.client.search.query(
-            query,
-            **self._search_kwargs(
-                location,
-                language,
-                include_domains,
-                exclude_domains,
-                recency_minutes,
-                domain_type,
-                page,
-            ),
+        kwargs = self._search_kwargs(
+            location,
+            language,
+            include_domains,
+            exclude_domains,
+            recency_minutes,
+            domain_type,
+            page,
         )
+        if fetch_page_content and self._page_allowed:
+            pages = self.client._get(
+                self.client.product_url("search"),
+                params=_search_params(query, kwargs, self._page_fetch),
+                cast_to=_SearchResponseWithPages,
+            )
+            return _search_documents(pages, self.max_page_chars)
+        response = self.client.search.query(query, **kwargs)
         return _search_documents(response)
 
     async def atinyfish_search(
@@ -264,20 +431,26 @@ class TinyFishToolSpec(BaseToolSpec):
         recency_minutes: Optional[int] = None,
         domain_type: Optional[Literal["web", "news", "research_paper"]] = None,
         page: Optional[int] = None,
+        fetch_page_content: bool = False,
     ) -> List[Document]:
         """Async version of tinyfish_search."""
-        response = await self.async_client.search.query(
-            query,
-            **self._search_kwargs(
-                location,
-                language,
-                include_domains,
-                exclude_domains,
-                recency_minutes,
-                domain_type,
-                page,
-            ),
+        kwargs = self._search_kwargs(
+            location,
+            language,
+            include_domains,
+            exclude_domains,
+            recency_minutes,
+            domain_type,
+            page,
         )
+        if fetch_page_content and self._page_allowed:
+            pages = await self.async_client._get(
+                self.async_client.product_url("search"),
+                params=_search_params(query, kwargs, self._page_fetch),
+                cast_to=_SearchResponseWithPages,
+            )
+            return _search_documents(pages, self.max_page_chars)
+        response = await self.async_client.search.query(query, **kwargs)
         return _search_documents(response)
 
     @staticmethod

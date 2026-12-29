@@ -37,6 +37,7 @@ def test_public_exports() -> None:
             "tinyfish_search",
             "tinyfish_fetch",
             "tinyfish_create_browser_session",
+            "make_tinyfish_search",
         ]
     )
 
