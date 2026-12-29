@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<KeyValueMapOperations name="KVM-Get-TinyFish-Key" mapIdentifier="tinyfish">
+  <Scope>environment</Scope>
+  <Get assignTo="private.tinyfish_api_key" index="1">
+    <Key>
+      <Parameter>tinyfish_api_key</Parameter>
+    </Key>
+  </Get>
+</KeyValueMapOperations>

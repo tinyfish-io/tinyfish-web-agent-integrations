@@ -30,11 +30,21 @@ curl -s https://agent.tinyfish.ai/v1/openapi/search -o tinyfish-search.json
 curl -s https://agent.tinyfish.ai/v1/openapi/fetch -o tinyfish-fetch.json
 ```
 
-2. Change `servers` so the host is the hostname of your Apigee environment group. Apigee requires this match, and rejects the deployment if the hosts differ. For example, for the environment group hostname `api.example.com`:
+2. Change `servers` so the host is the hostname of your Apigee environment group. Apigee requires this match, and rejects the deployment if the hosts differ. Give each API its own base path, so the two backends can be routed separately. Search is `GET /` and Fetch is `POST /`, so if both specs kept the root path on the same host, one route could not tell them apart. For example, for the environment group hostname `api.example.com`:
+
+Search spec:
 
 ```jsonc
 "servers": [
-  { "url": "https://api.example.com" }
+  { "url": "https://api.example.com/tinyfish-search" }
+]
+```
+
+Fetch spec:
+
+```jsonc
+"servers": [
+  { "url": "https://api.example.com/tinyfish-fetch" }
 ]
 ```
 
@@ -47,10 +57,25 @@ Keep a copy of the edited specification with the proxy bundle. The published spe
 
 Both TinyFish APIs authenticate with the `X-API-Key` header. The specifications declare this as an `apiKey` security scheme in the header named `X-API-Key`, not as a parameter. Apigee builds backend requests from the parameters an operation declares, so do not rely on the MCP client to supply the key.
 
-Have Apigee call the TinyFish host and add the key there:
+Have Apigee call the TinyFish host and add the key there. Do this once for Search and once for Fetch:
 
-1. Create a standard API proxy whose target is the TinyFish API, for example `https://api.search.tinyfish.ai`, and route the tool's path to it.
-2. Add an [AssignMessage policy](https://docs.cloud.google.com/apigee/docs/api-platform/reference/policies/assign-message-policy) in the target request flow that sets `X-API-Key` from a value you store securely, such as an encrypted key value map:
+1. Create a standard API proxy whose target is the TinyFish API. Use base path `/tinyfish-search` and target `https://api.search.tinyfish.ai` for Search, and base path `/tinyfish-fetch` and target `https://api.fetch.tinyfish.ai` for Fetch.
+2. Require caller authentication on each backing proxy before the TinyFish key is added. For example, add a [VerifyAPIKey](https://docs.cloud.google.com/apigee/docs/api-platform/reference/policies/verify-api-key-policy) policy in the proxy request flow that checks a caller credential in the `x-client-api-key` header. Use a header other than `X-API-Key`, so the caller's credential is not confused with the TinyFish key. If these routes are left open, anyone who can reach them can spend against the shared TinyFish key.
+3. Load the TinyFish key from an encrypted key value map with a [KeyValueMapOperations](https://docs.cloud.google.com/apigee/docs/api-platform/reference/policies/key-value-map-operations-policy) policy, then add it with an [AssignMessage policy](https://docs.cloud.google.com/apigee/docs/api-platform/reference/policies/assign-message-policy). Nothing else sets `private.tinyfish_api_key`, and `IgnoreUnresolvedVariables` is `false`, so the lookup has to run first. Store the key in a KVM named `tinyfish` under the entry `tinyfish_api_key`. Attach both policies to the target request flow, lookup first:
+
+```xml
+<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<KeyValueMapOperations name="KVM-Get-TinyFish-Key" mapIdentifier="tinyfish">
+  <Scope>environment</Scope>
+  <Get assignTo="private.tinyfish_api_key" index="1">
+    <Key>
+      <Parameter>tinyfish_api_key</Parameter>
+    </Key>
+  </Get>
+</KeyValueMapOperations>
+```
+
+Then set the header:
 
 ```xml
 <?xml version="1.0" encoding="UTF-8" standalone="yes"?>
@@ -64,7 +89,7 @@ Have Apigee call the TinyFish host and add the key there:
 </AssignMessage>
 ```
 
-Repeat for Fetch with the target `https://api.fetch.tinyfish.ai`.
+Use the same policies on the Fetch proxy.
 
 ## Create and deploy the MCP Discovery Proxy
 
@@ -73,7 +98,7 @@ Repeat for Fetch with the target `https://api.fetch.tinyfish.ai`.
 3. Enter a **Proxy name** such as `tinyfish-mcp`, then click **Next**.
 4. In **OpenAPI specs**, upload the prepared TinyFish specification, then click **Next**.
 5. Deploy the proxy to the environment, then click **Create**. Creation can take up to ten minutes.
-6. Optionally secure the MCP endpoint for your own clients with OAuth or an API key, and bundle it in an API product to manage tool access and quotas. See [Manage MCP tool access with API products](https://docs.cloud.google.com/apigee/docs/api-platform/apigee-mcp/manage-mcp-tool-access).
+6. Secure the MCP endpoint for your own clients with OAuth or an API key, and bundle it in an API product to manage tool access and quotas. Do not leave the MCP endpoint open: tools on it call the backing routes, and those routes add the shared TinyFish key. See [Manage MCP tool access with API products](https://docs.cloud.google.com/apigee/docs/api-platform/apigee-mcp/manage-mcp-tool-access).
 
 ## Test
 
@@ -84,6 +109,7 @@ curl -X POST "https://<your-hostname>/mcp" \
   -H "Content-Type: application/json" \
   -H "Accept: application/json, text/event-stream" \
   -H "MCP-Protocol-Version: 2025-11-25" \
+  -H "x-client-api-key: $APIGEE_CLIENT_KEY" \
   -d '{"jsonrpc": "2.0", "id": 1, "method": "tools/list"}'
 ```
 
