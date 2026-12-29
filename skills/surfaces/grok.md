@@ -107,3 +107,6 @@ grok --api-key <key>` and start Grok from a new terminal. On a wallet-balance or
 plainly.
 
 <!-- slot: host-tools -->
+
+<!-- slot: research-start-tool -->
+run_deep_research_async

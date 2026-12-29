@@ -66,3 +66,6 @@ URLs that appeared in more than one pass.
 | Exhaustive | Cross-referencing entity types, multi-hop chains, "find everything", explicit counts | Repeated rounds of the above, compiling between rounds and re-scoping from what you found. |
 
 <!-- slot: host-tools -->
+
+<!-- slot: research-start-tool -->
+run_deep_research

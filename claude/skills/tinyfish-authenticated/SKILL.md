@@ -21,8 +21,7 @@ mid-run, TinyFish logs back in.
   "url": "https://app.example.com/dashboard",
   "goal": "Summarize the alerts on the dashboard",
   "session_id": "<a fresh UUID v4 you generate for this call>",
-  "use_profile": true,
-  "use_vault": true
+  "use_profile": true
 }
 ```
 
@@ -59,15 +58,21 @@ sign-in was saved.
 **Do not try to log in from scratch by putting credentials in the goal.** Set up a profile with the
 user instead. The user signs in by hand; the agent never types a password:
 
-1. `create_profile` with a name per account or environment (`Salesforce Production`,
-   `Salesforce Sandbox`). Skip this to add a site to an existing profile.
-2. `start_profile_setup_session` with that `profile_id` and the site's `url`. Give the user the
-   returned `viewer_url` and ask them to sign in there.
-3. **Wait until the user says they're done.** Then call `save_profile_setup_session` with the same
-   `profile_id` and `session_id`, and `signed_in_sites` set to only the sites the user says they
-   signed into. Never add a site they didn't name. Follow any `next_step` it returns.
-4. If the user gives up, call `cancel_profile_setup_session`; unsaved state is discarded.
-5. Run with `use_profile: true` and the new `profile_id`.
+1. For a new profile, call `create_profile` with a name and the site's `url`. For an existing
+   profile, call `start_profile_setup_session` with its `profile_id` and the site's `url`.
+2. Follow the returned `next_step`. When it returns `setup_url`, the user signs in and saves on
+   that page. Use the inline card when present; give the link if the user cannot use the card.
+   **Do not call `save_profile_setup_session` for this flow**: the page saves it. Creating a
+   profile may already return the setup link; do not start a second setup session unnecessarily.
+3. Older clients may return `viewer_url` instead. Only for that flow, wait for the user to finish,
+   then call `save_profile_setup_session` with the returned profile/session IDs and any required
+   capability. Set `signed_in_sites` only to sites the user says they signed into.
+4. After saving, continue with the exact `profile_id` and `use_profile: true` when sign-in is
+   confirmed. If the save did not verify sign-in, ask the user to confirm before running. If the
+   save says sign-in was not detected, ask whether they finished; reopen setup only if they want
+   to try again. Follow any returned `next_step`.
+5. If the user gives up, discard an unsaved session with `cancel_profile_setup_session` when its
+   session identifiers are available. Do not start the original task without the needed sign-in.
 
 Setup is a one-time cost that makes every later run cheaper. It's worth the interruption.
 
@@ -79,7 +84,8 @@ see below.
 
 ## Vault
 
-`use_vault: true` lets TinyFish fill credentials from the connected password manager during the run.
+Set `use_vault: true` only when the user asks to use their connected password manager's credentials.
+It lets TinyFish fill credentials during the run.
 The agent navigates and identifies the login form; TinyFish supplies the secret. **The agent never sees
 the password.**
 
@@ -122,7 +128,7 @@ that moment can reach real account actions, not just the transcript.
 
 | Symptom | Likely cause | Fix |
 |---|---|---|
-| Result is the login page | Session expired, or profile not applied | Add `use_vault: true` to repair; confirm `use_profile: true` was set |
+| Result is the login page | Session expired, or profile not applied | Check the profile used and offer to reopen sign-in. Use vault repair only if the user requested their connected credentials |
 | `COMPLETED` with empty result | Session-based bot detection, or never got past the gate | Check `streaming_url`; see `../tinyfish-automation/references/anti-bot.md` |
 | Landed in the wrong account or workspace | Wrong profile | Pass an explicit `profile_id` |
 | Logged in but the goal stalled | Goal problem, not auth | See `../tinyfish-automation/references/goals.md` |

@@ -16,8 +16,14 @@ context — never money. Deep research runs, below, are the exception: each is b
   domain include/exclude, news, and research papers.
 - **`fetch_content`** — up to **10 URLs per call**, rendered and returned as clean markdown.
 
-Do not use `run_web_automation` for research. It costs $0.016 per step and is for *acting* on
-sites, not reading them. The only exception is a page that requires a login to read; for that, see `tinyfish-authenticated`.
+Match the requested result before starting search passes:
+
+- For a table or list of many entities researched with shared fields, discover `plan_dataset`
+  first, then pass its spec to `create_dataset`. Do not research each row separately here.
+- For requested website interactions, use `run_web_automation` and verify the resulting page state.
+  Do not replace clicks, filters, forms, scrolling, or pagination with static page reads.
+- For reading a page behind a login, see `tinyfish-authenticated`.
+- For facts, page summaries, and prose research without those requirements, use search and fetch.
 
 ## Deep research runs
 
@@ -39,6 +45,17 @@ follow what it prints, and restart the harness. Never ask for an API key in chat
 
 **Never silently fall back to a generic web search tool.** A degraded answer that looks like a
 TinyFish answer is worse than a clear error.
+
+## Rate limits and parallel work
+
+Honor `retry_after_seconds` or the reset time returned by the server. Pause the affected work;
+do not immediately resend the same query or create more workers to bypass the limit. If there is
+no timing, report the limit instead of guessing a retry loop. After the wait, retry the affected
+read at most once; if it is limited again, stop and explain the recovery options the server gives.
+Wallet or access refusals need their stated recovery, not automatic retries.
+
+When delegating search passes, give every child this retry rule. If any child hits a limit, stop
+launching new passes and coordinate retries in the parent rather than letting children retry at once.
 
 ## Dates first
 

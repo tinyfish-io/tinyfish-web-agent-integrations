@@ -6,24 +6,30 @@ description: "Goal-driven browser automation with TinyFish. Use when a task need
 # TinyFish Web Automation
 
 `run_web_automation` puts an agent in a real browser and gives it a natural-language `goal`. It sees
-the page, clicks, types, scrolls, waits for dynamic content, and returns a result.
+the page, clicks, types, scrolls, waits for dynamic content, and returns a result. Delegate the
+complete website workflow with the starting URL and the user's goal; no local browser or extension
+is needed.
 
-## Before you start: is automation the right tool?
-
-Automation costs **$0.016 per step**. Search and fetch are free.
+## Route website interactions to automation
 
 | If you need to... | Use |
 |---|---|
+| **Click, type, submit, filter, sort, scroll, or paginate** | `run_web_automation` |
+| Research many public-web entities with the same fields | `plan_dataset`, then `create_dataset` — see `tinyfish-datasets` |
 | Read a page, even a JS-heavy one | `fetch_content` — free, no steps |
 | Read 10 pages | `fetch_content` with 10 URLs — one call |
 | Find pages | `search` — free |
-| **Click, type, submit, navigate a flow** | `run_web_automation` |
 | Reach content that requires being logged in | `run_web_automation` + see `tinyfish-authenticated` |
 | Drive the browser from your own code | `create_browser_session` — see `tinyfish-browser` |
 
 "Extract the prices from this page" is a fetch. "Search the catalog for widgets, filter to in-stock,
-and extract the prices" is an automation. If you can't name an interaction the task requires, it's a
-fetch.
+and extract the prices" is an automation. When the user requests an interaction, perform it and
+verify the resulting page state; do not substitute a static page read, API, or calculation.
+For many public-web entities researched with the same fields, use the dataset workflow instead of
+starting a separate automation for each row.
+
+Automation is metered per step; **$0.016/step is a standard rate, not an account quote**.
+Use `get_wallet` for the account's effective rates when estimating a paid task.
 
 ## Writing the goal
 
@@ -41,8 +47,8 @@ the page might surprise it.
 
 | Tool | When |
 |---|---|
-| `run_web_automation` | Default, for every task. Streams progress; you get the result in the same turn |
-| `run_web_automation_async` | **Only when the user explicitly asked to run in the background.** Returns `run_id`; poll `get_run` |
+| `run_web_automation` | Default. Streams progress, but may return a still-running run before completion |
+| `run_web_automation_async` | **Only when the user explicitly asked to run in the background.** Returns `run_id`; wait for that run |
 | `get_run` / `cancel_run` | Check or stop a single run by `run_id`. `cancel_run` is idempotent |
 | `batch_status` | Poll **several** runs at once by ID — up to 8. Returns status, result, and error per run. Poll every 30–60s until every run is terminal (`COMPLETED`, `FAILED`, `CANCELLED`) |
 | `batch_cancel` | Cancel **several** runs at once by ID — up to 8. Idempotent; already-terminal runs return their current status |
@@ -54,6 +60,14 @@ batches themselves; kick off runs with `run_web_automation_async` and collect th
 **A long task is not a reason to go async.** `run_web_automation` is the default even for slow work;
 only an explicit "run this in the background" from the user justifies the async call.
 
+### Keep the same run until it finishes
+
+If a call returns a pending/running status, keep its run ID. When `wait_for_run` is listed, call it
+with the ID field its schema requires, and repeat while the run is pending or running. Otherwise
+use `get_run` every 30–60 seconds. A pending result is not the final answer: continue until terminal
+unless the user asked you to leave it running in the background. A wait/read error is not permission
+to start another automation; retry the read with the same ID. Never cancel just because it is slow.
+
 ### When a run errors or times out, do not retry
 
 Automation steps cost money and can take real actions — submitting a form, sending a message,
@@ -63,8 +77,8 @@ run that can duplicate whatever the first one already did.
 
 Recover by looking, not by re-running:
 
-1. `list_runs` to find the run — you will not have a `run_id` if the call never returned one.
-2. `get_run` on that ID for its status and result.
+1. Keep the returned run ID. Use `list_runs` only if the failed call never returned one.
+2. Wait for that run as above; inspect its result before deciding whether it did the work.
 3. Only once it is terminal (`COMPLETED`, `FAILED`, `CANCELLED`) and genuinely did not do the work
    is a fresh call correct. Say what you are doing and why before you make it.
 

@@ -213,3 +213,6 @@ then restart pi, or run `npx -y @tiny-fish/cli@latest connect pi --api-key <key>
 https://agent.tinyfish.ai/api-keys. On a wallet-balance or rate-limit error, say so plainly.
 
 <!-- slot: host-tools -->
+
+<!-- slot: research-start-tool -->
+run_deep_research_async

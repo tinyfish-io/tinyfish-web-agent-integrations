@@ -71,7 +71,8 @@ Pass `url` when you know where you're going; it saves a navigation. Omit it when
 
 ## Cost, and closing sessions
 
-**$0.002 per browser-minute**, metered on wall-clock time the session is open — not on activity. An
+**A standard rate is $0.002 per browser-minute**; use `get_wallet` for the account's effective rate.
+Billing follows wall-clock time the session is open, not activity. An
 idle open session bills exactly like a busy one, so a leaked session quietly costs money. Close a
 session the moment you're done with it. Two paths, and they compose:
 

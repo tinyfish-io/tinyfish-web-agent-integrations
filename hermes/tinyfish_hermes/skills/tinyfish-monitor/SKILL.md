@@ -6,8 +6,9 @@ description: "Watch a web page or a web topic over time with TinyFish Monitors. 
 # TinyFish Monitors
 
 A monitor re-checks a public page (`fetch`) or a search topic (`search`) on a cron schedule. **Each
-completed check, including the baseline taken at creation, is billed $0.005 to the TinyFish wallet;
-failed checks are free.**
+completed check, including the baseline taken at creation, bills $0.005 to the TinyFish wallet plus
+its underlying Search or Fetch at the account's effective rate; failed checks are free.**
+Use `get_wallet` for effective rates before quoting a total.
 
 **In Hermes, every tool this skill names is the plugin's `tinyfish_<name>`**: `create_monitor` is
 `tinyfish_create_monitor`, `get_dataset` is `tinyfish_get_dataset`, and so on. `search` and
@@ -53,7 +54,8 @@ configured, use the `tinyfish_*` tools, not its copies.
 ```
 
 **Before creating one, tell the user the schedule and what it costs.** An hourly schedule is 24 checks
-a day, about $0.12/day. Creating a monitor returns its baseline result immediately.
+a day: $0.12/day in check fees, plus any underlying Search/Fetch charges. Creating a monitor returns
+its baseline result immediately.
 
 ## Managing monitors
 

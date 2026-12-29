@@ -1,5 +1,21 @@
 # Changelog
 
+## 3.0.3 (unreleased)
+
+### Changed
+- Discovery descriptions prioritize website workflows and Sets, including comparison tables, prospect lists, and enriching supplied lists.
+- Route requested interactions directly to automation and multi-entity research to planning, without mandatory search/fetch passes.
+- Sets allow up to 30 columns, subject to the tool schema and server-returned limits.
+- Search guidance distinguishes prose research from Sets and requested website interactions.
+
+## 3.0.2 (unreleased)
+
+### Fixed
+- Authenticated setup follows `setup_url` and the setup page's save, while retaining the older viewer flow. Vault repair requires the user's requested credential access.
+- Automation keeps one run ID and uses `wait_for_run` where available after a pending result or timeout.
+- Search passes honor server retry timing and coordinate rate-limit recovery instead of retrying in parallel.
+- Cost estimates use effective account rates; Monitor estimates include the underlying Search/Fetch call.
+
 ## 3.0.1 (2026-12-03)
 
 ### Changed

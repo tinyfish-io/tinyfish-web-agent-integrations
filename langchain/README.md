@@ -57,7 +57,7 @@ Supported inputs:
 | Parameter | Required | Description |
 |-----------|----------|-------------|
 | `query` | Yes | Search query |
-| `location` | No | Optional location/country scope, such as `"US"` |
+| `location` | No | Optional country code, such as `"US"` or `"DE"` |
 | `language` | No | Optional language code, such as `"en"` |
 | `fetch_page_content` | No | Only when the tool is built with `fetch_page_content=True`: `false` skips each result's page text |
 
