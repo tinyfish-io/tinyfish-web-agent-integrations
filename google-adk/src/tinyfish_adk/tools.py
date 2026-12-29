@@ -303,8 +303,8 @@ def tinyfish_search(
 
     Args:
         query: Search query.
-        location: Optional location to scope results, such as
-            "United States".
+        location: Optional country code to scope results, such as
+            "US" or "DE".
         language: Optional language code, such as "en".
 
     Returns:
