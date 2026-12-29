@@ -61,7 +61,7 @@ Have Apigee call the TinyFish host and add the key there. Do this once for Searc
 
 1. Create a standard API proxy whose target is the TinyFish API. Use base path `/tinyfish-search` and target `https://api.search.tinyfish.ai` for Search, and base path `/tinyfish-fetch` and target `https://api.fetch.tinyfish.ai` for Fetch.
 2. Require caller authentication on each backing proxy before the TinyFish key is added. For example, add a [VerifyAPIKey](https://docs.cloud.google.com/apigee/docs/api-platform/reference/policies/verify-api-key-policy) policy in the proxy request flow that checks a caller credential in the `x-client-api-key` header. Use a header other than `X-API-Key`, so the caller's credential is not confused with the TinyFish key. If these routes are left open, anyone who can reach them can spend against the shared TinyFish key.
-3. Load the TinyFish key from an encrypted key value map with a [KeyValueMapOperations](https://docs.cloud.google.com/apigee/docs/api-platform/reference/policies/key-value-map-operations-policy) policy, then add it with an [AssignMessage policy](https://docs.cloud.google.com/apigee/docs/api-platform/reference/policies/assign-message-policy). Nothing else sets `private.tinyfish_api_key`, and `IgnoreUnresolvedVariables` is `false`, so the lookup has to run first. Store the key in a KVM named `tinyfish` under the entry `tinyfish_api_key`. Attach both policies to the target request flow, lookup first:
+3. Load the TinyFish key from an encrypted key value map with a [KeyValueMapOperations](https://docs.cloud.google.com/apigee/docs/api-platform/reference/policies/key-value-map-operations-policy) policy, then remove the caller credential and add the TinyFish key with an [AssignMessage policy](https://docs.cloud.google.com/apigee/docs/api-platform/reference/policies/assign-message-policy). VerifyAPIKey checks `x-client-api-key` but leaves it on the request, so it can be passed on to the TinyFish backend. The AssignMessage policy deletes that header before it sets `X-API-Key`. AssignMessage runs its actions in the order they appear, so `<Remove>` comes before `<Set>`. Removing the caller key before the request reaches the backend is an Apigee best practice. Nothing else sets `private.tinyfish_api_key`, and `IgnoreUnresolvedVariables` is `false`, so the lookup has to run first. Store the key in a KVM named `tinyfish` under the entry `tinyfish_api_key`. Attach both policies to the target request flow, lookup first:
 
 ```xml
 <?xml version="1.0" encoding="UTF-8" standalone="yes"?>
@@ -80,6 +80,11 @@ Then set the header:
 ```xml
 <?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <AssignMessage name="AM-Add-TinyFish-Key">
+  <Remove>
+    <Headers>
+      <Header name="x-client-api-key"/>
+    </Headers>
+  </Remove>
   <Set>
     <Headers>
       <Header name="X-API-Key">{private.tinyfish_api_key}</Header>

@@ -1,5 +1,10 @@
 <?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <AssignMessage name="AM-Add-TinyFish-Key">
+  <Remove>
+    <Headers>
+      <Header name="x-client-api-key"/>
+    </Headers>
+  </Remove>
   <Set>
     <Headers>
       <Header name="X-API-Key">{private.tinyfish_api_key}</Header>
