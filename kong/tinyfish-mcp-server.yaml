@@ -1,13 +1,44 @@
 # Kong AI Gateway: proxy the hosted TinyFish MCP server (passthrough-listener).
+# Require caller auth before injecting the shared TinyFish key.
 # Apply with: kongctl apply -f tinyfish-mcp-server.yaml --pat "$KONNECT_TOKEN"
+ai_gateway_auth_strategies:
+  - ref: tinyfish-caller-auth
+    ai_gateway: !lookup {id: !env AI_GATEWAY_ID}
+    display_name: TinyFish caller auth
+    name: tinyfish-caller-auth
+    type: key-auth
+    config:
+      key_names:
+        - apikey
+      key_in_header: true
+      key_in_query: false
+      hide_credentials: true
+
 ai_gateway_mcp_servers:
   - ref: tinyfish-mcp
     ai_gateway: !lookup {id: !env AI_GATEWAY_ID}
     display_name: TinyFish MCP Server
     name: tinyfish-mcp
     type: passthrough-listener
+    access:
+      auth_strategies:
+        - tinyfish-caller-auth
     config:
       url: https://agent.tinyfish.ai/mcp
       route:
         paths:
           - /tinyfish
+    policies:
+      - tinyfish-api-key
+
+ai_gateway_policies:
+  - ref: tinyfish-api-key
+    ai_gateway: !lookup {id: !env AI_GATEWAY_ID}
+    display_name: Add TinyFish API key
+    name: tinyfish-api-key
+    type: request-transformer
+    enabled: true
+    config:
+      add:
+        headers:
+          - "X-API-Key:<your-tinyfish-api-key>"

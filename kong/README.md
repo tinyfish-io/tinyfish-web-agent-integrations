@@ -42,9 +42,45 @@ The same file is included as [`tinyfish-mcp-server.yaml`](tinyfish-mcp-server.ya
 
 TinyFish accepts its API key in the `X-API-Key` header. There are two ways to supply it:
 
-- **From the gateway.** Attach a [Request Transformer Policy](https://developer.konghq.com/ai-gateway/policies/request-transformer/) to the TinyFish MCP server that adds the header, so clients do not need the key:
+- **From the gateway.** First require callers to authenticate, then attach a [Request Transformer Policy](https://developer.konghq.com/ai-gateway/policies/request-transformer/) to the TinyFish MCP server that adds the header, so clients do not need the TinyFish key. Without caller authentication, anyone who can reach the route can spend against the shared TinyFish key.
+
+  Create a [key-auth AI Auth Strategy](https://developer.konghq.com/ai-gateway/entities/ai-auth-strategy/) that reads the caller's Kong credential from the `apikey` header, which is separate from the TinyFish key:
 
 ```yaml
+ai_gateway_auth_strategies:
+  - ref: tinyfish-caller-auth
+    ai_gateway: !lookup {id: !env AI_GATEWAY_ID}
+    display_name: TinyFish caller auth
+    name: tinyfish-caller-auth
+    type: key-auth
+    config:
+      key_names:
+        - apikey
+      key_in_header: true
+      key_in_query: false
+      hide_credentials: true
+```
+
+  Give each caller its own key as a Kong AI Consumer credential. Then reference the strategy from the MCP server's `access.auth_strategies`, and add the Request Transformer Policy that injects the TinyFish key:
+
+```yaml
+ai_gateway_mcp_servers:
+  - ref: tinyfish-mcp
+    ai_gateway: !lookup {id: !env AI_GATEWAY_ID}
+    display_name: TinyFish MCP Server
+    name: tinyfish-mcp
+    type: passthrough-listener
+    access:
+      auth_strategies:
+        - tinyfish-caller-auth
+    config:
+      url: https://agent.tinyfish.ai/mcp
+      route:
+        paths:
+          - /tinyfish
+    policies:
+      - tinyfish-api-key
+
 ai_gateway_policies:
   - ref: tinyfish-api-key
     ai_gateway: !lookup {id: !env AI_GATEWAY_ID}
@@ -58,36 +94,43 @@ ai_gateway_policies:
           - "X-API-Key:<your-tinyfish-api-key>"
 ```
 
-  Then add the policy to the `policies` list of the `tinyfish-mcp` server.
+  [`tinyfish-mcp-server.yaml`](tinyfish-mcp-server.yaml) includes the auth strategy, the auth strategy reference and the key injection policy.
 
 - **From the client.** Each MCP client sends its own `X-API-Key` header to the gateway route. Passthrough mode forwards the MCP request to TinyFish.
 
-To control who can call the gateway route, attach an [AI Auth Strategy](https://developer.konghq.com/ai-gateway/entities/ai-auth-strategy/) (`key-auth` or `openid-connect`) through `access.auth_strategies`, and use rate limits or ACLs to govern tool calls.
+If clients send their own TinyFish key instead, still attach an [AI Auth Strategy](https://developer.konghq.com/ai-gateway/entities/ai-auth-strategy/) (`key-auth` or `openid-connect`) through `access.auth_strategies` when the route should not be open. Use rate limits or ACLs to govern tool calls.
 
 ## Test
 
-AI Gateway implements the MCP Streamable HTTP transport. Open a session against the route, send `notifications/initialized`, then list tools (omit the `X-API-Key` header if you attached the gateway Request Transformer Policy above):
+AI Gateway implements the MCP Streamable HTTP transport. Open a session against the route, send `notifications/initialized`, then list tools. When the gateway injects the TinyFish key, send the caller's Kong credential in the `apikey` header and do not send `X-API-Key`. When clients supply their own TinyFish key, send it in `X-API-Key` instead. After `initialize`, send the negotiated protocol version in the `MCP-Protocol-Version` header on later requests, as the [MCP Streamable HTTP spec](https://modelcontextprotocol.io/specification/2025-06-18/basic/transports) requires.
 
 ```bash
-SESSION_ID=$(curl -si -X POST "$KONNECT_PROXY_URL/tinyfish" \
-  -H "Content-Type: application/json" \
-  -H "Accept: application/json, text/event-stream" \
-  -H "X-API-Key: $TINYFISH_API_KEY" \
-  --data '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"tinyfish-check","version":"0"}}}' \
-  | grep -i '^mcp-session-id:' | tr -d '\r' | cut -d' ' -f2)
+INIT_HEADERS=$(mktemp)
+INIT_BODY=$(mktemp)
 
-curl -s -X POST "$KONNECT_PROXY_URL/tinyfish" \
+curl -sS -D "$INIT_HEADERS" -o "$INIT_BODY" -X POST "$KONNECT_PROXY_URL/tinyfish" \
   -H "Content-Type: application/json" \
   -H "Accept: application/json, text/event-stream" \
-  -H "X-API-Key: $TINYFISH_API_KEY" \
+  -H "apikey: $KONG_CONSUMER_KEY" \
+  --data '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"tinyfish-check","version":"0"}}}'
+
+SESSION_ID=$(grep -i '^mcp-session-id:' "$INIT_HEADERS" | tr -d '\r' | cut -d' ' -f2)
+PROTOCOL_VERSION=$(python3 -c 'import json,re,sys; raw=open(sys.argv[1]).read(); m=re.search(r"\{.*\}", raw, re.S); print(json.loads(m.group(0))["result"]["protocolVersion"])' "$INIT_BODY")
+
+curl -sS -X POST "$KONNECT_PROXY_URL/tinyfish" \
+  -H "Content-Type: application/json" \
+  -H "Accept: application/json, text/event-stream" \
+  -H "apikey: $KONG_CONSUMER_KEY" \
   -H "Mcp-Session-Id: $SESSION_ID" \
+  -H "MCP-Protocol-Version: $PROTOCOL_VERSION" \
   --data '{"jsonrpc":"2.0","method":"notifications/initialized"}'
 
-curl -s -X POST "$KONNECT_PROXY_URL/tinyfish" \
+curl -sS -X POST "$KONNECT_PROXY_URL/tinyfish" \
   -H "Content-Type: application/json" \
   -H "Accept: application/json, text/event-stream" \
-  -H "X-API-Key: $TINYFISH_API_KEY" \
+  -H "apikey: $KONG_CONSUMER_KEY" \
   -H "Mcp-Session-Id: $SESSION_ID" \
+  -H "MCP-Protocol-Version: $PROTOCOL_VERSION" \
   --data '{"jsonrpc":"2.0","id":2,"method":"tools/list"}'
 ```
 
