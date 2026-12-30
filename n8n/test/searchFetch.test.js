@@ -2,6 +2,8 @@
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 
+const { Workflow } = require('n8n-workflow');
+
 const { Tinyfish } = require('../dist/nodes/Tinyfish/Tinyfish.node.js');
 
 /** A minimal IExecuteFunctions: one input item, fixed parameters, recorded requests. */
@@ -248,9 +250,10 @@ test('agent runs still go to the Agent API', async () => {
 test('the operation default stays runSse so saved workflows keep their behaviour', () => {
 	const operation = new Tinyfish().description.properties.find((p) => p.name === 'operation');
 	assert.equal(operation.default, 'runSse');
+	// n8n's linter wants operation options alphabetized by name
 	assert.deepEqual(
-		operation.options.map((o) => o.value).slice(0, 2),
-		['search', 'fetch'],
+		operation.options.map((o) => o.value),
+		['fetch', 'getRun', 'listRuns', 'runAsync', 'runSse', 'runSync', 'search'],
 	);
 });
 
@@ -294,4 +297,113 @@ test('the Fetch Page Content option is an off-by-default boolean under Search op
 		options.map((o) => o.displayName),
 		[...options.map((o) => o.displayName)].sort(),
 	);
+});
+
+// Loads a saved node through n8n's real Workflow class, which fills in parameter defaults
+// before the node runs, and reads parameters from that node like n8n does.
+function workflowContext(params, respond, typeVersion) {
+	const tinyfish = new Tinyfish();
+	const node = {
+		id: '1',
+		name: 'TinyFish',
+		type: 'n8n-nodes-tinyfish.tinyfish',
+		typeVersion,
+		position: [0, 0],
+		parameters: { ...params },
+	};
+	const nodeTypes = {
+		getByNameAndVersion: () => tinyfish,
+		getKnownTypes: () => ({ [node.type]: tinyfish }),
+	};
+	const workflow = new Workflow({
+		id: 'test',
+		name: 'test',
+		nodes: [node],
+		connections: {},
+		nodeTypes,
+	});
+	const loaded = workflow.getNode('TinyFish');
+	const ctx = context(loaded.parameters, respond);
+	ctx.getNode = () => loaded;
+	return ctx;
+}
+
+test('List Runs keeps 20 for saved version 1 nodes that left Limit at its default, and uses 50 for version 2', async () => {
+	const respond = () => ({ data: [], pagination: { has_more: false } });
+	const cases = [
+		{
+			typeVersion: 1,
+			params: { operation: 'listRuns', returnAll: false },
+			expected: 20,
+			defaultLimit: 20,
+		},
+		{ typeVersion: 1, params: { operation: 'listRuns' }, expected: 20 },
+		{
+			typeVersion: 1,
+			params: { operation: 'listRuns', returnAll: false, limit: 35 },
+			expected: 35,
+			defaultLimit: 20,
+		},
+		{
+			typeVersion: 1,
+			params: { operation: 'listRuns', returnAll: false, limit: 50 },
+			expected: 50,
+			defaultLimit: 20,
+		},
+		{
+			typeVersion: 2,
+			params: { operation: 'listRuns', returnAll: false },
+			expected: 50,
+			defaultLimit: 50,
+		},
+		{ typeVersion: 2, params: { operation: 'listRuns' }, expected: 50 },
+		{
+			typeVersion: 2,
+			params: { operation: 'listRuns', returnAll: false, limit: 50 },
+			expected: 50,
+			defaultLimit: 50,
+		},
+		{
+			typeVersion: 2,
+			params: { operation: 'listRuns', returnAll: false, limit: 7 },
+			expected: 7,
+			defaultLimit: 50,
+		},
+	];
+	for (const c of cases) {
+		const label = 'version ' + c.typeVersion + ' params ' + JSON.stringify(c.params);
+		const ctx = workflowContext(c.params, respond, c.typeVersion);
+		assert.equal(ctx.getNode().parameters.limit, c.expected, label);
+		await run(ctx);
+		assert.equal(ctx.requests.length, 1, label);
+		const url = new URL(ctx.requests[0].url, 'https://agent.tinyfish.ai');
+		const qsLimit = ctx.requests[0].qs?.limit ?? url.searchParams.get('limit');
+		assert.equal(Number(qsLimit), c.expected, label);
+	}
+});
+
+test('List Runs uses the version default when Return All is an expression', () => {
+	for (const [typeVersion, expected] of [
+		[1, 20],
+		[2, 50],
+	]) {
+		const params = { operation: 'listRuns', returnAll: '={{ false }}' };
+		const ctx = workflowContext(params, () => ({}), typeVersion);
+		assert.equal(ctx.getNode().parameters.limit, expected, 'version ' + typeVersion);
+		const saved = workflowContext({ ...params, limit: 35 }, () => ({}), typeVersion);
+		assert.equal(saved.getNode().parameters.limit, 35, 'version ' + typeVersion);
+	}
+});
+
+test('List Runs with Return All still pages through runs on both node versions', async () => {
+	for (const typeVersion of [1, 2]) {
+		const ctx = workflowContext(
+			{ operation: 'listRuns', returnAll: true },
+			() => ({ data: [], pagination: { has_more: false } }),
+			typeVersion,
+		);
+		await run(ctx);
+		assert.equal(ctx.requests.length, 1);
+		assert.equal(Number(ctx.requests[0].qs.limit), 100);
+	}
 });

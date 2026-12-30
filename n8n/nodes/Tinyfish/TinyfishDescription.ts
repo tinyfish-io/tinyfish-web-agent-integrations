@@ -4,23 +4,37 @@ export const operationField: INodeProperties = {
 	displayName: 'Operation',
 	name: 'operation',
 	type: 'options',
+	noDataExpression: true,
 	// Stays runSse: n8n does not save a parameter left at its default, so a new
 	// default would change existing workflows.
 	default: 'runSse',
 	options: [
-		{
-			name: 'Search',
-			value: 'search',
-			action: 'Search the web',
-			description:
-				'Search the web and get ranked results with title, URL and snippet. One output item per result. Free tier available.',
-		},
 		{
 			name: 'Fetch',
 			value: 'fetch',
 			action: 'Fetch page content',
 			description:
 				'Read up to 10 URLs at once, rendered in a real browser so JavaScript pages work, and get clean markdown, HTML or JSON. One output item per page.',
+		},
+		{
+			name: 'Get Run',
+			value: 'getRun',
+			action: 'Get run details',
+			description: 'Retrieve the status and result of a previously started async run by its ID',
+		},
+		{
+			name: 'List Runs',
+			value: 'listRuns',
+			action: 'List automation runs',
+			description:
+				'List past automation runs with optional status filter. Useful for monitoring or retrieving results.',
+		},
+		{
+			name: 'Run (Async)',
+			value: 'runAsync',
+			action: 'Run automation asynchronously',
+			description:
+				'Returns a run ID immediately without waiting. Use with Get Run to poll for results. Best for batch processing multiple URLs in parallel.',
 		},
 		{
 			name: 'Run (SSE Streaming)',
@@ -33,25 +47,15 @@ export const operationField: INodeProperties = {
 			name: 'Run (Sync)',
 			value: 'runSync',
 			action: 'Run automation synchronously',
-			description: 'Execute and wait for the complete result in a single response. Use for quick extractions under 60 seconds.',
+			description:
+				'Execute and wait for the complete result in a single response. Use for quick extractions under 60 seconds.',
 		},
 		{
-			name: 'Run (Async)',
-			value: 'runAsync',
-			action: 'Run automation asynchronously',
-			description: 'Returns a run ID immediately without waiting. Use with Get Run to poll for results. Best for batch processing multiple URLs in parallel.',
-		},
-		{
-			name: 'Get Run',
-			value: 'getRun',
-			action: 'Get run details',
-			description: 'Retrieve the status and result of a previously started async run by its ID',
-		},
-		{
-			name: 'List Runs',
-			value: 'listRuns',
-			action: 'List automation runs',
-			description: 'List past automation runs with optional status filter. Useful for monitoring or retrieving results.',
+			name: 'Search',
+			value: 'search',
+			action: 'Search the web',
+			description:
+				'Search the web and get ranked results with title, URL and snippet. One output item per result. Free tier available.',
 		},
 	],
 };
@@ -89,7 +93,8 @@ export const searchFields: INodeProperties[] = [
 				type: 'string',
 				default: '',
 				placeholder: 'reddit.com, pinterest.com',
-				description: 'Comma-separated domains to leave out of the results. Subdomains are left out too.',
+				description:
+					'Comma-separated domains to leave out of the results. Subdomains are left out too.',
 			},
 			{
 				displayName: 'Fetch Page Content',
@@ -202,7 +207,8 @@ export const runFields: INodeProperties[] = [
 		required: true,
 		validateType: 'url',
 		placeholder: 'https://example.com',
-		description: 'The website URL to navigate to. Must include https://. The AI browser will load this page and execute the goal.',
+		description:
+			'The website URL to navigate to. Must include https://. The AI browser will load this page and execute the goal.',
 		displayOptions: {
 			show: {
 				operation: ['runSse', 'runSync', 'runAsync'],
@@ -216,7 +222,8 @@ export const runFields: INodeProperties[] = [
 		typeOptions: { rows: 4 },
 		default: '',
 		required: true,
-		placeholder: 'Extract all product names and prices. Return as JSON array with keys: name, price.',
+		placeholder:
+			'Extract all product names and prices. Return as JSON array with keys: name, price.',
 		description:
 			'Natural language instruction for what to accomplish on the website. For best results: specify the exact JSON schema you want returned, include termination conditions (e.g., stop after 20 items), and handle edge cases explicitly (e.g., if price shows Contact Us, set to null). Use numbered steps for multi-step workflows.',
 		displayOptions: {
@@ -242,13 +249,13 @@ export const runFields: INodeProperties[] = [
 				name: 'browserProfile',
 				type: 'options',
 				default: 'lite',
-				description: 'Browser profile to use for execution. Start with Lite for speed; switch to Stealth if you get blocked.',
+				description:
+					'Browser profile to use for execution. Start with Lite for speed; switch to Stealth if you get blocked.',
 				options: [
 					{
 						name: 'Lite (Standard)',
 						value: 'lite',
-						description:
-							'Fast standard browser for sites without bot protection',
+						description: 'Fast standard browser for sites without bot protection',
 					},
 					{
 						name: 'Stealth (Anti-Detection)',
@@ -263,14 +270,16 @@ export const runFields: INodeProperties[] = [
 				name: 'proxyEnabled',
 				type: 'boolean',
 				default: false,
-				description: 'Whether to route the browser through a geographic proxy. Recommended when using Stealth mode for geo-restricted or bot-protected sites.',
+				description:
+					'Whether to route the browser through a geographic proxy. Recommended when using Stealth mode for geo-restricted or bot-protected sites.',
 			},
 			{
 				displayName: 'Proxy Country',
 				name: 'proxyCountryCode',
 				type: 'options',
 				default: 'US',
-				description: 'Geographic location for the proxy. Choose the country closest to the target site\'s expected region.',
+				description:
+					"Geographic location for the proxy. Choose the country closest to the target site's expected region.",
 				displayOptions: {
 					show: {
 						proxyEnabled: [true],
@@ -307,6 +316,18 @@ export const getRunFields: INodeProperties[] = [
 	},
 ];
 
+const limitField: INodeProperties = {
+	displayName: 'Limit',
+	name: 'limit',
+	type: 'number',
+	default: 50,
+	description: 'Max number of results to return',
+	typeOptions: {
+		minValue: 1,
+		maxValue: 100,
+	},
+};
+
 export const listRunsFields: INodeProperties[] = [
 	{
 		displayName: 'Return All',
@@ -320,21 +341,18 @@ export const listRunsFields: INodeProperties[] = [
 			},
 		},
 	},
+	// One Limit field per version. n8n fills in defaults before the node runs, so saved version 1
+	// nodes with no saved Limit keep 20, and new version 2 nodes get 50.
+	// Check @version first: n8n stops checking display conditions when it reaches an expression.
 	{
-		displayName: 'Limit',
-		name: 'limit',
-		type: 'number',
+		...limitField,
 		default: 20,
-		description: 'Max number of results to return',
-		typeOptions: {
-			minValue: 1,
-			maxValue: 100,
-		},
+		displayOptions: { show: { '@version': [1], operation: ['listRuns'], returnAll: [false] } },
+	},
+	{
+		...limitField,
 		displayOptions: {
-			show: {
-				operation: ['listRuns'],
-				returnAll: [false],
-			},
+			show: { '@version': [{ _cnd: { gte: 2 } }], operation: ['listRuns'], returnAll: [false] },
 		},
 	},
 	{

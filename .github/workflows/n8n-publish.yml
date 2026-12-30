@@ -1,0 +1,123 @@
+name: n8n CD - Publish to npm
+
+# Publishes n8n-nodes-tinyfish to npm from GitHub Actions with an npm provenance
+# statement. Since May 1, 2026, n8n only accepts community nodes for verification
+# when they are published this way (https://docs.n8n.io/integrations/creating-nodes/deploy/submit-community-nodes/).
+#
+# Same pattern as the repo's other npm publish workflows (see .github/MAINTAINERS.md):
+# publishes when n8n/package.json names a version npm does not have yet; a no-op otherwise.
+# Auth is npm Trusted Publishing (OIDC), so no NPM_TOKEN secret is needed.
+#
+# One-time setup on npmjs.com (a maintainer of n8n-nodes-tinyfish):
+#   Package settings -> Trusted Publisher -> GitHub Actions
+#     Organization or user: tinyfish-io
+#     Repository:           tinyfish-web-agent-integrations
+#     Workflow filename:    n8n-publish.yml
+#     Environment:          (leave blank)
+#     Allowed actions:      npm publish
+#
+# Requires @n8n/node-cli >= 0.23.0 (this package uses 1.7.x) and npm >= 11.5.1
+# for trusted publishing (Node 24 ships it).
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/n8n-publish.yml"
+      - "n8n/**"
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  verify-package:
+    name: Verify package
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    outputs:
+      version: ${{ steps.check.outputs.version }}
+      should-publish: ${{ steps.check.outputs.should-publish }}
+    defaults:
+      run:
+        working-directory: n8n
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: "24"
+
+      - run: npm ci
+
+      # n8n-node lint (ESLint community node rules + Prettier check)
+      - run: npm run lint
+
+      # Builds, then runs test/*.test.js against the built node.
+      - run: npm test
+
+      - name: Check npm version availability
+        id: check
+        run: |
+          set -euo pipefail
+          PACKAGE=$(jq -re '.name' package.json)
+          VERSION=$(jq -re '.version' package.json)
+          echo "version=${VERSION}" >> "$GITHUB_OUTPUT"
+          STATUS=$(curl -sS -o /dev/null -w '%{http_code}' \
+            "https://registry.npmjs.org/${PACKAGE}/${VERSION}")
+          case "$STATUS" in
+            404)
+              echo "should-publish=true" >> "$GITHUB_OUTPUT"
+              echo "${PACKAGE} ${VERSION} is available; will publish."
+              ;;
+            200)
+              echo "should-publish=false" >> "$GITHUB_OUTPUT"
+              echo "${PACKAGE} ${VERSION} already published; nothing to do."
+              ;;
+            *)
+              echo "::error::npm returned HTTP ${STATUS} while checking ${PACKAGE} ${VERSION}"
+              exit 1
+              ;;
+          esac
+
+  publish:
+    name: Publish to npm (@latest, with provenance)
+    needs: verify-package
+    # npm trusts repo + workflow file, not a branch, so a dispatch off main would publish unmerged code.
+    if: needs.verify-package.outputs.should-publish == 'true' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: n8n
+
+    permissions:
+      id-token: write # npm Trusted Publishing (OIDC) and provenance attestation
+      contents: read
+
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+
+      # npm >= 11.5.1 is required for trusted publishing; Node 24 ships it.
+      - uses: actions/setup-node@v5
+        with:
+          node-version: "24"
+          registry-url: "https://registry.npmjs.org"
+
+      - run: npm ci
+
+      - run: npm run lint
+
+      - name: Release
+        # In GitHub Actions, `npm run release` (n8n-node release) lints, builds and runs
+        # `npm publish` with provenance, and sets RELEASE_MODE so the prepublishOnly guard passes.
+        # A plain `npm publish` fails that guard.
+        run: |
+          echo "Publishing n8n-nodes-tinyfish@${{ needs.verify-package.outputs.version }} as @latest with provenance..."
+          npm run release
+          echo "Published n8n-nodes-tinyfish@${{ needs.verify-package.outputs.version }}"
