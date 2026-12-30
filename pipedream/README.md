@@ -8,7 +8,7 @@ TinyFish gives workflows and AI agents live access to the web through three APIs
 
 # Getting Started
 
-1. Sign in to TinyFish and open the [API Keys page](https://agent.tinyfish.ai/api-keys).
+1. Sign in to TinyFish and open the [API Keys page](https://agent.tinyfish.ai/api-keys?utm_source=pipedream&utm_medium=integration).
 2. Create an API key and copy it. Keys are shown only once.
 3. Connect your TinyFish account in Pipedream and paste the key. The same key works for Search, Fetch Pages and the Web Agent.
 
@@ -20,7 +20,7 @@ TinyFish gives workflows and AI agents live access to the web through three APIs
 
 # Troubleshooting
 
-- **401**: The API key is missing or invalid. Create a new key at [agent.tinyfish.ai/api-keys](https://agent.tinyfish.ai/api-keys).
+- **401**: The API key is missing or invalid. Create a new key at [agent.tinyfish.ai/api-keys](https://agent.tinyfish.ai/api-keys?utm_source=pipedream&utm_medium=integration).
 - **402 or 403**: The account has no remaining credits or the feature is not enabled for the account. Check the account at [agent.tinyfish.ai](https://agent.tinyfish.ai).
 - **429**: A rate limit was reached. Wait and try again, or lower how often the workflow runs.
 - **Some pages are missing from Fetch Pages**: Pages that could not be read are listed in `errors` with a reason, while the others are in `results`.
