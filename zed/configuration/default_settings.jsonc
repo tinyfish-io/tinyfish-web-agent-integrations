@@ -1,0 +1,4 @@
+{
+  /// Your TinyFish API key from https://agent.tinyfish.ai/api-keys
+  "tinyfish_api_key": "YOUR_TINYFISH_API_KEY"
+}
