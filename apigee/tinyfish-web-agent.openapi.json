@@ -1,0 +1,246 @@
+{
+  "openapi": "3.0.0",
+  "info": {
+    "title": "TinyFish Web Agent API",
+    "version": "1.0.0",
+    "description": "Apigee MCP Discovery Proxy OpenAPI 3.0.0 specification for TinyFish Web Agent (async runs). Replace servers[0].url with your Apigee environment group hostname and base path (e.g. https://api.example.com/tinyfish-agent) before deploying."
+  },
+  "servers": [
+    {
+      "url": "https://api.example.com/tinyfish-agent"
+    }
+  ],
+  "paths": {
+    "/v1/automation/run-async": {
+      "post": {
+        "operationId": "runWebAgent",
+        "summary": "Start an asynchronous TinyFish Web Agent browser automation run and return its run_id.",
+        "description": "Opens a URL in a hosted browser and completes a multi-step goal written in plain language (clicking, filling forms, paginating, extracting structured data). Returns a run_id immediately; poll getWebAgentRun with that run_id for the result.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "url",
+                  "goal"
+                ],
+                "properties": {
+                  "url": {
+                    "type": "string",
+                    "description": "Starting http:// or https:// URL for the browser agent."
+                  },
+                  "goal": {
+                    "type": "string",
+                    "description": "Plain-language instructions describing what to do on the site and what data to return."
+                  },
+                  "browser_profile": {
+                    "type": "string",
+                    "enum": [
+                      "lite",
+                      "stealth"
+                    ],
+                    "default": "lite",
+                    "description": "Browser runtime profile: lite (standard) or stealth (anti-detection)."
+                  },
+                  "proxy_config": {
+                    "type": "object",
+                    "description": "Optional residential proxy configuration.",
+                    "properties": {
+                      "enabled": {
+                        "type": "boolean",
+                        "description": "Whether to route the run through a TinyFish proxy."
+                      },
+                      "country_code": {
+                        "type": "string",
+                        "description": "ISO 3166-1 alpha-2 country code such as US or DE."
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Run queued successfully",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "run_id": {
+                      "type": "string",
+                      "description": "Unique identifier for the Web Agent run."
+                    },
+                    "status": {
+                      "type": "string",
+                      "nullable": true,
+                      "description": "Initial run status."
+                    },
+                    "error": {
+                      "type": "string",
+                      "nullable": true
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/runs/{run_id}": {
+      "get": {
+        "operationId": "getWebAgentRun",
+        "summary": "Get the status, step count and structured result of a TinyFish Web Agent run.",
+        "parameters": [
+          {
+            "name": "run_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "The run_id returned by runWebAgent."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Web Agent run details",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "run_id": {
+                      "type": "string"
+                    },
+                    "status": {
+                      "type": "string",
+                      "description": "Run status such as PENDING, RUNNING, COMPLETED, FAILED, or CANCELLED."
+                    },
+                    "goal": {
+                      "type": "string",
+                      "nullable": true
+                    },
+                    "created_at": {
+                      "type": "string",
+                      "nullable": true
+                    },
+                    "started_at": {
+                      "type": "string",
+                      "nullable": true
+                    },
+                    "finished_at": {
+                      "type": "string",
+                      "nullable": true
+                    },
+                    "num_of_steps": {
+                      "type": "integer",
+                      "nullable": true
+                    },
+                    "result": {
+                      "type": "object",
+                      "nullable": true,
+                      "additionalProperties": true
+                    },
+                    "error": {
+                      "type": "string",
+                      "nullable": true
+                    },
+                    "streaming_url": {
+                      "type": "string",
+                      "nullable": true
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/runs": {
+      "get": {
+        "operationId": "listWebAgentRuns",
+        "summary": "List recent TinyFish Web Agent runs for the authenticated account.",
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100
+            },
+            "description": "Maximum number of runs to return."
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "PENDING",
+                "RUNNING",
+                "COMPLETED",
+                "FAILED",
+                "CANCELLED"
+              ]
+            },
+            "description": "Optional status filter."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Paginated list of Web Agent runs",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "run_id": {
+                            "type": "string"
+                          },
+                          "status": {
+                            "type": "string"
+                          },
+                          "goal": {
+                            "type": "string",
+                            "nullable": true
+                          },
+                          "created_at": {
+                            "type": "string",
+                            "nullable": true
+                          },
+                          "finished_at": {
+                            "type": "string",
+                            "nullable": true
+                          },
+                          "num_of_steps": {
+                            "type": "integer",
+                            "nullable": true
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

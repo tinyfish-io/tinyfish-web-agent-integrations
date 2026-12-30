@@ -25,17 +25,18 @@ TinyFish hosts a remote MCP server over Streamable HTTP at `https://agent.tinyfi
 
 3. Save the target. AgentCore Gateway discovers the TinyFish MCP tools (`search`, `fetch_content`, `run_web_automation`, and browser automation tools). Through the gateway, each tool name is prefixed with the target name, so clients see names such as `tinyfish-mcp___search` and `tinyfish-mcp___run_web_automation`. The gateway exposes them through your gateway's unified MCP endpoint with IAM or OAuth inbound auth.
 
-## Option 2: Register TinyFish Search & Fetch as OpenAPI targets
+## Option 2: Register TinyFish Search, Fetch & Web Agent as OpenAPI targets
 
-If you want granular REST targets for **TinyFish Search** and **TinyFish Fetch** (for example, to expose only read-only search/fetch tools with AgentCore Gateway semantic tool search), use the validated OpenAPI 3.0.3 specs included in this directory:
+If you want granular REST targets for **TinyFish Search**, **TinyFish Fetch**, and **TinyFish Web Agent** (for example, to control which tools are exposed with AgentCore Gateway semantic tool search), use the validated OpenAPI 3.0.3 specs included in this directory:
 
 - [`tinyfish-search.openapi.json`](tinyfish-search.openapi.json) - `GET https://api.search.tinyfish.ai/` (`operationId: search`)
 - [`tinyfish-fetch.openapi.json`](tinyfish-fetch.openapi.json) - `POST https://api.fetch.tinyfish.ai/` (`operationId: fetchUrls`)
+- [`tinyfish-web-agent.openapi.json`](tinyfish-web-agent.openapi.json) - `POST https://agent.tinyfish.ai/v1/automation/run-async` (`operationId: runWebAgent`), `GET /v1/runs/{run_id}` (`operationId: getWebAgentRun`), and `GET /v1/runs` (`operationId: listWebAgentRuns`). Uses the async JSON run API so AgentCore Gateway never hits SSE streaming or synchronous gateway timeout limits.
 
 Both specifications follow [AgentCore Gateway OpenAPI schema requirements](https://docs.aws.amazon.com/bedrock-agentcore/latest/devguide/gateway-schema-openapi.html): OpenAPI 3.0.3, explicit `operationId`, static server URLs, `application/json`, flat object schemas (no `oneOf`/`anyOf`/`allOf`), and authentication configured outside the spec.
 
 1. Create an **API Key Credential Provider** in AgentCore Identity configured to send your TinyFish key in the `X-API-Key` header.
-2. In your **AgentCore Gateway**, add an **OpenAPI target** for `tinyfish-search.openapi.json` and/or `tinyfish-fetch.openapi.json` (upload inline or via S3).
+2. In your **AgentCore Gateway**, add an **OpenAPI target** for `tinyfish-search.openapi.json`, `tinyfish-fetch.openapi.json`, and/or `tinyfish-web-agent.openapi.json` (upload inline or via S3).
 3. Attach the TinyFish `X-API-Key` credential provider to each target and save.
 
 ## Use TinyFish with AWS Strands Agents
