@@ -1,4 +1,4 @@
 {
-  /// Your TinyFish API key from https://agent.tinyfish.ai/api-keys
+  /// Your TinyFish API key from https://agent.tinyfish.ai/api-keys?utm_source=zed&utm_medium=integration
   "tinyfish_api_key": "YOUR_TINYFISH_API_KEY"
 }

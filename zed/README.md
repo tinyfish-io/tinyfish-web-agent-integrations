@@ -23,7 +23,7 @@ Open `settings.json` (`zed: open settings file`) and add:
 }
 ```
 
-Replace `YOUR_TINYFISH_API_KEY` with a key from [agent.tinyfish.ai/api-keys](https://agent.tinyfish.ai/api-keys). You can also leave out `headers` and sign in with TinyFish through the browser when Zed asks.
+Replace `YOUR_TINYFISH_API_KEY` with a key from [agent.tinyfish.ai/api-keys](https://agent.tinyfish.ai/api-keys?utm_source=zed&utm_medium=integration). You can also leave out `headers` and sign in with TinyFish through the browser when Zed asks.
 
 ## Extension configuration
 

@@ -16,7 +16,7 @@ struct TinyFishModelContextExtension;
 
 #[derive(Debug, Deserialize, JsonSchema)]
 struct TinyFishContextServerSettings {
-    /// Your TinyFish API key. Create one at https://agent.tinyfish.ai/api-keys
+    /// Your TinyFish API key. Create one at https://agent.tinyfish.ai/api-keys?utm_source=zed&utm_medium=integration
     tinyfish_api_key: String,
 }
 
@@ -48,7 +48,7 @@ impl zed::Extension for TinyFishModelContextExtension {
         let api_key = settings
             .map(|s| s.tinyfish_api_key.trim().to_string())
             .filter(|key| !key.is_empty() && key != "YOUR_TINYFISH_API_KEY")
-            .ok_or("missing `tinyfish_api_key` setting. Create a key at https://agent.tinyfish.ai/api-keys")?;
+            .ok_or("missing `tinyfish_api_key` setting. Create a key at https://agent.tinyfish.ai/api-keys?utm_source=zed&utm_medium=integration")?;
 
         let version = zed::npm_package_installed_version(MCP_REMOTE_PACKAGE)?;
         if version.as_deref() != Some(MCP_REMOTE_VERSION) {
