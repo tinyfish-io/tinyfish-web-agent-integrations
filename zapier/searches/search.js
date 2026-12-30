@@ -29,7 +29,7 @@ module.exports = {
   operation: {
     perform,
     inputFields: [
-      { key: 'query', label: 'Query', type: 'string', required: true, helpText: 'The search query, e.g. `best open-source vector databases`.' },
+      { key: 'query', label: 'Query', type: 'string', required: true, helpText: 'The search query, e.g. `best open-source vector databases`. A Zap uses only the first result by default, so to use every result, set the next step to group all results as line items.' },
       { key: 'purpose', label: 'Purpose', type: 'string', helpText: 'Optional short statement of why you are searching, which can improve result quality.' },
       {
         key: 'domain_type',

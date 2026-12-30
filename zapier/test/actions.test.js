@@ -29,4 +29,24 @@ describe('actions', () => {
     const run = await appTester(App.searches.get_run.operation.perform, { authData, inputData: { run_id: started.run_id } });
     expect(run[0].run_id).toBe(started.run_id);
   });
+
+  it('returns fetched pages in the order of the input URLs', async () => {
+    const urls = ['https://nonexistent-domain-xyz123.invalid', 'https://example.com', 'https://www.wikipedia.org'];
+    const results = await appTester(App.searches.fetch_pages.operation.perform, { authData, inputData: { urls } });
+    expect(results.map((r) => r.url)).toEqual(urls);
+    expect(results[0].success).toBe(false);
+  });
+
+  it('caps each page timeout under Zapier 30 second limit', async () => {
+    let sent;
+    const z = { request: async (req) => { sent = req; return { data: { results: [{ url: 'https://example.com' }], errors: [] } }; }, errors: { Error } };
+    await App.searches.fetch_pages.operation.perform(z, { inputData: { urls: 'https://example.com' } });
+    expect(sent.body.per_url_timeout_ms).toBeLessThanOrEqual(25000);
+    expect(sent.timeout).toBeLessThan(30000);
+  });
+
+  it('returns an empty array when a run is not found', async () => {
+    const results = await appTester(App.searches.get_run.operation.perform, { authData, inputData: { run_id: 'not-a-run' } });
+    expect(results).toEqual([]);
+  });
 });

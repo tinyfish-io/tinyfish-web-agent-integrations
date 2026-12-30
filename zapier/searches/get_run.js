@@ -2,9 +2,25 @@
 
 const perform = async (z, bundle) => {
   const runId = String(bundle.inputData.run_id || '').trim();
-  const response = await z.request({
-    url: `https://agent.tinyfish.ai/v1/runs/${encodeURIComponent(runId)}`,
-  });
+  let response;
+  try {
+    response = await z.request({
+      url: `https://agent.tinyfish.ai/v1/runs/${encodeURIComponent(runId)}`,
+    });
+  } catch (err) {
+    // Zapier requires a search with no match to return an empty array, even when the API returns 404.
+    // The response middleware rethrows API errors as an AppError whose message is a JSON string with the status.
+    let status = err && err.status;
+    if (!status && err && typeof err.message === 'string') {
+      try {
+        status = JSON.parse(err.message).status;
+      } catch (e) {
+        status = undefined;
+      }
+    }
+    if (status === 404) return [];
+    throw err;
+  }
   return [{ id: response.data.run_id, ...response.data }];
 };
 
