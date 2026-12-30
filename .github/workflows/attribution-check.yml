@@ -1,8 +1,7 @@
 name: Attribution Check
 
-on:
+on: # runs for PRs into any branch, so stacked PRs are checked too
   pull_request:
-    branches: [main]
   push:
     branches: [main]
 
