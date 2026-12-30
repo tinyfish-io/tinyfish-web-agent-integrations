@@ -316,6 +316,18 @@ export const getRunFields: INodeProperties[] = [
 	},
 ];
 
+const limitField: INodeProperties = {
+	displayName: 'Limit',
+	name: 'limit',
+	type: 'number',
+	default: 50,
+	description: 'Max number of results to return',
+	typeOptions: {
+		minValue: 1,
+		maxValue: 100,
+	},
+};
+
 export const listRunsFields: INodeProperties[] = [
 	{
 		displayName: 'Return All',
@@ -329,21 +341,17 @@ export const listRunsFields: INodeProperties[] = [
 			},
 		},
 	},
+	// One Limit field per version. n8n fills in defaults before the node runs, so saved version 1
+	// nodes with no saved Limit keep 20, and new version 2 nodes get 50.
 	{
-		displayName: 'Limit',
-		name: 'limit',
-		type: 'number',
-		default: 50,
-		description: 'Max number of results to return',
-		typeOptions: {
-			minValue: 1,
-			maxValue: 100,
-		},
+		...limitField,
+		default: 20,
+		displayOptions: { show: { operation: ['listRuns'], returnAll: [false], '@version': [1] } },
+	},
+	{
+		...limitField,
 		displayOptions: {
-			show: {
-				operation: ['listRuns'],
-				returnAll: [false],
-			},
+			show: { operation: ['listRuns'], returnAll: [false], '@version': [{ _cnd: { gte: 2 } }] },
 		},
 	},
 	{

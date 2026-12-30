@@ -128,15 +128,7 @@ export class Tinyfish implements INodeType {
 						}
 						continue;
 					} else {
-						// n8n does not save a parameter left at its default. Node version 1 defaulted Limit to 20,
-						// so a version 1 node with no saved Limit keeps 20. Version 2 defaults to 50.
-						const savedLimit = this.getNode().parameters.limit;
-						const nodeVersion = this.getNode().typeVersion ?? 1;
-						const limit =
-							savedLimit === undefined && nodeVersion < 2
-								? 20
-								: ((this.getNodeParameter('limit', i, 50) as number) ?? 50);
-						qs.limit = limit;
+						qs.limit = this.getNodeParameter('limit', i) as number;
 
 						const page = await tinyfishApiRequest.call(this, 'GET', '/v1/runs', {}, qs);
 
