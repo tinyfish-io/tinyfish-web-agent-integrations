@@ -382,6 +382,19 @@ test('List Runs keeps 20 for saved version 1 nodes that left Limit at its defaul
 	}
 });
 
+test('List Runs uses the version default when Return All is an expression', () => {
+	for (const [typeVersion, expected] of [
+		[1, 20],
+		[2, 50],
+	]) {
+		const params = { operation: 'listRuns', returnAll: '={{ false }}' };
+		const ctx = workflowContext(params, () => ({}), typeVersion);
+		assert.equal(ctx.getNode().parameters.limit, expected, 'version ' + typeVersion);
+		const saved = workflowContext({ ...params, limit: 35 }, () => ({}), typeVersion);
+		assert.equal(saved.getNode().parameters.limit, 35, 'version ' + typeVersion);
+	}
+});
+
 test('List Runs with Return All still pages through runs on both node versions', async () => {
 	for (const typeVersion of [1, 2]) {
 		const ctx = workflowContext(

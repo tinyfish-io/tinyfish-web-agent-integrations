@@ -343,15 +343,16 @@ export const listRunsFields: INodeProperties[] = [
 	},
 	// One Limit field per version. n8n fills in defaults before the node runs, so saved version 1
 	// nodes with no saved Limit keep 20, and new version 2 nodes get 50.
+	// Check @version first: n8n stops checking display conditions when it reaches an expression.
 	{
 		...limitField,
 		default: 20,
-		displayOptions: { show: { operation: ['listRuns'], returnAll: [false], '@version': [1] } },
+		displayOptions: { show: { '@version': [1], operation: ['listRuns'], returnAll: [false] } },
 	},
 	{
 		...limitField,
 		displayOptions: {
-			show: { operation: ['listRuns'], returnAll: [false], '@version': [{ _cnd: { gte: 2 } }] },
+			show: { '@version': [{ _cnd: { gte: 2 } }], operation: ['listRuns'], returnAll: [false] },
 		},
 	},
 	{
