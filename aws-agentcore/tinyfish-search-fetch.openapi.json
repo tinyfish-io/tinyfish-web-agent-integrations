@@ -1,0 +1,389 @@
+{
+  "openapi": "3.0.3",
+  "info": {
+    "title": "TinyFish Search and Fetch API",
+    "version": "1.0.0",
+    "description": "TinyFish live web search and page fetch, for use as an Amazon Bedrock AgentCore Gateway OpenAPI target. Authentication is configured outside this spec: the gateway sends the TinyFish API key in the X-API-Key header through an API key credential provider."
+  },
+  "servers": [
+    {
+      "url": "https://agent.tinyfish.ai"
+    }
+  ],
+  "paths": {
+    "/v1/search": {
+      "get": {
+        "operationId": "search",
+        "summary": "Search the live web",
+        "description": "Search the live web and return ranked results with title, URL, snippet and site name.",
+        "parameters": [
+          {
+            "name": "query",
+            "in": "query",
+            "required": true,
+            "description": "Search query.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "purpose",
+            "in": "query",
+            "required": false,
+            "description": "Why the search is being run. Used to better rank results against the intent.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "location",
+            "in": "query",
+            "required": false,
+            "description": "Country code for geo-targeted results, for example US.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "language",
+            "in": "query",
+            "required": false,
+            "description": "Language code for result language, for example en.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "domain_type",
+            "in": "query",
+            "required": false,
+            "description": "Result type: web (default), news, or research_paper.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "web",
+                "news",
+                "research_paper"
+              ]
+            }
+          },
+          {
+            "name": "include_domains",
+            "in": "query",
+            "required": false,
+            "description": "Comma-separated list of domains to restrict results to.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "exclude_domains",
+            "in": "query",
+            "required": false,
+            "description": "Comma-separated list of domains to exclude from results.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "after_date",
+            "in": "query",
+            "required": false,
+            "description": "Return results after this date (YYYY-MM-DD).",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "before_date",
+            "in": "query",
+            "required": false,
+            "description": "Return results before this date (YYYY-MM-DD).",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "recency_minutes",
+            "in": "query",
+            "required": false,
+            "description": "Return results from the past N minutes.",
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "description": "Page number for pagination, starting from 0 (up to 10).",
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Ranked search results",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "query": {
+                      "type": "string",
+                      "description": "The search query that was executed."
+                    },
+                    "results": {
+                      "type": "array",
+                      "description": "Search results in rank order.",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "position": {
+                            "type": "integer",
+                            "description": "Position in search results."
+                          },
+                          "site_name": {
+                            "type": "string",
+                            "description": "Site name."
+                          },
+                          "title": {
+                            "type": "string",
+                            "description": "Page title."
+                          },
+                          "snippet": {
+                            "type": "string",
+                            "description": "Text snippet from the result."
+                          },
+                          "url": {
+                            "type": "string",
+                            "description": "Result URL."
+                          },
+                          "date": {
+                            "type": "string",
+                            "description": "Publication date, present for news and some web results."
+                          },
+                          "publisher": {
+                            "type": "string",
+                            "description": "Publisher name, present for news results."
+                          },
+                          "authors": {
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            },
+                            "description": "Author list, present for research papers."
+                          },
+                          "venue": {
+                            "type": "string",
+                            "description": "Journal or conference name, present for research papers."
+                          },
+                          "year": {
+                            "type": "integer",
+                            "description": "Publication year, present for research papers."
+                          },
+                          "cited_by_count": {
+                            "type": "integer",
+                            "description": "Citation count, present for research papers."
+                          },
+                          "pdf_url": {
+                            "type": "string",
+                            "description": "PDF URL, present for research papers when available."
+                          }
+                        }
+                      }
+                    },
+                    "total_results": {
+                      "type": "integer",
+                      "description": "Total number of results."
+                    },
+                    "page": {
+                      "type": "integer",
+                      "description": "The current page number, starting from 0."
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input, for example a missing query."
+          },
+          "401": {
+            "description": "Missing or invalid API key."
+          },
+          "429": {
+            "description": "Rate limit exceeded."
+          }
+        }
+      }
+    },
+    "/v1/fetch": {
+      "post": {
+        "operationId": "fetch",
+        "summary": "Fetch web pages as clean content",
+        "description": "Fetch 1 to 10 URLs and return extracted page content plus page details. URLs are fetched in parallel, and URLs that fail are reported in the errors array.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "urls"
+                ],
+                "properties": {
+                  "urls": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    },
+                    "description": "URLs to fetch, 1 to 10."
+                  },
+                  "purpose": {
+                    "type": "string",
+                    "description": "Why these URLs are being fetched. Recorded for context only; it does not change fetching, caching or extraction."
+                  },
+                  "format": {
+                    "type": "string",
+                    "enum": [
+                      "markdown",
+                      "html"
+                    ],
+                    "default": "markdown",
+                    "description": "Output format for extracted content. markdown (default) or html."
+                  },
+                  "links": {
+                    "type": "boolean",
+                    "description": "Include outbound links found on each page."
+                  },
+                  "image_links": {
+                    "type": "boolean",
+                    "description": "Include image URLs found on each page."
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Extracted content per URL plus any per-URL errors",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "results": {
+                      "type": "array",
+                      "description": "Successfully fetched URLs.",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "url": {
+                            "type": "string",
+                            "description": "Original requested URL."
+                          },
+                          "final_url": {
+                            "type": "string",
+                            "nullable": true,
+                            "description": "Final URL after redirects."
+                          },
+                          "title": {
+                            "type": "string",
+                            "nullable": true,
+                            "description": "Page title."
+                          },
+                          "description": {
+                            "type": "string",
+                            "nullable": true,
+                            "description": "Page description."
+                          },
+                          "language": {
+                            "type": "string",
+                            "nullable": true,
+                            "description": "Page language."
+                          },
+                          "author": {
+                            "type": "string",
+                            "nullable": true,
+                            "description": "Page author."
+                          },
+                          "published_date": {
+                            "type": "string",
+                            "nullable": true,
+                            "description": "Publication date."
+                          },
+                          "text": {
+                            "type": "string",
+                            "nullable": true,
+                            "description": "Extracted page content in the requested format."
+                          },
+                          "format": {
+                            "type": "string",
+                            "nullable": true,
+                            "description": "Format of the extracted content."
+                          },
+                          "links": {
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            },
+                            "description": "Outbound links, present when links is true."
+                          },
+                          "image_links": {
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            },
+                            "description": "Image URLs, present when image_links is true."
+                          },
+                          "latency_ms": {
+                            "type": "number",
+                            "nullable": true,
+                            "description": "Time taken to fetch the URL, in milliseconds."
+                          }
+                        }
+                      }
+                    },
+                    "errors": {
+                      "type": "array",
+                      "description": "URLs that failed, with an error code.",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "url": {
+                            "type": "string",
+                            "description": "URL that failed to fetch."
+                          },
+                          "error": {
+                            "type": "string",
+                            "description": "Error code describing the failure."
+                          }
+                        }
+                      }
+                    },
+                    "request_id": {
+                      "type": "string",
+                      "description": "Request identifier."
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input, for example an empty urls array."
+          },
+          "401": {
+            "description": "Missing or invalid API key."
+          },
+          "429": {
+            "description": "Rate limit exceeded."
+          }
+        }
+      }
+    }
+  }
+}

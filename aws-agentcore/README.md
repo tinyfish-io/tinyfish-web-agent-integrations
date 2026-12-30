@@ -7,7 +7,7 @@ TinyFish is also available on [AWS Marketplace](https://aws.amazon.com/marketpla
 ## Before you start
 
 - An AWS account with Amazon Bedrock AgentCore enabled.
-- A TinyFish API key from [agent.tinyfish.ai/api-keys](https://agent.tinyfish.ai/api-keys).
+- A TinyFish API key from [agent.tinyfish.ai/api-keys](https://agent.tinyfish.ai/api-keys?utm_source=aws-agentcore&utm_medium=integration).
 
 ## Option 1: Register TinyFish as an MCP Server target
 
@@ -37,6 +37,8 @@ Both specifications follow [AgentCore Gateway OpenAPI schema requirements](https
 1. Create an **API Key Credential Provider** in AgentCore Identity configured to send your TinyFish key in the `X-API-Key` header.
 2. In your **AgentCore Gateway**, add an **OpenAPI target** for `tinyfish-search.openapi.json` and/or `tinyfish-fetch.openapi.json` (upload inline or via S3).
 3. Attach the TinyFish `X-API-Key` credential provider to each target and save.
+
+To expose Search and Fetch together from **one** OpenAPI target, use [`tinyfish-search-fetch.openapi.json`](tinyfish-search-fetch.openapi.json). It puts both operations on one static server, `https://agent.tinyfish.ai`: `GET /v1/search` (`operationId: search`) and `POST /v1/fetch` (`operationId: fetch`). Add it as its own OpenAPI target with the same `X-API-Key` credential provider. The gateway exposes the tools as `<target-name>___search` and `<target-name>___fetch`. Like the separate specs, it follows the [AgentCore Gateway OpenAPI schema requirements](https://docs.aws.amazon.com/bedrock-agentcore/latest/devguide/gateway-schema-openapi.html) and the AWS Marketplace requirements for AgentCore Gateway integration: OpenAPI 3.0.3, an `operationId` on every operation, one static `https` server URL, `application/json`, simple query parameters, flat object schemas (no `oneOf`/`anyOf`/`allOf`), and no security schemes in the spec.
 
 ## Use TinyFish with AWS Strands Agents
 
