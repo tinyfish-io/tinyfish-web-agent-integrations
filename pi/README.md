@@ -60,7 +60,7 @@ inside each skill.
 export TINYFISH_API_KEY="sk-tinyfish-..."
 ```
 
-Keys come from [agent.tinyfish.ai/api-keys](https://agent.tinyfish.ai/api-keys).
+Keys come from [agent.tinyfish.ai/api-keys](https://agent.tinyfish.ai/api-keys?utm_source=pi&utm_medium=integration).
 
 **A key is required.** Nothing will prompt you to sign in, on either pi route — the two differ only
 in where the key lives:

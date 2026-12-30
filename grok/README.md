@@ -55,7 +55,7 @@ key, register the server with the CLI instead — see [Authentication](#authenti
   ${TINYFISH_API_KEY}` header into your own Grok config, so no browser sign-in is needed — open a new
   terminal before starting Grok, or the header reads an unset variable. A keyed registration has no
   OAuth fallback: if the key is unset or revoked, Grok fails rather than prompting you to sign in. Keys
-  come from [agent.tinyfish.ai/api-keys](https://agent.tinyfish.ai/api-keys).
+  come from [agent.tinyfish.ai/api-keys](https://agent.tinyfish.ai/api-keys?utm_source=grok&utm_medium=integration).
 
 ## Tools
 

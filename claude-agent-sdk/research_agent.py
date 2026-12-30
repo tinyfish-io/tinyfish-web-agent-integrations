@@ -16,7 +16,10 @@ async def main() -> None:
             "tinyfish": {
                 "type": "http",
                 "url": "https://agent.tinyfish.ai/mcp",
-                "headers": {"X-API-Key": os.environ["TINYFISH_API_KEY"]},
+                "headers": {
+                    "X-API-Key": os.environ["TINYFISH_API_KEY"],
+                    "X-TF-Client-Name": "claude-agent-sdk",
+                },
             }
         },
         allowed_tools=["mcp__tinyfish__search", "mcp__tinyfish__fetch_content"],

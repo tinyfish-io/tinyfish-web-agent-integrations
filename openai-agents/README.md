@@ -13,7 +13,7 @@ Both are ordinary `FunctionTool`s with strict schemas, so they work with any mod
 pip install openai-agents-tinyfish
 ```
 
-Create an API key at [agent.tinyfish.ai/api-keys](https://agent.tinyfish.ai/api-keys) and set it:
+Create an API key at [agent.tinyfish.ai/api-keys](https://agent.tinyfish.ai/api-keys?utm_source=openai-agents&utm_medium=integration) and set it:
 
 ```bash
 export TINYFISH_API_KEY=your-key

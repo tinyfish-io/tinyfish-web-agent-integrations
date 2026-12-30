@@ -14,7 +14,7 @@ Works with AI SDK 5, 6 and 7.
 npm install @tiny-fish/ai-sdk ai zod
 ```
 
-Get an API key at [agent.tinyfish.ai/api-keys](https://agent.tinyfish.ai/api-keys) and set it:
+Get an API key at [agent.tinyfish.ai/api-keys](https://agent.tinyfish.ai/api-keys?utm_source=ai-sdk&utm_medium=integration) and set it:
 
 ```bash
 export TINYFISH_API_KEY=your-api-key

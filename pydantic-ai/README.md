@@ -16,7 +16,7 @@ pip install pydantic-ai-tinyfish "pydantic-ai-slim[anthropic]"
 
 The `anthropic` extra is only for the examples below, which also need `ANTHROPIC_API_KEY`; install the extra for whichever model provider you use.
 
-Get an API key at [agent.tinyfish.ai/api-keys](https://agent.tinyfish.ai/api-keys) and set it:
+Get an API key at [agent.tinyfish.ai/api-keys](https://agent.tinyfish.ai/api-keys?utm_source=pydantic-ai&utm_medium=integration) and set it:
 
 ```bash
 export TINYFISH_API_KEY="your-api-key"

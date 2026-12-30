@@ -8,6 +8,7 @@
   <Set>
     <Headers>
       <Header name="X-API-Key">{private.tinyfish_api_key}</Header>
+      <Header name="X-TF-Client-Name">apigee</Header>
     </Headers>
   </Set>
   <IgnoreUnresolvedVariables>false</IgnoreUnresolvedVariables>

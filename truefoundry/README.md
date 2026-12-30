@@ -7,7 +7,7 @@ TinyFish's MCP server is a remote server that uses the Streamable HTTP transport
 ## Before you start
 
 - A TrueFoundry account where you can add MCP servers.
-- A TinyFish API key from [agent.tinyfish.ai/api-keys](https://agent.tinyfish.ai/api-keys).
+- A TinyFish API key from [agent.tinyfish.ai/api-keys](https://agent.tinyfish.ai/api-keys?utm_source=truefoundry&utm_medium=integration).
 
 ## Add TinyFish as a remote MCP server
 

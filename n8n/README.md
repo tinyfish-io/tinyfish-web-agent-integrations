@@ -30,7 +30,7 @@ Search and Fetch are new in version 0.2.0, which is not on npm yet: npm has 0.1.
 
 ### 2. Create a TinyFish API Key
 
-Visit [TinyFish Dashboard](https://agent.tinyfish.ai/api-keys) and generate your API key.
+Visit [TinyFish Dashboard](https://agent.tinyfish.ai/api-keys?utm_source=n8n&utm_medium=integration) and generate your API key.
 
 ### 3. Authorize TinyFish
 

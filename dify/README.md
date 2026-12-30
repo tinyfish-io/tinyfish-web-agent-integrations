@@ -37,7 +37,7 @@ In Dify, open **Plugins > Marketplace**, search for **TinyFish**, and install it
 
 ### 2. Get a TinyFish API key
 
-Sign in at [agent.tinyfish.ai/api-keys](https://agent.tinyfish.ai/api-keys) and create an API key. The same key is used for Search, Fetch and the Web Agent tools.
+Sign in at [agent.tinyfish.ai/api-keys](https://agent.tinyfish.ai/api-keys?utm_source=dify&utm_medium=integration) and create an API key. The same key is used for Search, Fetch and the Web Agent tools.
 
 ### 3. Authorize the plugin
 

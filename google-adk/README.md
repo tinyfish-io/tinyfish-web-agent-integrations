@@ -18,7 +18,7 @@ pip install -e .
 
 ## Setup
 
-Get your API key at [agent.tinyfish.ai/api-keys](https://agent.tinyfish.ai/api-keys):
+Get your API key at [agent.tinyfish.ai/api-keys](https://agent.tinyfish.ai/api-keys?utm_source=google-adk&utm_medium=integration):
 
 ```bash
 export TINYFISH_API_KEY="your-api-key"

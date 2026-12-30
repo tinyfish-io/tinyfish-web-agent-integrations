@@ -5,7 +5,7 @@ Use [TinyFish](https://tinyfish.ai) web search, page fetching and browser automa
 ## Before you start
 
 - A Databricks workspace with Unity Catalog and Unity Gateway MCP enabled.
-- A TinyFish API key from [agent.tinyfish.ai/api-keys](https://agent.tinyfish.ai/api-keys).
+- A TinyFish API key from [agent.tinyfish.ai/api-keys](https://agent.tinyfish.ai/api-keys?utm_source=databricks&utm_medium=integration).
 
 ## Option 1: Install from Databricks Marketplace
 
