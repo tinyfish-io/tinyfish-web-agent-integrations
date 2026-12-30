@@ -15,7 +15,7 @@ npm install @tiny-fish/mastra @mastra/core zod
 npm install @mastra/agent-browser@0.8
 ```
 
-Create an API key at https://agent.tinyfish.ai/api-keys and set it:
+Create an API key at https://agent.tinyfish.ai/api-keys?utm_source=mastra&utm_medium=integration and set it:
 
 ```bash
 export TINYFISH_API_KEY=your_api_key

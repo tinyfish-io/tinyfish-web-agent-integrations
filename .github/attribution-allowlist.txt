@@ -1,0 +1,9 @@
+# Integration folders exempt from the X-TF-Client-Name check in scripts/check_attribution.py.
+# Only docs-only guides and MCP client configs belong here. The hosted MCP server records
+# the MCP client's own name (clientInfo.name) as client_name, so these need no header.
+# Format: <folder>  # reason
+antigravity  # MCP plugin config, hosted MCP records clientInfo.name
+aws-agentcore  # OpenAPI specs imported by the gateway; no code of ours runs
+claude  # MCP plugin config, hosted MCP records clientInfo.name
+grok  # MCP plugin config (OAuth), hosted MCP records clientInfo.name
+truefoundry  # gateway MCP server registration YAML, hosted MCP records clientInfo.name

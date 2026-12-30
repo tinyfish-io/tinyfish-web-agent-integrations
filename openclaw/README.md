@@ -23,7 +23,7 @@ There are three levels, and each works on its own:
 | Setup | What you get |
 | ----- | ------------ |
 | Nothing | **TinyFish Search (No key)**: pick it in `openclaw configure` (Web search) or set `tools.web.search.provider: "tinyfish-free"`. No key, no account. Shared and rate limited. |
-| An API key | Full search with higher limits, `web_fetch`, and `tinyfish_agent`. Create a key at [agent.tinyfish.ai/api-keys](https://agent.tinyfish.ai/api-keys?source=openclaw) and set `TINYFISH_API_KEY` in the Gateway environment. With the key in place and no other search provider configured, OpenClaw picks TinyFish for `web_search` and `web_fetch` on its own. |
+| An API key | Full search with higher limits, `web_fetch`, and `tinyfish_agent`. Create a key at [agent.tinyfish.ai/api-keys](https://agent.tinyfish.ai/api-keys?utm_source=openclaw&utm_medium=integration) and set `TINYFISH_API_KEY` in the Gateway environment. With the key in place and no other search provider configured, OpenClaw picks TinyFish for `web_search` and `web_fetch` on its own. |
 | Sign in | Saved website sign-ins, deep research and monitors, through TinyFish's hosted MCP server. Use **Settings → MCP → Sign in**, run `openclaw mcp login tinyfish`, or ask the agent to connect TinyFish in a direct chat. |
 
 ## Authentication

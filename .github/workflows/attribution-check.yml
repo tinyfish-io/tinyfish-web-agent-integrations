@@ -1,0 +1,17 @@
+name: Attribution Check
+
+on: # runs for PRs into any branch, so stacked PRs are checked too
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  attribution:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - name: Check integration attribution
+        run: python3 scripts/check_attribution.py

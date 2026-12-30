@@ -38,3 +38,7 @@ PostHog automatically captures `utm_source` and `utm_medium` into `$initial_utm_
 - Use lowercase letters, digits, and hyphens only (`a-z`, `0-9`, `-`).
 - Match the root folder name in this repository (`ai-sdk`, `apigee`, `aws-agentcore`, `azure-api-management`, `claude-agent-sdk`, `convex`, `dify`, `google-adk`, `hermes`, `kiro`, `kong`, `langchain`, `langchain-js`, `mastra`, `n8n`, `openai-agents`, `openai-agents-sdk`, `openclaw`, `pi`, `pipedream`, `postman`, `pydantic-ai`, `zapier`).
 - Do not add version numbers, environment names, or spaces into `X-TF-Client-Name`.
+
+## 4. CI check
+
+`.github/workflows/attribution-check.yml` runs `scripts/check_attribution.py` on every pull request. It fails when a README in an integration folder links `https://agent.tinyfish.ai/api-keys` without `utm_source=<slug>&utm_medium=integration`, or when a folder has code or config that calls TinyFish but nothing in the folder sends `X-TF-Client-Name`. Docs-only guides and MCP client configs that rely on the MCP client's own name are listed in `.github/attribution-allowlist.txt`.
