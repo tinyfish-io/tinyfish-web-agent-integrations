@@ -17,7 +17,7 @@ Get Web Agent Run returns an empty result when no run matches the Run ID.
 
 ## Setup
 
-1. Create an API key at https://agent.tinyfish.ai/api-keys.
+1. Create an API key at https://agent.tinyfish.ai/api-keys?utm_source=zapier&utm_medium=integration.
 2. Connect TinyFish in Zapier and paste the key. The same key works for every action.
 
 ## Development
