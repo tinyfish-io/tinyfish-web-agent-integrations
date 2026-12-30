@@ -7,7 +7,7 @@ TinyFish is also available on [AWS Marketplace](https://aws.amazon.com/marketpla
 ## Before you start
 
 - An AWS account with Amazon Bedrock AgentCore enabled.
-- A TinyFish API key from [agent.tinyfish.ai/api-keys](https://agent.tinyfish.ai/api-keys).
+- A TinyFish API key from [agent.tinyfish.ai/api-keys](https://agent.tinyfish.ai/api-keys?utm_source=aws-agentcore&utm_medium=integration).
 
 ## Option 1: Register TinyFish as an MCP Server target
 
