@@ -76,7 +76,7 @@ export default app;
 ## Authentication
 
 The component authenticates with a TinyFish API key. Create one at
-[agent.tinyfish.ai/api-keys](https://agent.tinyfish.ai/api-keys?source=convex)
+[agent.tinyfish.ai/api-keys](https://agent.tinyfish.ai/api-keys?utm_source=convex&utm_medium=integration)
 and set it on your deployment:
 
 ```sh

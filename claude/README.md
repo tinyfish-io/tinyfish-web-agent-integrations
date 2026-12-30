@@ -53,7 +53,7 @@ The remaining two are setup tools rather than web tools, and both use your termi
 
 Two ways in, no configuration to choose between:
 
-- **API key** — grab a key at https://agent.tinyfish.ai/api-keys and `export TINYFISH_API_KEY="sk-tinyfish-…"`; the plugin sends it as `X-API-Key`. No browser sign-in.
+- **API key** — grab a key at https://agent.tinyfish.ai/api-keys?utm_source=claude&utm_medium=integration and `export TINYFISH_API_KEY="sk-tinyfish-…"`; the plugin sends it as `X-API-Key`. No browser sign-in.
 - **OAuth** — with no key set, or a key the server rejects, the connection falls back to the OAuth sign-in prompt.
 
 ## Desktop setup note
