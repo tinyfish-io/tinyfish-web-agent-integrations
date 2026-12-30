@@ -25,7 +25,7 @@ gemini extensions install https://github.com/tinyfish-io/tinyfish-mcp-server
 
 ## Use an API key instead of OAuth
 
-If you prefer an API key, add TinyFish directly to `~/.gemini/settings.json`. Create a key at [agent.tinyfish.ai/api-keys](https://agent.tinyfish.ai/api-keys) and export it as `TINYFISH_API_KEY`:
+If you prefer an API key, add TinyFish directly to `~/.gemini/settings.json`. Create a key at [agent.tinyfish.ai/api-keys](https://agent.tinyfish.ai/api-keys?utm_source=gemini-cli&utm_medium=integration) and export it as `TINYFISH_API_KEY`:
 
 ```json
 {

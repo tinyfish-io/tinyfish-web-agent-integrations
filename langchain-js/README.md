@@ -15,7 +15,7 @@ npm install @tiny-fish/langchain @langchain/core langchain @langchain/openai zod
 
 `langchain` and `@langchain/openai` are for the agent example below; `@langchain/openai` needs Node 22+.
 
-Create an API key at [agent.tinyfish.ai/api-keys](https://agent.tinyfish.ai/api-keys) and set it:
+Create an API key at [agent.tinyfish.ai/api-keys](https://agent.tinyfish.ai/api-keys?utm_source=langchain-js&utm_medium=integration) and set it:
 
 ```bash
 export TINYFISH_API_KEY=your-key

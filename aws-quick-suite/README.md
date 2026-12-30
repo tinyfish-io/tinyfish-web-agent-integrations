@@ -7,7 +7,7 @@ Amazon Quick connects to remote MCP servers only, and prefers HTTP streaming, wh
 ## Before you start
 
 - Permission to create connectors in Amazon Quick.
-- A TinyFish API key from [agent.tinyfish.ai/api-keys](https://agent.tinyfish.ai/api-keys).
+- A TinyFish API key from [agent.tinyfish.ai/api-keys](https://agent.tinyfish.ai/api-keys?utm_source=aws-quick-suite&utm_medium=integration).
 
 ## Create the MCP integration
 

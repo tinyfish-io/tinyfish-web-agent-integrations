@@ -15,7 +15,10 @@ async def main() -> None:
         name="tinyfish",
         params={
             "url": "https://agent.tinyfish.ai/mcp",
-            "headers": {"X-API-Key": os.environ["TINYFISH_API_KEY"]},
+            "headers": {
+                "X-API-Key": os.environ["TINYFISH_API_KEY"],
+                "X-TF-Client-Name": "openai-agents-sdk",
+            },
             "timeout": 30,
         },
         client_session_timeout_seconds=30,

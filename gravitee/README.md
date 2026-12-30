@@ -7,7 +7,7 @@ TinyFish's MCP server is a remote server that uses the Streamable HTTP transport
 ## Before you start
 
 - A Gravitee environment with Agent Management or AI Gateway.
-- A TinyFish API key from [agent.tinyfish.ai/api-keys](https://agent.tinyfish.ai/api-keys).
+- A TinyFish API key from [agent.tinyfish.ai/api-keys](https://agent.tinyfish.ai/api-keys?utm_source=gravitee&utm_medium=integration).
 
 ## Option 1: Agent Management MCP Proxy
 

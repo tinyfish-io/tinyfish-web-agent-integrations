@@ -19,7 +19,7 @@ Both specifications are OpenAPI 3.0.0, which Apigee supports (3.0.0 to 3.0.3).
 
 - An Apigee organization with MCP available, and permission to create and deploy API proxies.
 - The hostname of the environment group where you will deploy the proxy.
-- A TinyFish API key from [agent.tinyfish.ai/api-keys](https://agent.tinyfish.ai/api-keys).
+- A TinyFish API key from [agent.tinyfish.ai/api-keys](https://agent.tinyfish.ai/api-keys?utm_source=apigee&utm_medium=integration).
 
 ## Prepare the OpenAPI specification
 

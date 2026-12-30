@@ -6,7 +6,7 @@ The server runs at `https://agent.tinyfish.ai/mcp` over Streamable HTTP. Connect
 
 ## Set up
 
-1. Create an API key at [agent.tinyfish.ai/api-keys](https://agent.tinyfish.ai/api-keys) and export it:
+1. Create an API key at [agent.tinyfish.ai/api-keys](https://agent.tinyfish.ai/api-keys?utm_source=openai-agents-sdk&utm_medium=integration) and export it:
 
 ```bash
 export TINYFISH_API_KEY=your-key

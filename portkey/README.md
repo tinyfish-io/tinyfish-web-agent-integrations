@@ -7,7 +7,7 @@ TinyFish's MCP server is a remote server that uses the Streamable HTTP transport
 ## Before you start
 
 - A Portkey organization where you can manage the MCP Registry, and an organization admin to edit the egress allowlist.
-- A TinyFish API key from [agent.tinyfish.ai/api-keys](https://agent.tinyfish.ai/api-keys).
+- A TinyFish API key from [agent.tinyfish.ai/api-keys](https://agent.tinyfish.ai/api-keys?utm_source=portkey&utm_medium=integration).
 
 ## Allow the TinyFish host
 

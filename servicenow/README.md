@@ -8,7 +8,7 @@ The ServiceNow MCP client connects to remote MCP servers over Streamable HTTP, a
 
 - A ServiceNow instance on Zurich Patch 4 or later (or Yokohama Patch 11 or later) with the Now Assist AI Agents plugin and the Model Context Protocol Client store app installed.
 - The `sn_mcp_client.admin` role to add MCP servers, and `sn_aia.admin` to add tools to agents.
-- A TinyFish API key from [agent.tinyfish.ai/api-keys](https://agent.tinyfish.ai/api-keys).
+- A TinyFish API key from [agent.tinyfish.ai/api-keys](https://agent.tinyfish.ai/api-keys?utm_source=servicenow&utm_medium=integration).
 
 ## Add TinyFish with an API key
 

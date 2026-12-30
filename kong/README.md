@@ -7,7 +7,7 @@ TinyFish's MCP server is a remote server that uses the Streamable HTTP transport
 ## Before you start
 
 - A Kong AI Gateway in Konnect with a running data plane, and [kongctl](https://developer.konghq.com/kongctl/) or access to the Konnect API.
-- A TinyFish API key from [agent.tinyfish.ai/api-keys](https://agent.tinyfish.ai/api-keys).
+- A TinyFish API key from [agent.tinyfish.ai/api-keys](https://agent.tinyfish.ai/api-keys?utm_source=kong&utm_medium=integration).
 
 ## Create the TinyFish MCP server
 

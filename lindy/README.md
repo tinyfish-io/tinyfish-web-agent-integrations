@@ -5,7 +5,7 @@ Connect Lindy to TinyFish's hosted Streamable HTTP MCP server to give your Lindy
 - **Hosted MCP URL:** `https://agent.tinyfish.ai/mcp`
 - **Transport:** Streamable HTTP (public HTTPS)
 - **Authentication:** OAuth (recommended) or `X-API-Key` custom header
-- **API keys:** [agent.tinyfish.ai/api-keys](https://agent.tinyfish.ai/api-keys)
+- **API keys:** [agent.tinyfish.ai/api-keys](https://agent.tinyfish.ai/api-keys?utm_source=lindy&utm_medium=integration)
 - **Lindy MCP docs:** [docs.lindy.ai/integrations/mcp](https://docs.lindy.ai/integrations/mcp)
 
 ## Setup
@@ -22,7 +22,7 @@ Connect Lindy to TinyFish's hosted Streamable HTTP MCP server to give your Lindy
    - **OAuth (recommended):** Leave **Advanced** empty, select **Connect**, and complete the TinyFish sign-in prompt.
    - **API key:** Open **Advanced**, use **Send as** to choose **custom header**, and configure:
      - Header name: `X-API-Key`
-     - Header value: your TinyFish API key (from [agent.tinyfish.ai/api-keys](https://agent.tinyfish.ai/api-keys))
+     - Header value: your TinyFish API key (from [agent.tinyfish.ai/api-keys](https://agent.tinyfish.ai/api-keys?utm_source=lindy&utm_medium=integration))
 
 4. **Connect and verify.**
    Select **Connect**. After sign-in completes, open **TinyFish** in **Integrations** to confirm the server's reported tools and the tools available in Lindy.

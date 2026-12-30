@@ -7,7 +7,7 @@ TinyFish's MCP server is a remote server that uses the Streamable HTTP transport
 ## Before you start
 
 - An Azure API Management instance.
-- A TinyFish API key from [agent.tinyfish.ai/api-keys](https://agent.tinyfish.ai/api-keys). Store it as a named value, ideally backed by Azure Key Vault, instead of pasting it into policies.
+- A TinyFish API key from [agent.tinyfish.ai/api-keys](https://agent.tinyfish.ai/api-keys?utm_source=azure-api-management&utm_medium=integration). Store it as a named value, ideally backed by Azure Key Vault, instead of pasting it into policies.
 
 ## Expose the TinyFish MCP server
 
@@ -39,6 +39,9 @@ TinyFish accepts its API key in the `X-API-Key` header. Add an inbound policy on
     <set-query-parameter name="subscription-key" exists-action="delete" />
     <set-header name="X-API-Key" exists-action="override">
       <value>{{tinyfish-api-key}}</value>
+    </set-header>
+    <set-header name="X-TF-Client-Name" exists-action="override">
+      <value>azure-api-management</value>
     </set-header>
   </inbound>
   <backend>
@@ -79,6 +82,9 @@ The policy deletes the caller's `Authorization` header after validation, because
     <set-query-parameter name="subscription-key" exists-action="delete" />
     <set-header name="X-API-Key" exists-action="override">
       <value>{{tinyfish-api-key}}</value>
+    </set-header>
+    <set-header name="X-TF-Client-Name" exists-action="override">
+      <value>azure-api-management</value>
     </set-header>
   </inbound>
   <backend>

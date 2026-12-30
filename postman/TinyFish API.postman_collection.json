@@ -1,7 +1,7 @@
 {
   "info": {
     "name": "TinyFish API",
-    "description": "TinyFish gives developers and AI agents live access to the web through three APIs behind one API key.\n\n- **Search**: live web search that returns ranked results with title, URL and snippet.\n- **Fetch**: reads up to 10 URLs as clean markdown, HTML or JSON, rendering pages that need JavaScript.\n- **Web Agent**: completes a goal written in plain language on a live site in a hosted browser.\n\nAll requests send your API key in the `X-API-Key` header. Create a key at https://agent.tinyfish.ai/api-keys. Full reference: https://docs.tinyfish.ai",
+    "description": "TinyFish gives developers and AI agents live access to the web through three APIs behind one API key.\n\n- **Search**: live web search that returns ranked results with title, URL and snippet.\n- **Fetch**: reads up to 10 URLs as clean markdown, HTML or JSON, rendering pages that need JavaScript.\n- **Web Agent**: completes a goal written in plain language on a live site in a hosted browser.\n\nAll requests send your API key in the `X-API-Key` header. Create a key at https://agent.tinyfish.ai/api-keys?utm_source=postman&utm_medium=integration. Full reference: https://docs.tinyfish.ai",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "auth": {
@@ -42,7 +42,13 @@
           "name": "Search the Web",
           "request": {
             "method": "GET",
-            "header": [],
+            "header": [
+              {
+                "key": "X-TF-Client-Name",
+                "value": "postman",
+                "type": "text"
+              }
+            ],
             "url": "https://api.search.tinyfish.ai?query=web+automation+tools&location=US&language=en",
             "description": "Search the live web and get ranked results with title, URL and snippet. Optional filters include purpose, include_domains, exclude_domains, recency_minutes, after_date, before_date, domain_type (web, news, research_paper) and page (0 to 10). Docs: https://docs.tinyfish.ai/tinysearch/api/search"
           },
@@ -71,6 +77,11 @@
               {
                 "key": "Content-Type",
                 "value": "application/json"
+              },
+              {
+                "key": "X-TF-Client-Name",
+                "value": "postman",
+                "type": "text"
               }
             ],
             "url": "https://api.fetch.tinyfish.ai",
@@ -94,6 +105,11 @@
               {
                 "key": "Content-Type",
                 "value": "application/json"
+              },
+              {
+                "key": "X-TF-Client-Name",
+                "value": "postman",
+                "type": "text"
               }
             ],
             "url": "https://agent.tinyfish.ai/v1/automation/run-async",
@@ -121,7 +137,13 @@
           "name": "Get Run",
           "request": {
             "method": "GET",
-            "header": [],
+            "header": [
+              {
+                "key": "X-TF-Client-Name",
+                "value": "postman",
+                "type": "text"
+              }
+            ],
             "url": "https://agent.tinyfish.ai/v1/runs/{{run_id}}",
             "description": "Get a run's status and result. Status is PENDING, RUNNING, COMPLETED, FAILED or CANCELLED. Docs: https://docs.tinyfish.ai/tinyagent/api/runs"
           }
@@ -130,7 +152,13 @@
           "name": "List Runs",
           "request": {
             "method": "GET",
-            "header": [],
+            "header": [
+              {
+                "key": "X-TF-Client-Name",
+                "value": "postman",
+                "type": "text"
+              }
+            ],
             "url": "https://agent.tinyfish.ai/v1/runs?limit=20",
             "description": "List your Web Agent runs, newest first. Docs: https://docs.tinyfish.ai/tinyagent/api/runs"
           }
@@ -139,7 +167,13 @@
           "name": "Cancel Run",
           "request": {
             "method": "POST",
-            "header": [],
+            "header": [
+              {
+                "key": "X-TF-Client-Name",
+                "value": "postman",
+                "type": "text"
+              }
+            ],
             "url": "https://agent.tinyfish.ai/v1/runs/{{run_id}}/cancel",
             "description": "Cancel a run started asynchronously. Runs started with the synchronous endpoint cannot be cancelled. Docs: https://docs.tinyfish.ai/tinyagent/api/runs"
           }

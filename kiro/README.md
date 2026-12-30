@@ -76,7 +76,7 @@ To update, select the power in the Powers panel and click **Check for updates**.
   skills on their own: in **Agent Steering & Skills**, click **+**, choose **Import a skill**, and
   enter each skill's folder URL, such as
   `https://github.com/tinyfish-io/tinyfish-web-agent-integrations/tree/main/kiro/tinyfish/skills/tinyfish-web`.
-  Keys come from [agent.tinyfish.ai/api-keys](https://agent.tinyfish.ai/api-keys).
+  Keys come from [agent.tinyfish.ai/api-keys](https://agent.tinyfish.ai/api-keys?utm_source=kiro&utm_medium=integration).
 
 ## Tools
 

@@ -10,7 +10,7 @@
 - **Web Agent**: autonomous agents that navigate, authenticate, and extract from real websites. Uses credits.
 - **Browser**: remote Chromium sessions with full CDP access. Bring your own Playwright or Puppeteer scripts. Uses credits.
 
-This package wraps all four as LangChain tools. [Get your API key ->](https://agent.tinyfish.ai/api-keys)
+This package wraps all four as LangChain tools. [Get your API key ->](https://agent.tinyfish.ai/api-keys?utm_source=langchain&utm_medium=integration)
 
 ## Installation
 
@@ -302,7 +302,7 @@ make integration_test
 
 - [TinyFish Documentation](https://docs.tinyfish.ai)
 - [TinyFish Website](https://tinyfish.ai)
-- [API Keys](https://agent.tinyfish.ai/api-keys)
+- [API Keys](https://agent.tinyfish.ai/api-keys?utm_source=langchain&utm_medium=integration)
 - [Discord Community](https://discord.com/invite/tinyfish)
 
 ## Support

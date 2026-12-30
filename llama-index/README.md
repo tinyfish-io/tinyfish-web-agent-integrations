@@ -18,7 +18,7 @@ pip install llama-index-tools-tinyfish llama-index-llms-openai
 
 `llama-index-llms-openai` is only for the agent example below, which also needs `OPENAI_API_KEY`; use any LlamaIndex LLM integration instead.
 
-Get an API key at [agent.tinyfish.ai/api-keys](https://agent.tinyfish.ai/api-keys) and set it:
+Get an API key at [agent.tinyfish.ai/api-keys](https://agent.tinyfish.ai/api-keys?utm_source=llama-index&utm_medium=integration) and set it:
 
 ```bash
 export TINYFISH_API_KEY="your-api-key"

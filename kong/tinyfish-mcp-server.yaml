@@ -42,3 +42,4 @@ ai_gateway_policies:
       add:
         headers:
           - "X-API-Key:<your-tinyfish-api-key>"
+          - "X-TF-Client-Name:kong"
