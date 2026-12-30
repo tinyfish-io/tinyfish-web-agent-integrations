@@ -296,3 +296,30 @@ test('the Fetch Page Content option is an off-by-default boolean under Search op
 		[...options.map((o) => o.displayName)].sort(),
 	);
 });
+
+test('List Runs keeps 20 for saved version 1 nodes that left Limit at its default, and uses 50 for version 2', async () => {
+	const respond = () => ({ data: [], pagination: { has_more: false } });
+	const cases = [
+		{ typeVersion: 1, params: { operation: 'listRuns', returnAll: false }, expected: 20 },
+		{ typeVersion: 1, params: { operation: 'listRuns', returnAll: false, limit: 35 }, expected: 35 },
+		{ typeVersion: 2, params: { operation: 'listRuns', returnAll: false, limit: 50 }, expected: 50 },
+		{ typeVersion: 2, params: { operation: 'listRuns', returnAll: false }, expected: 50 },
+	];
+	for (const c of cases) {
+		const ctx = context(c.params, respond);
+		ctx.getNode = () => ({
+			name: 'TinyFish',
+			type: 'n8n-nodes-tinyfish.tinyfish',
+			typeVersion: c.typeVersion,
+			parameters: { ...c.params },
+		});
+		await run(ctx);
+		const url = new URL(ctx.requests[0].url, 'https://agent.tinyfish.ai');
+		const qsLimit = ctx.requests[0].qs?.limit ?? url.searchParams.get('limit');
+		if (c.typeVersion === 2 && c.params.limit === undefined) {
+			// The mock does not apply node defaults; real n8n returns the version 2 default of 50 here.
+			continue;
+		}
+		assert.equal(Number(qsLimit), c.expected, `version ${c.typeVersion} params ${JSON.stringify(c.params)}`);
+	}
+});

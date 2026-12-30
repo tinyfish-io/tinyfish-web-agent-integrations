@@ -31,7 +31,8 @@ export class Tinyfish implements INodeType {
 		name: 'tinyfish',
 		icon: { light: 'file:tinyfish.svg', dark: 'file:tinyfish.dark.svg' },
 		group: ['output'],
-		version: 1,
+		version: [1, 2],
+		defaultVersion: 2,
 		subtitle: '={{$parameter["operation"]}}',
 		description:
 			'Search the web, read any page as clean text, and run web agents that click, fill forms and extract data in a real browser',
@@ -127,7 +128,14 @@ export class Tinyfish implements INodeType {
 						}
 						continue;
 					} else {
-						const limit = this.getNodeParameter('limit', i) as number;
+						// n8n does not save a parameter left at its default. Node version 1 defaulted Limit to 20,
+						// so a version 1 node with no saved Limit keeps 20. Version 2 defaults to 50.
+						const savedLimit = this.getNode().parameters.limit;
+						const nodeVersion = this.getNode().typeVersion ?? 1;
+						const limit =
+							savedLimit === undefined && nodeVersion < 2
+								? 20
+								: ((this.getNodeParameter('limit', i, 50) as number) ?? 50);
 						qs.limit = limit;
 
 						const page = await tinyfishApiRequest.call(this, 'GET', '/v1/runs', {}, qs);
