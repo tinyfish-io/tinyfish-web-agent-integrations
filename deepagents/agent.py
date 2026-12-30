@@ -48,7 +48,7 @@ def build_agent(model_name: str | None = None):
     """Create a Deep Agents research agent wired to TinyFish Search, Fetch, and Web Automation."""
     if not os.environ.get("TINYFISH_API_KEY"):
         raise RuntimeError(
-            "TINYFISH_API_KEY is not set. Get an API key at https://agent.tinyfish.ai/api-keys"
+            "TINYFISH_API_KEY is not set. Get an API key at https://agent.tinyfish.ai/api-keys?utm_source=deepagents&utm_medium=integration"
         )
 
     today = datetime.now().strftime("%Y-%m-%d")

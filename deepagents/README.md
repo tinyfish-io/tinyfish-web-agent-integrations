@@ -22,7 +22,7 @@ export ANTHROPIC_API_KEY="your-anthropic-api-key"
 python agent.py "Compare enterprise features on three AI gateway pricing pages"
 ```
 
-Get a TinyFish API key at [agent.tinyfish.ai/api-keys](https://agent.tinyfish.ai/api-keys).
+Get a TinyFish API key at [agent.tinyfish.ai/api-keys](https://agent.tinyfish.ai/api-keys?utm_source=deepagents&utm_medium=integration).
 
 ## Customizing the model
 
