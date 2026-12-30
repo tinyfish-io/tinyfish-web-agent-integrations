@@ -1,6 +1,6 @@
 # TinyFish in Apigee
 
-Expose [TinyFish](https://www.tinyfish.ai) Search and Fetch as MCP tools through [MCP in Apigee](https://docs.cloud.google.com/apigee/docs/api-platform/apigee-mcp/apigee-mcp-overview), so agents that connect to your Apigee organization can search the web and read pages under your Apigee policies, quotas and analytics.
+Expose [TinyFish](https://www.tinyfish.ai) Search, Fetch, and Web Agent as MCP tools through [MCP in Apigee](https://docs.cloud.google.com/apigee/docs/api-platform/apigee-mcp/apigee-mcp-overview), so agents that connect to your Apigee organization can search the web and read pages under your Apigee policies, quotas and analytics.
 
 ## How Apigee exposes MCP tools
 
@@ -12,14 +12,16 @@ The tools call the TinyFish REST APIs directly:
 |---|---|---|
 | Search | https://agent.tinyfish.ai/v1/openapi/search | `https://api.search.tinyfish.ai` |
 | Fetch | https://agent.tinyfish.ai/v1/openapi/fetch | `https://api.fetch.tinyfish.ai` |
+| Web Agent (async runs) | [`tinyfish-web-agent.openapi.json`](tinyfish-web-agent.openapi.json) | `https://agent.tinyfish.ai` |
+| Remote Browser (optional) | https://agent.tinyfish.ai/v1/openapi/browser | `https://api.browser.tinyfish.ai` |
 
-Both specifications are OpenAPI 3.0.0, which Apigee supports (3.0.0 to 3.0.3).
+All specifications are OpenAPI 3.0.0, which Apigee supports (3.0.0 to 3.0.3). The Web Agent spec uses the async JSON endpoints (`POST /v1/automation/run-async`, `GET /v1/runs/{run_id}`, `GET /v1/runs`) instead of the SSE stream so it works cleanly behind Apigee HTTP proxies.
 
 ## Before you start
 
 - An Apigee organization with MCP available, and permission to create and deploy API proxies.
 - The hostname of the environment group where you will deploy the proxy.
-- A TinyFish API key from [agent.tinyfish.ai/api-keys](https://agent.tinyfish.ai/api-keys).
+- A TinyFish API key from [agent.tinyfish.ai/api-keys](https://agent.tinyfish.ai/api-keys?utm_source=apigee&utm_medium=integration).
 
 ## Prepare the OpenAPI specification
 
@@ -48,7 +50,7 @@ Fetch spec:
 ]
 ```
 
-3. Keep the operations you want as tools. The Search spec exposes `search` (`GET /`), and the Fetch spec exposes `fetchUrls` (`POST /`). Remove the `/usage` and `/runs` operations if agents do not need them.
+3. Keep the operations you want as tools. The Search spec exposes `search` (`GET /`), the Fetch spec exposes `fetchUrls` (`POST /`), and [`tinyfish-web-agent.openapi.json`](tinyfish-web-agent.openapi.json) exposes `runWebAgent` (`POST /v1/automation/run-async`), `getWebAgentRun` (`GET /v1/runs/{run_id}`), and `listWebAgentRuns` (`GET /v1/runs`). For Web Agent, update `servers[0].url` to `https://api.example.com/tinyfish-agent` and create a backing proxy with base path `/tinyfish-agent` targeting `https://agent.tinyfish.ai` using the same KVM + AssignMessage policies.
 4. Apigee derives each tool name from the operation's `operationId`, so leave `search` and `fetchUrls` in place. Tool names must be unique across the MCP servers on the same hostname.
 
 Keep a copy of the edited specification with the proxy bundle. The published specifications are the source of truth, so download them again when TinyFish updates its APIs.
@@ -118,7 +120,7 @@ curl -X POST "https://<your-hostname>/mcp" \
   -d '{"jsonrpc": "2.0", "id": 1, "method": "tools/list"}'
 ```
 
-The result should list `search`, and `fetchUrls` if you added Fetch. Then call `search` with a `query` argument and check that TinyFish results come back. If the deployment fails, check that `servers.url` matches the environment group hostname.
+The result should list `search`, `fetchUrls` (if you added Fetch), and `runWebAgent` / `getWebAgentRun` / `listWebAgentRuns` (if you added Web Agent). Then call `search` with a `query` argument and check that TinyFish results come back. If the deployment fails, check that `servers.url` matches the environment group hostname.
 
 ## Links
 
