@@ -1,0 +1,326 @@
+{
+  "openapi": "3.0.3",
+  "info": {
+    "title": "TinyFish Search and Fetch x402 API (AWS Marketplace Agentic Commerce)",
+    "version": "1.0.0",
+    "description": "Pay-per-request live web search and page fetch powered by TinyFish, using the x402 protocol with AWS Marketplace Agentic Commerce fiat settlement (scheme: exact, network: aws:base, currency: USD). Unpaid requests return HTTP 402 with a signed quote token in the PAYMENT-REQUIRED header. Buyers retry with PAYMENT-SIGNATURE and DPoP headers."
+  },
+  "servers": [
+    {
+      "url": "https://x402.tinyfish.ai",
+      "description": "Production x402 endpoint (replace with final registered endpoint URL)"
+    }
+  ],
+  "paths": {
+    "/search": {
+      "post": {
+        "operationId": "search",
+        "summary": "Search the live web (pay-per-request)",
+        "description": "Search the live web and return ranked results with title, URL, snippet, and site name. Priced per request via an x402 signed quote ($0.005 USD default).",
+        "parameters": [
+          {
+            "name": "PAYMENT-SIGNATURE",
+            "in": "header",
+            "required": false,
+            "description": "Base64-encoded x402 payment payload containing the AWS Marketplace payment token for the signed quote.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "DPoP",
+            "in": "header",
+            "required": false,
+            "description": "DPoP proof JWT bound to this request method, public URL, and payment token.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "query"
+                ],
+                "properties": {
+                  "query": {
+                    "type": "string",
+                    "description": "Search query."
+                  },
+                  "purpose": {
+                    "type": "string",
+                    "description": "Optional intent context used to rank results."
+                  },
+                  "location": {
+                    "type": "string",
+                    "description": "Country code for geo-targeted results, for example US."
+                  },
+                  "language": {
+                    "type": "string",
+                    "description": "Language code, for example en."
+                  },
+                  "domain_type": {
+                    "type": "string",
+                    "enum": [
+                      "web",
+                      "news",
+                      "research_paper"
+                    ],
+                    "description": "Result type."
+                  },
+                  "include_domains": {
+                    "type": "string",
+                    "description": "Comma-separated list of domains to include."
+                  },
+                  "exclude_domains": {
+                    "type": "string",
+                    "description": "Comma-separated list of domains to exclude."
+                  },
+                  "after_date": {
+                    "type": "string",
+                    "description": "Return results after this date (YYYY-MM-DD)."
+                  },
+                  "before_date": {
+                    "type": "string",
+                    "description": "Return results before this date (YYYY-MM-DD)."
+                  },
+                  "recency_minutes": {
+                    "type": "integer",
+                    "description": "Return results from the past N minutes."
+                  },
+                  "page": {
+                    "type": "integer",
+                    "description": "Zero-based results page."
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Search results returned after verified x402 payment.",
+            "headers": {
+              "PAYMENT-RESPONSE": {
+                "description": "Base64-encoded x402 settlement confirmation containing the AWS Marketplace payment ID.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "query": {
+                      "type": "string"
+                    },
+                    "results": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "position": {
+                            "type": "integer"
+                          },
+                          "site_name": {
+                            "type": "string"
+                          },
+                          "title": {
+                            "type": "string"
+                          },
+                          "snippet": {
+                            "type": "string"
+                          },
+                          "url": {
+                            "type": "string"
+                          },
+                          "date": {
+                            "type": "string"
+                          }
+                        }
+                      }
+                    },
+                    "page": {
+                      "type": "integer"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request body."
+          },
+          "402": {
+            "description": "Payment required. Decode the PAYMENT-REQUIRED header for the signed aws:base quote.",
+            "headers": {
+              "PAYMENT-REQUIRED": {
+                "description": "Base64-encoded x402 payment requirements including accepts[].extra.quoteToken.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limit exceeded."
+          }
+        }
+      }
+    },
+    "/fetch": {
+      "post": {
+        "operationId": "fetch",
+        "summary": "Fetch a web page as clean content (pay-per-request)",
+        "description": "Fetch a web page and return extracted markdown or HTML plus page metadata. Priced per request via an x402 signed quote ($0.001 USD default, 1 URL per request).",
+        "parameters": [
+          {
+            "name": "PAYMENT-SIGNATURE",
+            "in": "header",
+            "required": false,
+            "description": "Base64-encoded x402 payment payload containing the AWS Marketplace payment token for the signed quote.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "DPoP",
+            "in": "header",
+            "required": false,
+            "description": "DPoP proof JWT bound to this request method, public URL, and payment token.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "urls"
+                ],
+                "properties": {
+                  "urls": {
+                    "type": "array",
+                    "minItems": 1,
+                    "maxItems": 1,
+                    "items": {
+                      "type": "string"
+                    },
+                    "description": "Array containing 1 URL to fetch."
+                  },
+                  "purpose": {
+                    "type": "string",
+                    "description": "Optional context for why the URL is being fetched."
+                  },
+                  "format": {
+                    "type": "string",
+                    "enum": [
+                      "markdown",
+                      "html"
+                    ],
+                    "default": "markdown",
+                    "description": "Output format."
+                  },
+                  "links": {
+                    "type": "boolean",
+                    "description": "Include outbound links found on the page."
+                  },
+                  "image_links": {
+                    "type": "boolean",
+                    "description": "Include image URLs found on the page."
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Extracted page content returned after verified x402 payment.",
+            "headers": {
+              "PAYMENT-RESPONSE": {
+                "description": "Base64-encoded x402 settlement confirmation containing the AWS Marketplace payment ID.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "results": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "url": {
+                            "type": "string"
+                          },
+                          "final_url": {
+                            "type": "string",
+                            "nullable": true
+                          },
+                          "title": {
+                            "type": "string",
+                            "nullable": true
+                          },
+                          "description": {
+                            "type": "string",
+                            "nullable": true
+                          },
+                          "text": {
+                            "type": "string",
+                            "nullable": true
+                          },
+                          "format": {
+                            "type": "string",
+                            "nullable": true
+                          }
+                        }
+                      }
+                    },
+                    "errors": {
+                      "type": "array",
+                      "items": {
+                        "type": "object"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request body or too many URLs."
+          },
+          "402": {
+            "description": "Payment required. Decode the PAYMENT-REQUIRED header for the signed aws:base quote.",
+            "headers": {
+              "PAYMENT-REQUIRED": {
+                "description": "Base64-encoded x402 payment requirements including accepts[].extra.quoteToken.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limit exceeded."
+          }
+        }
+      }
+    }
+  }
+}
